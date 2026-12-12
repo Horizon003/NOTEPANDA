@@ -33,6 +33,7 @@ class PdfStudioScreen extends ConsumerStatefulWidget {
 class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
   _StudioFilter _filter = _StudioFilter.all;
   String _query = '';
+  int _searchGeneration = 0;
 
   bool _matches(StudioFileItem file) {
     final filterMatch = switch (_filter) {
@@ -124,46 +125,72 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 6),
-                            const Text('Scan, edit and organise documents'),
-                            const SizedBox(height: 12),
                             Text(
-                              '${all.length} saved documents',
-                              style: Theme.of(context).textTheme.labelLarge,
+                              all.length == 1
+                                  ? '1 saved document'
+                                  : '${all.length} saved documents',
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  context.push('/create-pdf?source=camera'),
+                              icon: const Icon(
+                                Icons.document_scanner_outlined,
+                                size: 19,
+                              ),
+                              label: const Text('Scan pages'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      const WorkspaceIcon(WorkspaceGlyph.scan, size: 86),
+                      if (MediaQuery.textScalerOf(context).scale(16) < 21)
+                        const WorkspaceIcon(WorkspaceGlyph.scan, size: 92),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: () =>
-                          context.push('/create-pdf?source=camera'),
-                      icon: const WorkspaceIcon(WorkspaceGlyph.scan, size: 22),
-                      label: const Text('Scan pages'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          context.push('/create-pdf?source=gallery'),
-                      icon: const WorkspaceIcon(
-                        WorkspaceGlyph.gallery,
-                        size: 22,
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final stack =
+                        c.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(320);
+                    final actions = [
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            context.push('/create-pdf?source=gallery'),
+                        icon: const WorkspaceIcon(
+                          WorkspaceGlyph.gallery,
+                          size: 24,
+                        ),
+                        label: const Text('Gallery'),
                       ),
-                      label: const Text('Gallery'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => showOfficeToolsSheet(context),
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                      label: const Text('Create / import'),
-                    ),
-                  ],
+                      OutlinedButton.icon(
+                        onPressed: () => showOfficeToolsSheet(context),
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: const Text('Create / import'),
+                      ),
+                    ];
+                    if (stack) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          actions.first,
+                          const SizedBox(height: 8),
+                          actions.last,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: actions.first),
+                        const SizedBox(width: 10),
+                        Expanded(child: actions.last),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -236,13 +263,14 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
             ),
           ),
         ),
-        if (all.isEmpty) const SliverToBoxAdapter(child: _EmptyWorkspace()),
+        if (all.isEmpty && notImported.isEmpty)
+          const SliverToBoxAdapter(child: _EmptyWorkspace()),
         if (all.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Text(
-                'All files',
+                'Workspace files (${rest.length})',
                 style: TextStyle(
                   color: OfficeColors.ink(context),
                   fontSize: 18,
@@ -254,14 +282,16 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _OfficeSearch(
+              child: HSearchField(
+                key: ValueKey(_searchGeneration),
+                hint: 'Search documents',
                 onChanged: (v) => setState(() => _query = v),
               ),
             ),
           ),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 52,
+              height: 48 + MediaQuery.textScalerOf(context).scale(16),
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -290,10 +320,23 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  'No matching documents',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: OfficeColors.muted(context)),
+                child: Column(
+                  children: [
+                    Text(
+                      'No matching documents',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.restart_alt_rounded),
+                      label: const Text('Reset search and filters'),
+                      onPressed: () => setState(() {
+                        _query = '';
+                        _filter = _StudioFilter.all;
+                        _searchGeneration++;
+                      }),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -303,7 +346,9 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
               itemBuilder: (_, i) => _FileRow(file: rest[i]),
             ),
         ],
-        if (notImported.isNotEmpty) ...[
+        if (notImported.isNotEmpty &&
+            (all.isEmpty ||
+                (_filter == _StudioFilter.all && _query.isEmpty))) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
@@ -444,41 +489,6 @@ class _FileRow extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _OfficeSearch extends StatelessWidget {
-  const _OfficeSearch({required this.onChanged});
-  final ValueChanged<String> onChanged;
-  @override
-  Widget build(BuildContext context) => TextField(
-    onChanged: onChanged,
-    textInputAction: TextInputAction.search,
-    style: TextStyle(color: OfficeColors.ink(context)),
-    decoration: InputDecoration(
-      hintText: 'Search documents',
-      hintStyle: TextStyle(color: OfficeColors.muted(context)),
-      prefixIcon: Icon(
-        Icons.search_rounded,
-        color: OfficeColors.muted(context),
-      ),
-      filled: true,
-      fillColor: Colors.white,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(26),
-        borderSide: BorderSide(color: OfficeColors.divider(context)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(26),
-        borderSide: BorderSide(color: OfficeColors.divider(context)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(26),
-        borderSide: const BorderSide(color: OfficeColors.blue, width: 1.6),
-      ),
-    ),
-  );
 }
 
 class _FilterPill extends StatelessWidget {

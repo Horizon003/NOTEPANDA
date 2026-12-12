@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../app/providers.dart';
 import '../../auth/domain/reference_data.dart';
+import '../../home/data/recent_controller.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/hyzen_art.dart';
@@ -39,6 +40,11 @@ class StudyHubScreen extends ConsumerWidget {
         .where((k) => ref.watch(sectionEnabledProvider(k.sectionId)))
         .toList();
     final lectures = ref.watch(sectionEnabledProvider('lectures'));
+    final recent = ref
+        .watch(recentProvider)
+        .where((item) => kinds.contains(item.file.kind))
+        .firstOrNull
+        ?.file;
     return TabPage(
       title: 'Study',
       subtitle: ReferenceData.yearLabel(ref.watch(professionalYearProvider)),
@@ -54,14 +60,20 @@ class StudyHubScreen extends ConsumerWidget {
             children: [
               if (kinds.isNotEmpty) ...[
                 HyzenBanner(
-                  title: "Today's study",
-                  subtitle: 'Notes, MCQs & past papers',
+                  title: recent == null ? 'Study library' : 'Continue reading',
+                  subtitle:
+                      recent?.title ??
+                      'Browse resources for your year or search by topic.',
                   art: 'study-kit',
-                  eyebrow: ReferenceData.yearLabel(
-                    ref.watch(professionalYearProvider),
-                  ),
-                  actionLabel: 'Open library',
-                  action: () => context.push('/study/${kinds.first.name}'),
+                  eyebrow: recent?.kind.title,
+                  actionLabel: recent == null ? 'Search' : 'Open file',
+                  action: () {
+                    if (recent == null) {
+                      context.go('/search', extra: true);
+                    } else {
+                      context.push('/viewer', extra: recent);
+                    }
+                  },
                 ),
                 const Gap(18),
               ],
@@ -129,6 +141,8 @@ class _LibraryCard extends ConsumerWidget {
       color: kindColor(kind),
       eyebrow: n == null
           ? (lib.isLoading ? 'Loading\u2026' : 'Library')
+          : n == 1
+          ? '1 file'
           : '$n files',
       title: kind.title,
       subtitle: kind.blurb,
@@ -573,7 +587,10 @@ class LecturesScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.play_arrow_rounded, size: 20),
                   onTap: () => l.uri == null
                       ? showHSnack(context, 'Link missing', error: true)
-                      : context.push('/lecture-player', extra: {'title': l.title, 'url': l.uri.toString()}),
+                      : context.push(
+                          '/lecture-player',
+                          extra: {'title': l.title, 'url': l.uri.toString()},
+                        ),
                 ),
               );
             }

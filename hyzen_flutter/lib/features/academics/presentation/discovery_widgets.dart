@@ -19,6 +19,11 @@ class LibraryShortcuts extends ConsumerWidget {
     final kinds = LibraryKind.values
         .where((k) => ref.watch(sectionEnabledProvider(k.sectionId)))
         .toList();
+    String count(LibraryKind k) {
+      final n = ref.watch(libraryProvider(k)).valueOrNull?.data.fileCount;
+      return n == 1 ? '1 file' : "${n ?? '…'} files";
+    }
+
     return GridView(
       padding: EdgeInsets.zero,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -63,7 +68,7 @@ class LibraryShortcuts extends ConsumerWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${ref.watch(libraryProvider(k)).valueOrNull?.data.fileCount ?? '…'} files',
+                  count(k),
                   style: t.textTheme.bodySmall?.copyWith(fontSize: 10),
                 ),
               ],

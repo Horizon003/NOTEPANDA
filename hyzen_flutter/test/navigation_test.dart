@@ -72,6 +72,8 @@ void main() {
   late ProviderContainer container;
   late List<Map<String, dynamic>> fixtureTree;
   String? accountPhoto;
+  bool shopEnabled = true;
+  final catalog = <Map<String, dynamic>>[];
   var qaClock = DateTime(2026, 1, 1, 18);
   setUpAll(() async {
     final fonts = FontLoader('Outfit');
@@ -85,6 +87,8 @@ void main() {
   });
   setUp(() async {
     accountPhoto = null;
+    shopEnabled = true;
+    catalog.clear();
     qaClock = DateTime(2026, 1, 1, 18);
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
@@ -150,7 +154,9 @@ void main() {
               value: key == 'pw_notes_tree'
                   ? tree
                   : key == 'pw_settings'
-                  ? {'shopComingSoon': false}
+                  ? {'shopComingSoon': false, 'shopEnabled': shopEnabled}
+                  : key == 'pw_products'
+                  ? catalog
                   : key == 'pw_announcement'
                   ? {'enabled': true, 'text': 'Test academic announcement'}
                   : key == 'pw_about'
@@ -197,6 +203,158 @@ void main() {
     container.read(routerProvider).go(path);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Hidden Shop keeps Downloads selected at its original route', (
+    tester,
+  ) async {
+    shopEnabled = false;
+    await open(tester, '/home');
+    expect(find.byKey(const ValueKey('dock-shop')), findsNothing);
+    final downloads = find.byKey(const ValueKey('dock-downloads'));
+    await tester.tap(downloads);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(downloads).properties.selected, isTrue);
+    expect(find.byType(DownloadsScreen), findsOneWidget);
+  });
+
+  testWidgets('Shop recovers from an empty query at large text sizes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    catalog.add({
+      'id': 'lab',
+      'name': 'Pharmacy lab notebook',
+      'category': 'Books',
+      'stockCount': 0,
+      'price': 1200,
+      'compareAtPrice': 1450,
+    });
+    await open(tester, '/shop');
+    expect(find.text('Pharmacy lab notebook'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'missing');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final reset = find.text('Reset search and filters');
+    await Scrollable.ensureVisible(tester.element(reset), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(find.text('Pharmacy lab notebook'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Dashboard opens the nearest upcoming event and rolls forward', (
+    tester,
+  ) async {
+    await open(tester, '/home');
+    for (final minutes in [12, -30, 1]) {
+      await container
+          .read(calendarProvider)
+          .put(
+            PlannerEvent(
+              id: 'class-$minutes',
+              title: 'Session $minutes',
+              at: qaClock.add(Duration(minutes: minutes)),
+              color: 0xFF624BA0,
+            ),
+          );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Session 1'), findsOneWidget);
+    expect(find.text('Session -30'), findsNothing);
+    qaClock = qaClock.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Session 12'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-next-event')));
+    await tester.pumpAndSettle();
+    expect(find.byType(StudyCalendarScreen), findsOneWidget);
+    expect(
+      GoRouterState.of(
+        tester.element(find.byType(StudyCalendarScreen)),
+      ).uri.queryParameters['date'],
+      calendarDay(qaClock),
+    );
+  });
+
+  testWidgets('Study resumes the last file and responds to cleared history', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => container
+          .read(recentProvider.notifier)
+          .touch(
+            const FileRef(
+              kind: LibraryKind.notes,
+              title: 'Insulin overview',
+              url: 'https://example.org/notes.pdf',
+            ),
+          ),
+    );
+    await open(tester, '/study');
+    expect(find.text('Continue reading'), findsOneWidget);
+    expect(find.text('Insulin overview'), findsOneWidget);
+    await tester.runAsync(
+      () => container.read(recentProvider.notifier).clear(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Continue reading'), findsNothing);
+    expect(find.text('Study library'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Search can broaden a zero-result scope without losing the query',
+    (tester) async {
+      await open(tester, '/search?q=Insulin&scope=downloads');
+      await tester.ensureVisible(find.text('Search all resources'));
+      await tester.tap(find.text('Search all resources'));
+      await tester.pumpAndSettle();
+      expect(find.text('Insulin Notes'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Insulin',
+      );
+      await tester.tap(find.byTooltip('Clear'));
+      await tester.pumpAndSettle();
+      expect(find.text('Browse categories'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Office resets both the document query and the selected filter', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => JsonBox(Boxes.pdfStudioHistory).put('file', {
+        'id': 'file',
+        'display_name': 'Medicinal chemistry.pdf',
+        'internal_file_path': '${temp.path}/chemistry.pdf',
+        'created_at': qaClock.toIso8601String(),
+        'updated_at': qaClock.toIso8601String(),
+      }),
+    );
+    await open(tester, '/pdf-studio');
+    await tester.ensureVisible(find.text('Starred'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Starred'));
+    await tester.enterText(find.byType(TextField).first, 'xyz');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final reset = find.text('Reset search and filters');
+    await Scrollable.ensureVisible(tester.element(reset), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      isEmpty,
+    );
+    expect(find.text('Medicinal chemistry.pdf'), findsOneWidget);
+  });
 
   testWidgets(
     'display sizes change, persist on rebuild, and reset to Android defaults',

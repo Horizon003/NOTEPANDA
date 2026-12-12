@@ -25,6 +25,10 @@ class SoftPillBar extends StatelessWidget {
     required this.selectedIndex,
     this.showAllLabels = false,
   });
+  static double labelledHeight(BuildContext context) =>
+      (44 * UiDensity.of(context) + MediaQuery.textScalerOf(context).scale(11))
+          .clamp(50.0, 74.0);
+
   final List<SoftPillItem> items;
   final int selectedIndex;
   final bool showAllLabels;
@@ -42,8 +46,7 @@ class SoftPillBar extends StatelessWidget {
             final slot = box.maxWidth / items.length;
             final selected = selectedIndex.clamp(0, items.length - 1);
             final height = showAllLabels
-                ? (44 * density + MediaQuery.textScalerOf(context).scale(11))
-                      .clamp(50.0, double.infinity)
+                ? labelledHeight(context)
                 : (48 * density).clamp(48.0, 56.0);
             final labels =
                 showAllLabels ||
@@ -53,26 +56,27 @@ class SoftPillBar extends StatelessWidget {
               height: height,
               child: Stack(
                 children: [
-                  Row(
-                    children: [
-                      for (final _ in items)
-                        SizedBox(
-                          width: slot,
-                          height: height,
-                          child: Center(
-                            child: SizedBox.square(
-                              dimension: (slot - 4).clamp(0.0, height - 4),
-                              child: const DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
+                  if (!showAllLabels)
+                    Row(
+                      children: [
+                        for (final _ in items)
+                          SizedBox(
+                            width: slot,
+                            height: height,
+                            child: Center(
+                              child: SizedBox.square(
+                                dimension: (slot - 4).clamp(0.0, height - 4),
+                                child: const DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                   if (selectedIndex >= 0)
                     AnimatedAlign(
                       alignment: Alignment(
@@ -186,17 +190,20 @@ class _SoftSlotState extends State<_SoftSlot> {
                 opacity: widget.item.onTap == null
                     ? .5
                     : (widget.selected || widget.showAllLabels ? 1 : 0),
-                child: Text(
-                  widget.item.shortLabel ?? widget.item.label,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: widget.selected
-                        ? Colors.white
-                        : const Color(0xFF3D3B44),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.item.shortLabel ?? widget.item.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: widget.showAllLabels ? 11 : 9,
+                      fontWeight: FontWeight.w600,
+                      color: widget.selected
+                          ? Colors.white
+                          : const Color(0xFF3D3B44),
+                    ),
                   ),
                 ),
               ),

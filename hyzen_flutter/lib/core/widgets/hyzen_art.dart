@@ -147,6 +147,8 @@ class HyzenBanner extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   subtitle,
+                  maxLines: art == "study-kit" ? 3 : null,
+                  overflow: art == "study-kit" ? TextOverflow.ellipsis : null,
                   style: t.textTheme.bodyMedium?.copyWith(
                     height: 1.4,
                     fontSize: action != null ? 12 : 13,
@@ -157,7 +159,7 @@ class HyzenBanner extends StatelessWidget {
                   FilledButton(
                     onPressed: action,
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 32),
+                      minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),

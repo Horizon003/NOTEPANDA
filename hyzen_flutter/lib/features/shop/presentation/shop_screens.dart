@@ -8,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/surfaces.dart';
+import '../../../core/widgets/polish_ui.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../content/data/content_providers.dart';
 import '../../content/data/content_source.dart';
@@ -41,6 +42,7 @@ class ShopScreen extends ConsumerStatefulWidget {
 class _ShopScreenState extends ConsumerState<ShopScreen> {
   String _cat = 'All';
   String _q = '';
+  int _searchGeneration = 0;
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(siteSettingsProvider);
@@ -58,52 +60,23 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                   padding: const EdgeInsets.all(HSpace.xl),
                   child: Column(
                     children: [
-                      const IconBadge(
-                        icon: Icons.shopping_bag_rounded,
-                        color: HColors.special,
-                        size: 72,
-                      ),
-                      const Gap(HSpace.md),
+                      const HAssetIcon('icon-shop', size: 90),
+                      const Gap(16),
                       Text(
-                        'THE PHARMACY EDIT',
-                        style: t.textTheme.labelSmall?.copyWith(
-                          color: HColors.special,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      const Gap(6),
-                      Text(
-                        'Good things.\nWorth the wait.',
+                        'Shop coming soon',
                         style: t.textTheme.headlineMedium,
                         textAlign: TextAlign.center,
                       ),
-                      const Gap(HSpace.sm),
+                      const Gap(8),
                       Text(
-                        'Thoughtful essentials for your labs, classes and clinical days.',
-                        style: t.textTheme.bodyMedium,
+                        'Lab and study supplies will be available here.',
+                        style: t.textTheme.bodyLarge,
                         textAlign: TextAlign.center,
                       ),
-                      const Gap(HSpace.md),
-                      const StatusPill(
-                        label: 'Shop coming soon',
-                        color: HColors.special,
-                        icon: Icons.schedule_rounded,
-                      ),
-                      const Gap(HSpace.md),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: const [
-                          Chip(label: Text('Lab essentials')),
-                          Chip(label: Text('Study companions')),
-                          Chip(label: Text('Everyday care')),
-                        ],
-                      ),
-                      const Gap(HSpace.lg),
+                      const Gap(24),
                       HButton(
-                        label: 'Explore notes',
-                        onPressed: () => context.go('/study/notes'),
+                        label: 'Browse study resources',
+                        onPressed: () => context.go('/study'),
                       ),
                     ],
                   ),
@@ -129,11 +102,12 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           if (p.category.isNotEmpty) p.category,
       },
     ];
+    final category = cats.contains(_cat) ? _cat : 'All';
     final list =
         products
             .where(
               (p) =>
-                  (_cat == 'All' || p.category == _cat) &&
+                  (category == 'All' || p.category == category) &&
                   (_q.isEmpty ||
                       p.name.toLowerCase().contains(_q.toLowerCase())),
             )
@@ -145,38 +119,41 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       actions: const [_CartButton()],
       onRefresh: () => refreshContent(ref, ['pw_products', 'pw_delivery']),
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HSearchField(
-                  hint: 'Search products',
-                  onChanged: (v) => setState(() => _q = v),
-                ),
-                const Gap(HSpace.sm),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final c in cats)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(c),
-                            selected: _cat == c,
-                            onSelected: (_) => setState(() => _cat = c),
-                          ),
-                        ),
-                    ],
+        if (products.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  HSearchField(
+                    key: ValueKey(_searchGeneration),
+                    hint: 'Search products',
+                    onChanged: (v) => setState(() => _q = v),
                   ),
-                ),
-                const Gap(HSpace.md),
-              ],
+                  const Gap(HSpace.sm),
+                  if (cats.length > 1)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final c in cats)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(c),
+                                selected: category == c,
+                                onSelected: (_) => setState(() => _cat = c),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const Gap(HSpace.md),
+                ],
+              ),
             ),
           ),
-        ),
         if (async.isLoading && products.isEmpty)
           const SliverToBoxAdapter(
             child: Padding(
@@ -192,10 +169,23 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             ),
           )
         else if (list.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: EmptyState(
               icon: Icons.inventory_2_outlined,
-              title: 'No products yet',
+              title: products.isEmpty
+                  ? 'No products yet'
+                  : 'No matching products',
+              action: products.isEmpty
+                  ? null
+                  : TextButton.icon(
+                      icon: const Icon(Icons.restart_alt_rounded),
+                      label: const Text('Reset search and filters'),
+                      onPressed: () => setState(() {
+                        _searchGeneration++;
+                        _cat = 'All';
+                        _q = '';
+                      }),
+                    ),
             ),
           )
         else
@@ -203,7 +193,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
             sliver: SliverGrid.builder(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.sizeOf(context).width < 600
+                crossAxisCount: MediaQuery.textScalerOf(context).scale(14) > 19
+                    ? 1
+                    : MediaQuery.sizeOf(context).width < 600
                     ? (int.tryParse('${catalog['mobileColumns']}') ?? 2).clamp(
                         1,
                         2,
@@ -219,7 +211,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                       ),
                 mainAxisSpacing: spacing,
                 crossAxisSpacing: spacing,
-                childAspectRatio: .66,
+                mainAxisExtent:
+                    156 + MediaQuery.textScalerOf(context).scale(116),
               ),
               itemCount: list.length,
               itemBuilder: (c, i) => _ProductCard(p: list[i]),
@@ -292,7 +285,8 @@ class _ProductCard extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
             const Gap(4),
-            Row(
+            Wrap(
+              spacing: 6,
               children: [
                 Text(
                   money(p.price),
@@ -301,7 +295,6 @@ class _ProductCard extends ConsumerWidget {
                   ),
                 ),
                 if (p.compareAtPrice != null) ...[
-                  const SizedBox(width: 6),
                   Text(
                     money(p.compareAtPrice!),
                     style: t.textTheme.bodySmall?.copyWith(

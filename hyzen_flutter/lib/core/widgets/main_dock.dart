@@ -6,7 +6,6 @@ import '../../features/content/data/content_providers.dart';
 import '../theme/tokens.dart';
 import 'polish_ui.dart';
 import 'soft_pill_bar.dart';
-import 'display_preferences.dart';
 
 enum DockDestination {
   home('Home', '/home', 0, Icons.home_outlined),
@@ -28,7 +27,7 @@ class MainDock extends ConsumerWidget {
   final String path;
   final ValueChanged<DockDestination> onSelected;
   static double height(BuildContext context) =>
-      (48 * UiDensity.of(context)).clamp(48.0, 56.0) + 12;
+      SoftPillBar.labelledHeight(context) + 12;
   static double contentInset(BuildContext context) =>
       height(context) +
       16 +
@@ -38,7 +37,11 @@ class MainDock extends ConsumerWidget {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
     }
-    final selected = DockDestination.values.indexWhere((d) => d.matches(path));
+    final shop = ref.watch(sectionEnabledProvider('shop'));
+    final destinations = DockDestination.values
+        .where((d) => shop || d != DockDestination.shop)
+        .toList();
+    final selected = destinations.indexWhere((d) => d.matches(path));
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
@@ -49,8 +52,9 @@ class MainDock extends ConsumerWidget {
           child: SoftPillBar(
             key: const ValueKey('main-dock'),
             selectedIndex: selected,
+            showAllLabels: true,
             items: [
-              for (final d in DockDestination.values)
+              for (final d in destinations)
                 SoftPillItem(
                   key: ValueKey('dock-${d.name}'),
                   label: d.label,

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 /// Semantic status colors and document annotation ink remain meaningful.
 class HColors {
   HColors._();
+  static const focusInk = Color(0xFF282444);
   // Brand
   static const primary = Color(0xFF18181B);
   static const primaryDeep = Color(0xFF121216);
@@ -136,7 +137,7 @@ Color adaptiveAccent(BuildContext context, Color color) {
 const hPageGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFF0EBFA), Color(0xFFFFF4E9), Color(0xFFEBF5F5)],
+  colors: [Color(0xFFF7F6FC), Color(0xFFFAF9FC), Color(0xFFF5F6FA)],
   stops: [0, .48, 1],
 );
 const hStudyGradient = LinearGradient(

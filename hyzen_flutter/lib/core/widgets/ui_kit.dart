@@ -192,12 +192,16 @@ class _HSearchFieldState extends State<HSearchField> {
     super.dispose();
   }
 
-  void _emit(String v) {
+  void _emit(String v, {bool immediate = false}) {
     _t?.cancel();
-    _t = Timer(
-      const Duration(milliseconds: 250),
-      () => widget.onChanged(v.trim()),
-    );
+    if (immediate || v.trim().isEmpty) {
+      widget.onChanged(v.trim());
+    } else {
+      _t = Timer(
+        const Duration(milliseconds: 250),
+        () => widget.onChanged(v.trim()),
+      );
+    }
     setState(() {});
   }
 
@@ -208,6 +212,7 @@ class _HSearchFieldState extends State<HSearchField> {
       autofocus: widget.autofocus,
       textInputAction: TextInputAction.search,
       onChanged: _emit,
+      onSubmitted: (v) => _emit(v, immediate: true),
       decoration: InputDecoration(
         hintText: widget.hint,
         prefixIcon: const Icon(Icons.search_rounded),
