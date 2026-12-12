@@ -417,6 +417,30 @@ void main() {
     },
   );
 
+  testWidgets('Home prioritizes the name and short search hint at 200% text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, '/home');
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('home-greeting'))).data,
+      'Ali',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('home-search-input')))
+          .decoration
+          ?.hintText,
+      'Search',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Home plan cards keep words intact at 320 and 360dp', (
     tester,
   ) async {

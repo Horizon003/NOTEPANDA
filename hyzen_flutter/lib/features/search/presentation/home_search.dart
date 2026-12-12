@@ -158,7 +158,11 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
             ),
             style: Theme.of(context).textTheme.bodyLarge,
             decoration: InputDecoration(
-              hintText: 'Search notes, books, lectures…',
+              hintText:
+                  MediaQuery.textScalerOf(context).scale(240) >
+                      MediaQuery.sizeOf(context).width - 80
+                  ? 'Search'
+                  : 'Search notes, books, lectures…',
               filled: true,
               fillColor: const Color(0xF2FFFFFF),
               prefixIcon: const Padding(

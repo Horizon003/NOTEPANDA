@@ -190,19 +190,22 @@ class _SoftSlotState extends State<_SoftSlot> {
                 opacity: widget.item.onTap == null
                     ? .5
                     : (widget.selected || widget.showAllLabels ? 1 : 0),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    widget.item.shortLabel ?? widget.item.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: widget.showAllLabels ? 11 : 9,
-                      fontWeight: FontWeight.w600,
-                      color: widget.selected
-                          ? Colors.white
-                          : const Color(0xFF3D3B44),
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.item.shortLabel ?? widget.item.label,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: widget.showAllLabels ? 11 : 9,
+                        fontWeight: FontWeight.w600,
+                        color: widget.selected
+                            ? Colors.white
+                            : const Color(0xFF3D3B44),
+                      ),
                     ),
                   ),
                 ),

@@ -454,16 +454,30 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Hello, ${widget.name}',
-                    key: const ValueKey('home-greeting'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.4,
+                  if (large && MediaQuery.sizeOf(context).width < 480)
+                    Tooltip(
+                      message: widget.name,
+                      child: Text(
+                        widget.name,
+                        key: const ValueKey('home-greeting'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      'Hello, ${widget.name}',
+                      key: const ValueKey('home-greeting'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.4,
+                      ),
                     ),
-                  ),
                   if (showPoints || reward.badges.isNotEmpty)
                     Row(
                       children: [
