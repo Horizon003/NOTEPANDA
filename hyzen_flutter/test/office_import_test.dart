@@ -28,6 +28,32 @@ Uint8List replacePart(
 }
 
 void main() {
+  test('DOCX imports preserve independent margins and warn on clamping', () {
+    ImportedProject importWithMargin(int left) {
+      final file = replacePart(
+        fixture('report.docx'),
+        'word/document.xml',
+        (s) => s.replaceFirst(
+          RegExp(r'<w:pgMar\b[^>]*?/>'),
+          '<w:pgMar w:top="900" w:right="0" w:bottom="1280" w:left="$left" w:gutter="0"/>',
+        ),
+      );
+      return importOfficeCopy((bytes: file, slides: false));
+    }
+
+    final result = importWithMargin(1800);
+    expect(result.warnings, isEmpty);
+    expect(read(result)['page']['margins'], {
+      'top': 60.0,
+      'right': 0.0,
+      'bottom': 1280 / 15,
+      'left': 120.0,
+    });
+    final large = importWithMargin(3600);
+    expect(large.warnings, contains(contains('margin')));
+    expect(read(large)['page']['margins']['left'], 192.0);
+  });
+
   for (final independent in [true, false]) {
     final name = independent ? 'outline' : 'styled';
     test('Named paragraph styles and multilevel numbering from $name.docx', () {

@@ -71,7 +71,11 @@ const result = await build({
   legalComments: 'eof',
   logLevel: 'info',
 })
-const cleanNotice = (text) => text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trimEnd() + '\n'
+const cleanNotice = (text) =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+$/gm, '')
+    .trimEnd() + '\n'
 for (const [output, meta] of Object.entries(result.metafile.outputs)) {
   // Normalize the appended legal comments only. Never trim code or data.
   if (output.endsWith('.js')) {

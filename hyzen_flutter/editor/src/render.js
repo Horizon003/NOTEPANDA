@@ -1,6 +1,6 @@
 import { $, el, esc } from './ui.js'
 import { richHTML, hydrateImages } from './rich.js'
-import { slideSize, wordSize, GAP } from './model.js'
+import { wordMargins, slideSize, wordSize, GAP } from './model.js'
 
 export function position(node, o, offset = 0) {
   Object.assign(node.style, {
@@ -114,22 +114,24 @@ export function slideSurface(slide, model) {
 export function wordCover(model) {
   const page = model.page
   const [w, h] = wordSize(page)
+  const m = wordMargins(page)
   const node = el('div', 'paper word-page')
   Object.assign(node.style, {
     width: w + 'px',
     height: h + 'px',
     backgroundColor: page.background,
-    padding: page.margin + 'px',
+    padding: [m.top, m.right, m.bottom, m.left].map((n) => n + 'px').join(' '),
   })
-  if (page.header) node.style.paddingTop = Math.max(14, page.margin - 36) + 'px'
+  if (page.header) node.style.paddingTop = Math.max(14, m.top - 36) + 'px'
   el('div', 'preview-header', node, page.header)
   const content = el('div', 'rich', node)
   content.innerHTML = richHTML(model.doc)
   hydrateImages(content, model.assets)
   for (const o of model.objects) if (!o.page) node.append(drawObject(o, model.assets))
   const footer = el('div', 'preview-footer', node)
-  footer.style.left = footer.style.right = page.margin + 'px'
-  footer.style.bottom = Math.max(14, page.margin - 36) + 'px'
+  footer.style.left = m.left + 'px'
+  footer.style.right = m.right + 'px'
+  footer.style.bottom = Math.max(14, m.bottom - 36) + 'px'
   el('span', '', footer, page.footer)
   if (page.numbers) el('span', '', footer, '1')
   return node

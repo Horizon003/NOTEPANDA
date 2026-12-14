@@ -1,6 +1,6 @@
 import * as D from 'docx'
 import { ShapeRun } from 'docx/shapes'
-import { PAGE_SIZES, clamp } from './model.js'
+import { contentWidth, wordMargins, PAGE_SIZES, clamp } from './model.js'
 import { croppedSource } from './bitmap.js'
 import { hex, clean, inlineValues, imageBytes } from './office-common.js'
 
@@ -300,7 +300,7 @@ function customStyles(model) {
 async function write(session, progress) {
   const model = session.model,
     p = model.page
-  const ctx = { model, numbering: [], anchors: new Map(), contentWidth: session.size[0] - p.margin * 2 }
+  const ctx = { model, numbering: [], anchors: new Map(), contentWidth: contentWidth(p) }
   const pages = pageAnchors(session)
   for (const [i, o] of model.objects.entries()) {
     progress('Preparing element ' + (i + 1) + ' of ' + model.objects.length + '…')
@@ -309,7 +309,7 @@ async function write(session, progress) {
     ctx.anchors.get(key).push(await floatingShape(o, i, ctx))
   }
   const body = blocks(model.doc.content, ctx, { root: true })
-  const margin = twips(p.margin),
+  const m = wordMargins(p),
     [w, h] = PAGE_SIZES[p.size]
   const props = { font: 'Arial', size: 21, color: '51515D' }
   const footerText = [new D.TextRun({ ...props, text: clean(p.footer) })]
@@ -341,9 +341,12 @@ async function write(session, progress) {
               orientation: p.landscape ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT,
             },
             margin: {
-              ...edges(margin),
-              header: Math.round(margin * 0.43),
-              footer: Math.round(margin * 0.43),
+              left: twips(m.left),
+              right: twips(m.right),
+              top: twips(m.top),
+              bottom: twips(m.bottom),
+              header: twips(m.top * 0.43),
+              footer: twips(m.bottom * 0.43),
             },
           },
         },

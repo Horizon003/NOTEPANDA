@@ -12,6 +12,20 @@ export function wordSize(page) {
   const [w, h] = PAGE_SIZES[page.size]
   return page.landscape ? [h, w] : [w, h]
 }
+// Version 1 projects used a single uniform margin. Read both forms so
+// existing projects, untouched templates and new imports paginate alike.
+export function wordMargins(page) {
+  const fallback = Number.isFinite(page.margin) ? page.margin : 76
+  const read = (side) => {
+    const value = page.margins?.[side]
+    return clamp(Number.isFinite(value) ? value : fallback, 0, 192)
+  }
+  return { top: read('top'), right: read('right'), bottom: read('bottom'), left: read('left') }
+}
+export function contentWidth(page) {
+  const { left, right } = wordMargins(page)
+  return wordSize(page)[0] - left - right
+}
 export function slideSize(ratio) {
   return [1280, ratio === '4:3' ? 960 : ratio === '1:1' ? 1280 : 720]
 }

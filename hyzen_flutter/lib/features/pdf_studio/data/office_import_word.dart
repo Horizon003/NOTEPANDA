@@ -9,7 +9,9 @@ class _Word extends _Reader {
   late final _WordFormatting _formatting = _WordFormatting(file, warnings);
   int _page = 0;
   bool _numbered = false;
-  double _margin = 76;
+  final _margins = <String, double>{
+    for (final side in const ['top', 'right', 'bottom', 'left']) side: 76,
+  };
 
   @override
   _Json read() {
@@ -37,13 +39,17 @@ class _Word extends _Reader {
     }
     final margins = section?.child('pgMar');
     if (margins != null) {
-      _margin = (margins.number('left', 1140) / 15).clamp(24, 180).toDouble();
-      if ([
-        'top',
-        'bottom',
-        'right',
-      ].any((side) => (margins.number(side) / 15 - _margin).abs() > 1)) {
-        warnings.add('Page margins have been made uniform.');
+      for (final side in _margins.keys.toList()) {
+        final pixels = margins.number(side, 1140) / 15;
+        _margins[side] = pixels.clamp(0, 192).toDouble();
+        if (_margins[side] != pixels) {
+          warnings.add(
+            'Page margins outside the supported 0–50.8 mm range were adjusted.',
+          );
+        }
+      }
+      if (margins.number('gutter') != 0) {
+        warnings.add('Binding gutters are not retained.');
       }
     }
     final header = _runningText(section, 'header');
@@ -73,7 +79,8 @@ class _Word extends _Reader {
       'doc': {'type': 'doc', 'content': content},
       'page': {
         'size': paper,
-        'margin': _margin,
+        'margin': _margins['left'],
+        'margins': _margins,
         'landscape': landscape,
         'background': _color(root.child('background')?.attr('color')) ?? _white,
         'header': header,
@@ -379,7 +386,9 @@ class _Word extends _Reader {
       final raw =
           double.tryParse(position?.child('posOffset')?.innerText ?? '') ?? 0;
       return raw / 9525 +
-          (position?.attr('relativeFrom') == 'page' ? 0 : _margin);
+          (position?.attr('relativeFrom') == 'page'
+              ? 0
+              : _margins[direction == 'positionH' ? 'left' : 'top']!);
     }
 
     final x = offset('positionH'), y = offset('positionV');
