@@ -1,17 +1,13 @@
 package com.hyzen.pharmd
 
 import android.app.Activity
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
-import android.provider.MediaStore
-import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
@@ -19,7 +15,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /** Durable, bounded page draft. Never depends on a live Dart MethodChannel.Result
- * while Android's camera owns the foreground (the OS may kill our process). */
+ * while NotePanda's scanner owns the foreground (the OS may kill our process). */
 class ScanDraftStore(private val context: Context) {
     companion object { val FULL = listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0) }
     private val prefs = context.getSharedPreferences("hyzen_scan_draft", Context.MODE_PRIVATE)
@@ -318,32 +314,17 @@ class ScanDraftStore(private val context: Context) {
     }
 }
 
-/** Uses the installed camera app, without an app camera permission or a heavy
- * Play-services scanning Activity. Each confirmed capture appends one page. */
+/** Draft editing channel. New camera sessions are launched only by HyzenDocumentScanner. */
 class HyzenCameraCapture(private val activity: MainActivity, messenger: BinaryMessenger) {
     private val store = ScanDraftStore(activity)
     private val worker = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, "com.hyzen.pharmd/camera_pages")
-    private var pending: MethodChannel.Result? = null
     private var busy = false
     init {
         channel.setMethodCallHandler { call, result ->
             if (call.method == "capture") {
-                if (pending != null || busy) { result.error("busy", "Finish this page first.", null); return@setMethodCallHandler }
-                try {
-                    val file = store.newCapture()
-                    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.updates", file)
-                    val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                        clipData = ClipData.newRawUri("Scan page", uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    }
-                    pending = result
-                    activity.startActivityForResult(intent, REQUEST)
-                } catch (_: Exception) {
-                    store.finishCapture(false); store.acknowledge(); pending = null
-                    result.error("camera", "Camera unavailable. Choose gallery images instead.", null)
-                }
+                // Reject the deprecated external-camera route. Never launch another app.
+                result.error("scanner_route", "Use NotePanda Scan or add gallery images.", null)
                 return@setMethodCallHandler
             }
             if (busy) { result.error("busy", "Preparing your page…", null); return@setMethodCallHandler }
@@ -351,7 +332,7 @@ class HyzenCameraCapture(private val activity: MainActivity, messenger: BinaryMe
             worker.execute {
                 try {
                     val answer: Any? = when (call.method) {
-                        "needsRecovery" -> store.needsRecovery() && pending == null
+                        "needsRecovery" -> store.needsRecovery()
                         "recover" -> store.recover().also { store.acknowledge() }
                         "addImages" -> store.add(call.argument<List<String>>("paths") ?: emptyList())
                         "replace" -> store.replace(call.argument<List<String>>("paths") ?: emptyList())
@@ -387,18 +368,17 @@ class HyzenCameraCapture(private val activity: MainActivity, messenger: BinaryMe
     }
     fun receive(code: Int, resultCode: Int): Boolean {
         if (code != REQUEST) return false
-        val result = pending; pending = null; busy = true
+        busy = true
         worker.execute {
             try {
-                val pages = store.finishCapture(resultCode == Activity.RESULT_OK)
-                if (result != null) store.acknowledge()
-                activity.runOnUiThread { busy = false; result?.success(pages); channel.invokeMethod("draftReady", null) }
+                store.finishCapture(resultCode == Activity.RESULT_OK)
+                activity.runOnUiThread { busy = false; channel.invokeMethod("draftReady", null) }
             } catch (_: Throwable) {
-                activity.runOnUiThread { busy = false; result?.error("capture", "Could not add this page. Your earlier pages are safe.", null) }
+                activity.runOnUiThread { busy = false; channel.invokeMethod("draftReady", null) }
             }
         }
         return true
     }
-    fun close() { pending = null; worker.shutdown() }
+    fun close() { channel.setMethodCallHandler(null); worker.shutdown() }
     companion object { const val REQUEST = 8892 }
 }

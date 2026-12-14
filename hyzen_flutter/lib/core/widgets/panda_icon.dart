@@ -73,6 +73,9 @@ enum PandaMark {
   underline,
   strike,
   note,
+  pdf,
+  checklist,
+  papers,
 }
 
 class PandaIcon extends StatelessWidget {
@@ -110,7 +113,7 @@ class _MarkPainter extends CustomPainter {
       ..strokeWidth = 1.85
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final wash = Paint()..color = color.withValues(alpha: color.a * .13);
+    final wash = Paint()..color = color.withValues(alpha: color.a * .19);
     void line(double a, double b, double c, double d) =>
         canvas.drawLine(Offset(a, b), Offset(c, d), pen);
     void poly(List<double> xy, {bool fill = false}) {
@@ -166,6 +169,23 @@ class _MarkPainter extends CustomPainter {
     }
 
     switch (mark) {
+      case PandaMark.pdf:
+        page();
+        final label = TextPainter(text: TextSpan(text: 'PDF', style: TextStyle(
+          color: color, fontSize: 6.2, fontWeight: FontWeight.w800)),
+          textDirection: TextDirection.ltr)..layout();
+        label.paint(canvas, Offset((24 - label.width) / 2, 11));
+        label.dispose();
+      case PandaMark.checklist:
+        box(4, 3, 16, 18, 2.6, true);
+        for (final y in [7.5, 12.0, 16.5]) {
+          poly([6.5, y, 8, y + 1.4, 10.5, y - 1.3]);
+          line(13, y, 17, y);
+        }
+      case PandaMark.papers:
+        box(6, 2.5, 14, 17, 2, true);
+        box(3.5, 5, 14, 17, 2, true);
+        for (final y in [9.5, 13.0, 16.5]) { line(7, y, 14, y); }
       case PandaMark.notebook:
         box(5, 3, 15, 18, 2.8, true);
         for (final y in [7.0, 12.0, 17.0]) {
@@ -201,10 +221,11 @@ class _MarkPainter extends CustomPainter {
           ..lineTo(6, 21)
           ..quadraticBezierTo(3, 21, 3, 18)
           ..close();
+        canvas.drawPath(roof, wash);
         canvas.drawPath(roof, pen);
         line(9.5, 16.5, 14.5, 16.5);
       case PandaMark.workspace:
-        box(2.5, 6.5, 19, 14, 3);
+        box(2.5, 6.5, 19, 14, 3, true);
         canvas.drawPath(
           Path()
             ..moveTo(8, 6)
@@ -218,7 +239,7 @@ class _MarkPainter extends CustomPainter {
         line(3, 12, 21, 12);
         line(12, 11.5, 12, 14.5);
       case PandaMark.shop:
-        box(4, 7, 16, 14, 3);
+        box(4, 7, 16, 14, 3, true);
         canvas.drawArc(
           const Rect.fromLTWH(8, 2.5, 8, 9),
           math.pi,

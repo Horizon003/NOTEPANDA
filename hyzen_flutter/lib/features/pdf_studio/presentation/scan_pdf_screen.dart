@@ -165,14 +165,10 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
         });
       }
     } on MissingPluginException {
-      // Older/unsupported platforms keep the explicit basic-camera fallback.
-      final paths = await _camera.invokeListMethod<String>('capture');
-      if (mounted && paths != null) {
-        setState(() {
-          _pages = paths;
-          _selectedPage = 0;
-        });
-      }
+      throw PlatformException(
+        code: 'scanner_unavailable',
+        message: 'NotePanda camera is unavailable. Add gallery images instead.',
+      );
     }
   });
 
@@ -232,10 +228,6 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
     }
   }
 
-  Future<void> _capture() => _work(() async {
-    final paths = await _camera.invokeListMethod<String>('capture');
-    if (mounted && paths != null) setState(() => _pages = paths);
-  });
   Future<void> _gallery() => _work(() async {
     final files = await pickWorkspaceInputs(
       context,
@@ -774,9 +766,9 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                     ),
                     if (_android)
                       TextButton.icon(
-                        onPressed: _busy ? null : _capture,
+                        onPressed: _busy ? null : _scan,
                         icon: const PandaIcon(PandaMark.scan),
-                        label: const Text('Use basic camera'),
+                        label: const Text('Retry NotePanda Scan'),
                       ),
                   ],
                 ),

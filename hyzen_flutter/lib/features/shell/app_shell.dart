@@ -87,8 +87,8 @@ class AppShell extends ConsumerWidget {
         extendBody: true,
         // Keep StatefulNavigationShell in one stable element. Wrapping it in
         // an AnimatedSwitcher re-parents its internal GlobalKeys during tab
-        // changes; the shell's own route transitions and MainDock animations
-        // provide the lightweight motion without risking that framework crash.
+        // changes. HBranchMotion in the router keeps each branch in a stable
+        // slot, so the outer shell must not itself be swapped or animated.
         body: UpdateGate(child: navigationShell),
         bottomNavigationBar: reader || account
             ? null

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/polish_ui.dart';
+import '../../../core/widgets/glass_glyph.dart';
 import '../../../core/utils/links.dart';
 import '../../downloads/data/downloads_controller.dart';
 import '../../downloads/domain/download_record.dart';
@@ -52,13 +53,13 @@ class SearchScopePills extends StatelessWidget {
           label: Text(scope.label),
           selected: scope == value,
           onSelected: (_) => onChanged(scope),
-          selectedColor: HColors.ink,
+          selectedColor: Theme.of(context).colorScheme.inverseSurface,
           labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: scope == value
-                ? Colors.white
+                ? Theme.of(context).colorScheme.onInverseSurface
                 : Theme.of(context).colorScheme.onSurface,
           ),
-          checkmarkColor: Colors.white,
+          checkmarkColor: Theme.of(context).colorScheme.onInverseSurface,
         ),
     ],
   );
@@ -199,14 +200,14 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
             ),
           ),
         ),
-        if (_focus.hasFocus || searching) ...[
-          const SizedBox(height: 6),
-          SearchScopePills(
-            value: _scope,
-            onChanged: (scope) => setState(() => _scope = scope),
-          ),
-        ],
-        if (searching) ...[
+        HReveal(visible: _focus.hasFocus || searching,
+          child: Padding(padding: const EdgeInsets.only(top: 6),
+            child: SearchScopePills(value: _scope,
+              onChanged: (scope) => setState(() => _scope = scope))),
+        ),
+        AnimatedSize(duration: HMotion.duration(context, HMotion.medium),
+          curve: HMotion.curve, alignment: Alignment.topCenter,
+          child: Column(children: searching ? [
           if (hits.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -240,7 +241,7 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
               child: const Text('View all results'),
             ),
           ),
-        ],
+        ] : const [])),
       ],
     );
   }

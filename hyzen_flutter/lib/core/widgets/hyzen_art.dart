@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
+import 'glass_glyph.dart';
+import 'panda_icon.dart';
 
 class HyzenArt extends StatelessWidget {
   const HyzenArt(this.name, {super.key, this.size = 160});
@@ -8,13 +10,10 @@ class HyzenArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (name == 'study-kit' || name == 'office-kit') {
-      return Image.asset(
-        'assets/reference/$name.png',
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        cacheWidth: (size * 3).round(),
-        excludeFromSemantics: true,
+      return HGlassGlyph(
+        mark: name == 'study-kit' ? PandaMark.books : PandaMark.workspace,
+        color: name == 'study-kit' ? const Color(0xFF8063C6) : const Color(0xFF517EBE),
+        size: size,
       );
     }
     if (name == 'library' || name == 'downloads' || name == 'downloads-card') {

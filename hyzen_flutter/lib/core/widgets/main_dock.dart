@@ -6,6 +6,7 @@ import '../../features/content/data/content_providers.dart';
 import '../theme/tokens.dart';
 import 'soft_pill_bar.dart';
 import 'panda_icon.dart';
+import 'glass_glyph.dart';
 
 enum DockDestination {
   home('Home', '/home', 0, Icons.home_outlined),
@@ -147,8 +148,8 @@ Future<void> showStudyMenu(BuildContext context) {
                                 () => setState(() => expanded = !expanded),
                                 expanded: expanded,
                               ),
-                              if (expanded)
-                                Container(
+                              HReveal(visible: expanded,
+                                child: Container(
                                   margin: const EdgeInsets.only(
                                     left: 25,
                                     bottom: 5,
@@ -184,7 +185,7 @@ Future<void> showStudyMenu(BuildContext context) {
                                         ),
                                     ],
                                   ),
-                                ),
+                                )),
                               const Divider(height: 9),
                             ],
                             if (settings.sectionEnabled('mcqs'))

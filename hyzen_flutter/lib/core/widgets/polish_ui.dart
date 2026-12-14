@@ -3,19 +3,37 @@ import 'display_preferences.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
+import 'glass_glyph.dart';
+import 'panda_icon.dart';
 
 class HAssetIcon extends StatelessWidget {
   const HAssetIcon(this.name, {super.key, this.size = 26});
   final String name;
   final double size;
   @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/reference/$name.png',
-    width: size * UiDensity.of(context),
-    height: size * UiDensity.of(context),
-    cacheWidth: (size * 3).ceil(),
-    excludeFromSemantics: true,
-  );
+  Widget build(BuildContext context) {
+    final (PandaMark? mark, IconData? icon, Color tint) = switch (name) {
+      'icon-search' => (PandaMark.search, null, const Color(0xFF64748B)),
+      'icon-bell' => (null, Icons.notifications_none_rounded, const Color(0xFF8063C6)),
+      'icon-shop' => (PandaMark.shop, null, const Color(0xFF8063C6)),
+      'study-kit' => (PandaMark.books, null, const Color(0xFF8063C6)),
+      'office-kit' => (PandaMark.workspace, null, const Color(0xFF517EBE)),
+      'action-notes' => (PandaMark.notebook, null, const Color(0xFF8063C6)),
+      'action-scan' => (PandaMark.scan, null, const Color(0xFF458B75)),
+      'action-downloads' => (PandaMark.downloads, null, const Color(0xFF517EBE)),
+      'icon-streak' => (null, Icons.local_fire_department_outlined, const Color(0xFFBB7145)),
+      'icon-time' => (null, Icons.schedule_rounded, const Color(0xFF517EBE)),
+      'icon-rank' => (null, Icons.emoji_events_outlined, const Color(0xFFBB7145)),
+      _ => (null, null, Colors.transparent),
+    };
+    if (mark == null && icon == null) {
+      return Image.asset('assets/reference/$name.png',
+        width: size * UiDensity.of(context), height: size * UiDensity.of(context),
+        cacheWidth: (size * 3).ceil(), excludeFromSemantics: true);
+    }
+    return HGlassGlyph(mark: mark, icon: icon, color: tint,
+      size: size * UiDensity.of(context), plain: name == 'icon-search' || name == 'icon-bell');
+  }
 }
 
 /// Small clipped glass surface, supported by Flutter on Android and iOS.
@@ -50,15 +68,17 @@ class HGlassButton extends StatelessWidget {
                 Center(
                   child: ClipOval(
                     child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                      enabled: !MediaQuery.highContrastOf(context),
+                      filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
                       child: Container(
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .65),
+                          color: Theme.of(context).colorScheme.surface.withValues(
+                            alpha: MediaQuery.highContrastOf(context) ? 1 : .78),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: const Color(0xE6FFFFFF),
+                            color: Theme.of(context).colorScheme.outlineVariant,
                             width: 1.2,
                           ),
                         ),

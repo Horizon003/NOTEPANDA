@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/panda_icon.dart';
 
 class ScanFilterChoice {
   const ScanFilterChoice(
@@ -43,6 +44,9 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
       _committedBrightness = 0,
       _committedContrast = 0;
   bool _all = false, _loading = true, _processing = false;
+  bool _initialized = false;
+  String? _renderedFilter;
+  int _renderedStrength = 100, _renderedBrightness = 0, _renderedContrast = 0;
   Uint8List? _bytes;
   String? _error;
   @override
@@ -65,7 +69,34 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
       _strength = _committedStrength;
       _contrast = _committedContrast;
     } catch (_) {}
-    if (mounted) _preview();
+    if (mounted) {
+      setState(() => _initialized = true);
+      _preview();
+    }
+  }
+
+  void _adjust(VoidCallback change) {
+    if (!_initialized) return;
+    setState(() { change(); _loading = true; _error = null; });
+    // One native preview in flight. Subsequent pointer events replace the
+    // desired state; the loop immediately renders the newest snapshot.
+    _preview();
+  }
+
+  Widget _liveImage() {
+    final image = Image.memory(_bytes!, fit: BoxFit.contain, gaplessPlayback: true);
+    if (_renderedFilter != _filter || _renderedStrength != _strength) return image;
+    // Instant approximate brightness/contrast while the exact native preview
+    // runs. Native clips channels to 8 bit, so never export this approximation.
+    double factor(int c) => ((100 + c) / 100) * ((100 + c) / 100);
+    final oldFactor = factor(_renderedContrast);
+    if (oldFactor < .04 || (_renderedBrightness == _brightness && _renderedContrast == _contrast)) return image;
+    final ratio = (factor(_contrast) / oldFactor).clamp(0.0, 8.0).toDouble();
+    final shift = 128 * (1 - ratio) + _brightness * 1.2 - _renderedBrightness * 1.2 * ratio;
+    return ColorFiltered(colorFilter: ColorFilter.matrix([
+      ratio, 0, 0, 0, shift, 0, ratio, 0, 0, shift,
+      0, 0, ratio, 0, shift, 0, 0, 0, 1, 0,
+    ]), child: image);
   }
 
   Future<void> _preview() async {
@@ -85,17 +116,23 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
           'path': widget.path,
           'filter': requested,
           'strength': requestedStrength,
-          'brightness': _brightness,
-          'contrast': _contrast,
+          'brightness': requestedBrightness,
+          'contrast': requestedContrast,
         });
         if (!mounted) break;
-        if (requested == _filter &&
-            requestedBrightness == _brightness &&
-            requestedContrast == _contrast &&
-            requestedStrength == _strength) {
+        if (bytes == null || bytes.isEmpty) throw StateError('Empty preview');
+        // Publish intermediate frames for the same filter, not only the final
+        // slider value. Because requests are serial, older frames cannot race
+        // newer ones. Only the exact latest response unlocks Apply.
+        if (requested == _filter) {
           setState(() {
             _bytes = bytes;
-            _loading = false;
+            _renderedFilter = requested;
+            _renderedStrength = requestedStrength;
+            _renderedBrightness = requestedBrightness;
+            _renderedContrast = requestedContrast;
+            _loading = requestedBrightness != _brightness ||
+                requestedContrast != _contrast || requestedStrength != _strength;
           });
         }
       } catch (_) {
@@ -143,7 +180,7 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
             child: const Text('Discard'),
           ),
           FilledButton(
-            onPressed: _loading ? null : () => Navigator.pop(c, 'apply'),
+            onPressed: _loading || _error != null ? null : () => Navigator.pop(c, 'apply'),
             child: const Text('Apply'),
           ),
         ],
@@ -151,7 +188,7 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
     );
     if (!mounted) return;
     if (action == 'discard') await _close();
-    if (action == 'apply') {
+    if (action == 'apply' && !_loading && _error == null) {
       _close(
         ScanFilterChoice(
           _filter,
@@ -179,7 +216,7 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
               IconButton(
                 onPressed: _close,
                 tooltip: 'Cancel filters',
-                icon: const Icon(Icons.close),
+                icon: const PandaIcon(PandaMark.close),
               ),
               const Expanded(
                 child: Text(
@@ -200,19 +237,15 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
                           contrast: _contrast,
                         ),
                       ),
-                icon: const Icon(Icons.check),
+                icon: const PandaIcon(PandaMark.check),
               ),
             ],
           ),
-          if (_loading) const LinearProgressIndicator(),
+          SizedBox(height: 2, child: _loading ? const LinearProgressIndicator(minHeight: 2) : null),
           Expanded(
             child: _bytes == null
                 ? Center(child: Text(_error ?? 'Preparing preview…'))
-                : Image.memory(
-                    _bytes!,
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
-                  ),
+                : _liveImage(),
           ),
           if (_error != null) Text(_error!),
           SingleChildScrollView(
@@ -231,8 +264,7 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
                       label: Text(item.$2),
                       selected: _filter == item.$1,
                       onSelected: (_) {
-                        setState(() => _filter = item.$1);
-                        _preview();
+                        _adjust(() => _filter = item.$1);
                       },
                     ),
                   ),
@@ -245,22 +277,22 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
             min: 0,
             max: 100,
             icon: Icons.tune_rounded,
-            onChanged: (v) => setState(() => _strength = v.round()),
-            onChangeEnd: (_) => _preview(),
+            onChanged: (v) => _adjust(() => _strength = v.round()),
+            onChangeEnd: (_) { if (_initialized && _loading && !_processing) _preview(); },
           ),
           _AdjustmentSlider(
             label: 'Brightness',
             value: _brightness,
             icon: Icons.brightness_6_outlined,
-            onChanged: (v) => setState(() => _brightness = v.round()),
-            onChangeEnd: (_) => _preview(),
+            onChanged: (v) => _adjust(() => _brightness = v.round()),
+            onChangeEnd: (_) { if (_initialized && _loading && !_processing) _preview(); },
           ),
           _AdjustmentSlider(
             label: 'Contrast',
             value: _contrast,
             icon: Icons.contrast_rounded,
-            onChanged: (v) => setState(() => _contrast = v.round()),
-            onChangeEnd: (_) => _preview(),
+            onChanged: (v) => _adjust(() => _contrast = v.round()),
+            onChangeEnd: (_) { if (_initialized && _loading && !_processing) _preview(); },
           ),
           if (widget.multiple)
             SwitchListTile(

@@ -9,10 +9,10 @@ class HyzenPageTransitions extends PageTransitionsBuilder {
   const HyzenPageTransitions();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 220);
+  Duration get transitionDuration => const Duration(milliseconds: 290);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 180);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
 
   @override
   Widget buildTransitions<T>(
@@ -22,21 +22,23 @@ class HyzenPageTransitions extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final direction = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
     final eased = animation.drive(CurveTween(curve: HMotion.curve));
+    final behind = secondaryAnimation.drive(CurveTween(curve: HMotion.curve));
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
-      child: reduced
-          ? child
-          : FadeTransition(
-              opacity: eased,
-              child: SlideTransition(
-                position: eased.drive(
-                  Tween(begin: const Offset(.02, 0), end: Offset.zero),
-                ),
-                child: child,
-              ),
+      child: MediaQuery.disableAnimationsOf(context) ? child : ClipRect(
+        child: SlideTransition(
+          position: behind.drive(Tween(begin: Offset.zero, end: Offset(-.035 * direction, 0))),
+          child: FadeTransition(
+            opacity: eased,
+            child: SlideTransition(
+              position: eased.drive(Tween(begin: Offset(.065 * direction, 0), end: Offset.zero)),
+              child: child,
             ),
+          ),
+        ),
+      ),
     );
   }
 }

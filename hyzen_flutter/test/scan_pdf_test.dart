@@ -33,14 +33,15 @@ class _ScanStorage implements StudioStorage {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const camera = MethodChannel('com.hyzen.pharmd/camera_pages');
+  const scanner = MethodChannel('com.hyzen.pharmd/document_scanner');
   const pdf = MethodChannel('com.hyzen.pharmd/pdf_studio');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Directory directory;
   setUp(() async {
     messenger.setMockMethodCallHandler(
-      const MethodChannel('com.hyzen.pharmd/document_scanner'),
-      (_) async => await camera.invokeListMethod<String>('capture'),
+      scanner,
+      (_) async => <String>[],
     );
     directory = await Directory.systemTemp.createTemp('hyzen-scan-test-');
     Hive.init(directory.path);
@@ -48,7 +49,7 @@ void main() {
   });
   tearDown(() async {
     messenger.setMockMethodCallHandler(
-      const MethodChannel('com.hyzen.pharmd/document_scanner'),
+      scanner,
       null,
     );
     messenger.setMockMethodCallHandler(camera, null);
@@ -62,7 +63,7 @@ void main() {
       var scanned = false;
       messenger.setMockMethodCallHandler(camera, (_) async => <String>[]);
       messenger.setMockMethodCallHandler(
-        const MethodChannel('com.hyzen.pharmd/document_scanner'),
+        scanner,
         (call) async {
           scanned = call.method == 'scan';
           return ['/tmp/scanned-one.jpg', '/tmp/scanned-two.jpg'];
@@ -109,8 +110,10 @@ void main() {
     'each confirmed camera capture appends another page',
     (tester) async {
       final pages = <String>[];
-      messenger.setMockMethodCallHandler(camera, (call) async {
-        if (call.method == 'capture') pages.add('/tmp/page${pages.length}.jpg');
+      messenger.setMockMethodCallHandler(camera, (_) async => [...pages]);
+      messenger.setMockMethodCallHandler(scanner, (call) async {
+        expect(call.method, 'scan');
+        pages.add('/tmp/page${pages.length}.jpg');
         return [...pages];
       });
       await tester.pumpWidget(
@@ -125,6 +128,31 @@ void main() {
       // Numbered thumbnail badges in the page strip.
       expect(find.text('1'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+  testWidgets(
+    'missing custom scanner never launches the external camera',
+    (tester) async {
+      final cameraCalls = <String>[];
+      messenger.setMockMethodCallHandler(camera, (call) async {
+        cameraCalls.add(call.method);
+        return <String>[];
+      });
+      messenger.setMockMethodCallHandler(scanner, null);
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: ScanPdfScreen())),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan'));
+      await tester.pumpAndSettle();
+      expect(cameraCalls, isNot(contains('capture')));
+      expect(find.text('Retry NotePanda Scan'), findsOneWidget);
+      expect(
+        find.text('NotePanda camera is unavailable. Add gallery images instead.'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -154,14 +182,13 @@ void main() {
   testWidgets(
     'camera error preserves gallery action and existing pages',
     (tester) async {
-      messenger.setMockMethodCallHandler(camera, (call) async {
-        if (call.method == 'capture') {
-          throw PlatformException(
-            code: 'camera',
-            message: 'Choose gallery images instead.',
-          );
-        }
-        return ['/tmp/one.jpg'];
+      messenger.setMockMethodCallHandler(camera, (_) async => ['/tmp/one.jpg']);
+      messenger.setMockMethodCallHandler(scanner, (call) async {
+        expect(call.method, 'scan');
+        throw PlatformException(
+          code: 'camera',
+          message: 'Choose gallery images instead.',
+        );
       });
       await tester.pumpWidget(
         const ProviderScope(child: MaterialApp(home: ScanPdfScreen())),

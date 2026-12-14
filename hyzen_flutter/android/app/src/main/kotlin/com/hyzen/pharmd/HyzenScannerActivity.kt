@@ -9,24 +9,18 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.ExifInterface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -47,6 +41,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -63,9 +60,9 @@ class HyzenScannerActivity : ComponentActivity() {
     private lateinit var preview: PreviewView
     private lateinit var overlay: QuadOverlay
     private lateinit var status: TextView
-    private lateinit var counter: TextView
-    private lateinit var autoBtn: TextView
-    private lateinit var flashBtn: TextView
+    private lateinit var layout: ScannerLayout
+    private lateinit var autoBtn: ScannerToggle
+    private lateinit var flashBtn: ScannerToggle
     private lateinit var shutter: View
     private lateinit var strip: LinearLayout
     private lateinit var done: TextView
@@ -76,19 +73,24 @@ class HyzenScannerActivity : ComponentActivity() {
     private var camera: Camera? = null
     private var auto = true
     private var flash = false
+    private var torchPending = false
+    private var captureError: String? = null
+    private var pageCount = 0
     @Volatile private var busy = false
-    private var awaitingNextPage = false
-    private var capturedQuad: DoubleArray? = null
-    private var missingFrames = 0
-    private var stableSince = 0L
-    private var lastQuad: DoubleArray? = null
-    private var lastDetectAt = 0L
-    private var analysing = false
+    private val frameGate = ScannerFrameGate()
+    private var lastFingerprint: FloatArray? = null
+    private var lastFingerprintAt = 0L
+    private var lastDetectAt = -1000L
+    private var detectInterval = 110L
+    private var lumaBuffer = ByteArray(0)
+    @Volatile private var foreground = false
+    @Volatile private var analysisEpoch = 0L
     private lateinit var store: ScanDraftStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         store = ScanDraftStore(this)
@@ -106,16 +108,8 @@ class HyzenScannerActivity : ComponentActivity() {
     }
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
-    private fun pill(text: String, bg: Int, fg: Int = Color.WHITE) = TextView(this).apply {
-        this.text = text; setTextColor(fg); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        setPadding(dp(14f).toInt(), dp(8f).toInt(), dp(14f).toInt(), dp(8f).toInt())
-        background = GradientDrawable().apply { cornerRadius = dp(20f); setColor(bg) }
-    }
-
     @SuppressLint("SetTextI18n")
     private fun buildUi() {
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         preview = PreviewView(this).apply {
             scaleType = PreviewView.ScaleType.FIT_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -129,73 +123,72 @@ class HyzenScannerActivity : ComponentActivity() {
             }
             true
         }
-        root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         overlay = QuadOverlay(this)
-        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-
-        // Top bar
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14f).toInt(), dp(36f).toInt(), dp(14f).toInt(), dp(10f).toInt())
-            setBackgroundColor(0x66000000)
+        layout = ScannerLayout(this, preview, overlay)
+        autoBtn = layout.mode.apply { active = auto; setOnClickListener { toggleAuto() } }
+        flashBtn = layout.light.apply { active = flash; setOnClickListener { toggleFlash() } }
+        shutter = layout.shutter.apply { setOnClickListener { takePicture(manual = true) } }
+        done = layout.done.apply { setOnClickListener { finishWithPages() } }
+        layout.close.setOnClickListener { finishWithPages() }
+        status = layout.status
+        strip = layout.strip
+        ViewCompat.setOnApplyWindowInsetsListener(layout) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            insets
         }
-        val close = pill("✕", 0x33FFFFFF).apply { setOnClickListener { finishWithPages() }; contentDescription = "Close scanner" }
-        flashBtn = pill("Flash off", 0x33FFFFFF).apply { setOnClickListener { toggleFlash() } }
-        autoBtn = pill(if (auto) "Auto" else "Manual", if (auto) TEAL else 0x33FFFFFF).apply { setOnClickListener { toggleAuto() } }
-        top.addView(close)
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(flashBtn)
-        top.addView(View(this), LinearLayout.LayoutParams(dp(8f).toInt(), 1))
-        top.addView(autoBtn)
-        root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        setContentView(layout)
+        ViewCompat.requestApplyInsets(layout)
+        updateControls()
+    }
 
-        status = pill("Point at a document", 0x99000000.toInt()).apply { textSize = 13f }
-        root.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(100f).toInt() })
-
-        // Bottom panel
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xCC0B171C.toInt())
-            setPadding(0, dp(10f).toInt(), 0, dp(22f).toInt())
-        }
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12f).toInt(), 0, dp(12f).toInt(), 0) }
-        scroll.addView(strip)
-        bottom.addView(scroll, LinearLayout.LayoutParams(-1, dp(64f).toInt()))
-        val controls = FrameLayout(this)
-        counter = pill("0 pages", 0x33FFFFFF)
-        controls.addView(counter, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(18f).toInt() })
-        shutter = View(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(5f).toInt(), TEAL) }
-            contentDescription = "Capture page"
-            setOnClickListener { takePicture(manual = true) }
-        }
-        controls.addView(shutter, FrameLayout.LayoutParams(dp(74f).toInt(), dp(74f).toInt(), Gravity.CENTER))
-        done = pill("Next", TEAL).apply { setOnClickListener { finishWithPages() } }
-        controls.addView(done, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(18f).toInt() })
-        bottom.addView(controls, LinearLayout.LayoutParams(-1, dp(92f).toInt()).apply { topMargin = dp(6f).toInt() })
-        root.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        setContentView(root)
+    private fun updateControls() {
+        val pages = pageCount
+        val canCapture = capture != null && camera != null && !busy && pages < 30
+        shutter.isEnabled = canCapture
+        shutter.alpha = if (canCapture) 1f else .5f
+        autoBtn.isEnabled = !busy
+        flashBtn.isEnabled = camera?.cameraInfo?.hasFlashUnit() == true && !busy && !torchPending
+        flashBtn.alpha = if (flashBtn.isEnabled) 1f else .5f
+        done.isEnabled = pages > 0 && !busy
+        done.alpha = if (done.isEnabled) 1f else .6f
     }
 
     private fun toggleAuto() {
+        if (busy) return
+        captureError = null
         auto = !auto
         getSharedPreferences("hyzen_scanner", Context.MODE_PRIVATE).edit().putBoolean("auto", auto).apply()
-        autoBtn.text = if (auto) "Auto" else "Manual"
-        (autoBtn.background as GradientDrawable).setColor(if (auto) TEAL else 0x33FFFFFF)
-        stableSince = 0
+        autoBtn.active = auto
+        resetTracking()
     }
 
     private fun toggleFlash() {
-        flash = !flash
-        camera?.cameraControl?.enableTorch(flash)
-        flashBtn.text = if (flash) "Flash on" else "Flash off"
-        (flashBtn.background as GradientDrawable).setColor(if (flash) 0xFFE0A526.toInt() else 0x33FFFFFF)
+        val currentCamera = camera ?: return
+        if (!currentCamera.cameraInfo.hasFlashUnit() || busy || torchPending) return
+        val requested = !flash
+        val result = currentCamera.cameraControl.enableTorch(requested)
+        torchPending = true
+        updateControls()
+        result.addListener({
+            if (isDestroyed || isFinishing) return@addListener
+            try {
+                result.get()
+                flash = requested
+                flashBtn.active = flash
+            } catch (_: Exception) {
+                status.text = "Flash unavailable"
+            } finally {
+                torchPending = false
+                updateControls()
+            }
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun startCamera() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
+            if (isFinishing || isDestroyed) return@addListener
             try {
                 val provider = future.get()
                 val previewUse = Preview.Builder().setTargetAspectRatio(AspectRatio.RATIO_4_3).build().also { it.surfaceProvider = preview.surfaceProvider }
@@ -211,6 +204,7 @@ class HyzenScannerActivity : ComponentActivity() {
                 analysis.setAnalyzer(analysisExecutor) { analyse(it) }
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, previewUse, capture, analysis)
+                updateControls()
             } catch (_: Exception) {
                 status.text = "Camera unavailable"
                 setResult(RESULT_UNAVAILABLE); main.postDelayed({ finish() }, 900)
@@ -218,103 +212,173 @@ class HyzenScannerActivity : ComponentActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    override fun onResume() {
+        super.onResume()
+        foreground = true
+        resetTracking()
+    }
+
+    override fun onPause() {
+        foreground = false
+        resetTracking()
+        super.onPause()
+    }
+
+    private fun resetTracking() {
+        analysisEpoch++
+        frameGate.resetTracking()
+        lastFingerprint = null
+        lastFingerprintAt = 0L
+        if (::overlay.isInitialized) overlay.setQuad(null, false)
+    }
+
     private fun analyse(image: ImageProxy) {
+        val started = SystemClock.elapsedRealtime()
+        var ran = false
         try {
-            val now = System.currentTimeMillis()
-            if (busy || analysing || now - lastDetectAt < 110) return
-            analysing = true; lastDetectAt = now
+            if (!foreground || busy || started - lastDetectAt < detectInterval) return
+            val epoch = analysisEpoch
+            lastDetectAt = started; ran = true
             val plane = image.planes[0]
-            val buf = plane.buffer
-            val bytes = ByteArray(buf.remaining()); buf.get(bytes)
+            val buf = plane.buffer.duplicate()
+            val length = buf.remaining()
+            if (lumaBuffer.size != length) lumaBuffer = ByteArray(length)
+            buf.get(lumaBuffer, 0, length)
             val rot = image.imageInfo.rotationDegrees
-            val gray = ScanVision.grayFromLuma(bytes, image.width, image.height, plane.rowStride, plane.pixelStride, rot, 640)
+            // Preserve the detector's validated input scale and reuse the
+            // camera Y-plane buffer instead of allocating it every frame.
+            val gray = ScanVision.grayFromLuma(lumaBuffer, image.width, image.height,
+                plane.rowStride, plane.pixelStride, rot, 640)
             val q = ScanVision.detect(gray, refine = false, fast = true)
+            val quality = q?.let { ScannerFrameQuality.assess(gray, it.pts) }
             val uprightW = if (rot % 180 == 0) image.width else image.height
             val uprightH = if (rot % 180 == 0) image.height else image.width
             val transform = ImageProxyTransformFactory().apply {
                 isUsingRotationDegrees = true
             }.getOutputTransform(image)
-            main.post { onDetection(q?.pts, uprightW, uprightH, transform) }
-        } catch (_: Throwable) {
-        } finally { analysing = false; image.close() }
+            main.post {
+                // Never auto-capture from a stale queued frame or from an old
+                // camera session after pause, mode switch or shutter press.
+                if (epoch == analysisEpoch && foreground && SystemClock.elapsedRealtime() - started <= 500)
+                    onDetection(started, q?.pts, quality, uprightW, uprightH, transform)
+            }
+        } catch (_: Exception) {
+            // A malformed frame is a miss; subsequent frames can recover.
+        } finally {
+            if (ran) detectInterval = (SystemClock.elapsedRealtime() - started + 35).coerceIn(100L, 260L)
+            image.close()
+        }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun onDetection(q: DoubleArray?, w: Int, h: Int, transform: OutputTransform) {
-        if (isFinishing || busy) return
-        overlay.setFrame(preview.width, preview.height)
-        val now = System.currentTimeMillis()
-        if (q == null) {
-            missingFrames++
-            if (missingFrames < 3) return
-            awaitingNextPage = false
-            overlay.setQuad(null, false); lastQuad = null; stableSince = 0
-            status.text = "Looking for document edges…"
+    private fun onDetection(at: Long, q: DoubleArray?, quality: ScannerFrameQuality.Reading?,
+                            w: Int, h: Int, transform: OutputTransform) {
+        if (isFinishing || isDestroyed || busy || captureError != null) return
+        if (pageCount >= 30) {
+            status.text = "30 page limit · tap Next"
+            overlay.setQuad(null, false)
             return
         }
-        missingFrames = 0
-        if (awaitingNextPage) {
-            if (capturedQuad?.let { ScanVision.cornerDistance(it, q) > .07 } == true) {
-                awaitingNextPage = false; stableSince = now
-            } else {
-                status.text = "Page added · turn the page or tap shutter"
-                return
-            }
-        }
-        val prev = lastQuad
-        val moved = prev == null || ScanVision.cornerDistance(prev, q) > 0.025
-        if (moved) stableSince = now
-        lastQuad = q
-        val stable = now - stableSince
-        val ready = auto && stable > 900
+        overlay.setFrame(preview.width, preview.height)
         val target = preview.outputTransform
-        if (target != null && preview.width > 0 && preview.height > 0) {
-            val points = FloatArray(8) { (q[it] * if (it % 2 == 0) w else h).toFloat() }
-            CoordinateTransform(transform, target).mapPoints(points)
+        if (target == null || preview.width <= 0 || preview.height <= 0) {
+            frameGate.resetTracking()
+            overlay.setQuad(null, false)
+            return
+        }
+        fun displayQuad(raw: DoubleArray): DoubleArray? {
+            val points = FloatArray(8) { (raw[it] * if (it % 2 == 0) w else h).toFloat() }
+            try { CoordinateTransform(transform, target).mapPoints(points) } catch (_: Exception) { return null }
             val display = DoubleArray(8) { points[it].toDouble() / if (it % 2 == 0) preview.width else preview.height }
-            overlay.setQuad(display, !moved && stable > 400)
+            return display.takeIf { it.all { v -> v.isFinite() && v in 0.0..1.0 } && ScanVision.validQuad(it.toList()) }
         }
-        status.text = when {
-            !auto -> "Document found · tap shutter"
-            ready -> "Capturing…"
-            stable > 400 -> "Hold still…"
-            else -> "Document found"
+        val visible = q?.let { displayQuad(it) }
+        if (q != null && visible == null) {
+            frameGate.resetTracking()
+            overlay.setQuad(null, false)
+            status.text = "Fit the whole page in the frame"
+            return
         }
-        if (ready) takePicture(manual = false)
+        val decision = frameGate.observe(at, q, quality, auto)
+        lastFingerprint = quality?.fingerprint?.takeIf { it.isNotEmpty() }
+        lastFingerprintAt = at
+        overlay.setQuad(decision.quad?.let { displayQuad(it) }, decision.locked)
+        val message = when (decision.state) {
+            ScannerFrameGate.State.SEARCHING -> "Align the document in the frame"
+            ScannerFrameGate.State.FIT_PAGE -> "Fit the whole page in the frame"
+            ScannerFrameGate.State.MOVE_CLOSER -> "Move a little closer"
+            ScannerFrameGate.State.TOO_DARK -> "More light needed · turn on flash"
+            ScannerFrameGate.State.TOO_BLURRY -> "Hold steady · image is blurry"
+            ScannerFrameGate.State.DUPLICATE -> "Page already scanned · turn page"
+            ScannerFrameGate.State.TRACKING -> if (auto) "Document detected" else "Ready · tap shutter"
+            ScannerFrameGate.State.HOLD_STILL -> if (auto) "Hold still…" else "Ready · tap shutter"
+            ScannerFrameGate.State.READY -> "Capturing…"
+        }
+        if (status.text.toString() != message) status.text = message
+        if (decision.state == ScannerFrameGate.State.READY) takePicture(manual = false)
     }
 
-    private fun takePicture(@Suppress("UNUSED_PARAMETER") manual: Boolean) {
+    private fun captureFailed(message: String) {
+        if (isDestroyed || isFinishing) return
+        busy = false
+        // Keep the error visible; another explicit shutter tap or mode change is required.
+        captureError = message
+        resetTracking()
+        updateControls()
+        status.text = message
+    }
+
+    private fun takePicture(manual: Boolean) {
         val cap = capture ?: return
-        if (busy) return
+        if (busy || !foreground || isDestroyed || isFinishing || (!manual && captureError != null)) return
         if (store.pages().size >= 30) { status.text = "30 page limit · tap Next"; return }
+        captureError = null
+        val raw = try {
+            File.createTempFile("capture_", ".jpg", cacheDir)
+        } catch (_: Exception) {
+            captureFailed("Could not create capture – check storage and try again")
+            return
+        }
         busy = true
-        val quad = lastQuad?.copyOf()
+        updateControls()
+        val fingerprint = lastFingerprint?.takeIf { SystemClock.elapsedRealtime() - lastFingerprintAt <= 500 }?.copyOf()
+        resetTracking()
         shutter.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         overlay.flash()
         status.text = "Saving page…"
-        val raw = File.createTempFile("capture_", ".jpg", cacheDir)
-        cap.takePicture(ImageCapture.OutputFileOptions.Builder(raw).build(), saveExecutor, object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                try {
-                    store.addCaptured(raw.path, quad?.toList())
-                    main.post { busy = false; capturedQuad = quad; awaitingNextPage = auto; stableSince = System.currentTimeMillis(); refreshStrip(); status.text = "Page added · next page" }
-                } catch (_: Throwable) {
-                    main.post { busy = false; status.text = "Could not save page – try again" }
-                } finally { raw.delete() }
-            }
-            override fun onError(exception: ImageCaptureException) {
-                raw.delete()
-                main.post { busy = false; status.text = "Capture failed – try again" }
-            }
-        })
+        try {
+            cap.takePicture(ImageCapture.OutputFileOptions.Builder(raw).build(), saveExecutor, object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    try {
+                        store.addCaptured(raw.path, null)
+                        main.post {
+                            if (isDestroyed || isFinishing) return@post
+                            busy = false
+                            frameGate.markCaptured(fingerprint)
+                            refreshStrip()
+                            status.text = "Page added · next page"
+                        }
+                    } catch (_: Throwable) {
+                        main.post { captureFailed("Could not save page – check storage and try again") }
+                    } finally { raw.delete() }
+                }
+                override fun onError(exception: ImageCaptureException) {
+                    raw.delete()
+                    main.post { captureFailed("Capture failed – try again") }
+                }
+            })
+        } catch (_: Exception) {
+            raw.delete()
+            captureFailed("Capture failed – try again")
+        }
     }
 
     @SuppressLint("SetTextI18n")
     private fun refreshStrip() {
         val pages = store.pages()
-        counter.text = "${pages.size} page${if (pages.size == 1) "" else "s"}"
-        done.alpha = if (pages.isEmpty()) .6f else 1f
-        done.isEnabled = pages.isNotEmpty() && !busy
+        pageCount = pages.size
+        layout.pageCount(pageCount)
+        updateControls()
         strip.removeAllViews()
         saveExecutor.execute {
             val thumbs = pages.takeLast(12).map { path ->
@@ -324,6 +388,10 @@ class HyzenScannerActivity : ComponentActivity() {
                 } catch (_: Throwable) { null }
             }
             main.post {
+                if (isDestroyed || isFinishing) {
+                    thumbs.forEach { it?.recycle() }
+                    return@post
+                }
                 strip.removeAllViews()
                 for (b in thumbs) {
                     val iv = ImageView(this).apply {
@@ -332,7 +400,7 @@ class HyzenScannerActivity : ComponentActivity() {
                         background = GradientDrawable().apply { cornerRadius = dp(6f); setStroke(dp(2f).toInt(), Color.WHITE) }
                         clipToOutline = true
                     }
-                    strip.addView(iv, LinearLayout.LayoutParams(dp(44f).toInt(), dp(58f).toInt()).apply { rightMargin = dp(8f).toInt() })
+                    strip.addView(iv, LinearLayout.LayoutParams(dp(48f).toInt(), dp(56f).toInt()).apply { marginEnd = dp(8f).toInt() })
                 }
             }
         }
@@ -345,6 +413,8 @@ class HyzenScannerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        foreground = false
+        analysisEpoch++
         super.onDestroy()
         analysisExecutor.shutdown()
         saveExecutor.shutdown()
@@ -384,14 +454,17 @@ class HyzenScannerActivity : ComponentActivity() {
             }
             p.close()
             val color = if (locked) TEAL_LIGHT else Color.WHITE
-            fill.color = Color.argb(if (locked) 70 else 40, Color.red(TEAL), Color.green(TEAL), Color.blue(TEAL))
+            fill.color = Color.argb(if (locked) 24 else 12, Color.red(TEAL_LIGHT), Color.green(TEAL_LIGHT), Color.blue(TEAL_LIGHT))
             canvas.drawPath(p, fill)
-            stroke.color = color; stroke.strokeWidth = resources.displayMetrics.density * 3
+            stroke.color = color; stroke.strokeWidth = resources.displayMetrics.density * 2
             canvas.drawPath(p, stroke)
             dot.color = color
             for (i in 0..3) {
                 val x = ox + (s[i * 2] * frameW * scale).toFloat(); val y = oy + (s[i * 2 + 1] * frameH * scale).toFloat()
-                canvas.drawCircle(x, y, resources.displayMetrics.density * 7, dot)
+                canvas.drawCircle(x, y, resources.displayMetrics.density * 4.5f, dot)
+                dot.color = Color.WHITE
+                canvas.drawCircle(x, y, resources.displayMetrics.density * 2.5f, dot)
+                dot.color = color
             }
             if (animating) postInvalidateOnAnimation()
         }
@@ -401,7 +474,7 @@ class HyzenScannerActivity : ComponentActivity() {
         const val RESULT_DENIED = 2
         const val RESULT_UNAVAILABLE = 3
         val TEAL = 0xFF087F76.toInt()
-        val TEAL_LIGHT = 0xFF5FD1C1.toInt()
+        val TEAL_LIGHT = 0xFF8BE8B6.toInt()
     }
 }
 

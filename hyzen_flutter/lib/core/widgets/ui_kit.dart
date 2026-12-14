@@ -8,6 +8,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'surfaces.dart';
 import 'hyzen_art.dart';
+import 'panda_icon.dart';
 
 IconData documentIconForName(String name) {
   final lower = name.toLowerCase();
@@ -185,9 +186,17 @@ class HSearchField extends StatefulWidget {
 class _HSearchFieldState extends State<HSearchField> {
   late final _c = TextEditingController(text: widget.initial);
   Timer? _t;
+  final _focus = FocusNode();
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_focusChanged);
+  }
+  void _focusChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
     _t?.cancel();
+    _focus.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -207,25 +216,34 @@ class _HSearchFieldState extends State<HSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedContainer(
+      duration: HMotion.duration(context, HMotion.medium),
+      curve: HMotion.curve,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: _focus.hasFocus ? scheme.primary : Colors.transparent),
+        boxShadow: _focus.hasFocus && !MediaQuery.highContrastOf(context)
+            ? [BoxShadow(color: scheme.primary.withValues(alpha: .12), blurRadius: 12)] : [],
+      ),
+      child: TextField(
       controller: _c,
+      focusNode: _focus,
       autofocus: widget.autofocus,
       textInputAction: TextInputAction.search,
       onChanged: _emit,
       onSubmitted: (v) => _emit(v, immediate: true),
       decoration: InputDecoration(
         hintText: widget.hint,
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: _c.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () {
-                  _c.clear();
-                  _emit('');
-                },
-              ),
+        prefixIcon: const Center(widthFactor: 1, child: PandaIcon(PandaMark.search, size: 22)),
+        suffixIcon: AnimatedSwitcher(
+          duration: HMotion.duration(context),
+          child: _c.text.isEmpty
+            ? const SizedBox(key: ValueKey('empty-clear'), width: 48)
+            : IconButton(key: const ValueKey('search-clear'), tooltip: 'Clear',
+                icon: const PandaIcon(PandaMark.close), onPressed: () { _c.clear(); _emit(''); }),
+        ),
+      ),
       ),
     );
   }

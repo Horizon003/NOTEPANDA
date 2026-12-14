@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/common.dart';
+import '../core/widgets/branch_motion.dart';
 import '../features/academics/domain/models.dart';
 import '../features/academics/presentation/library_screens.dart';
 import '../features/admin/admin_screen.dart';
@@ -170,7 +171,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/campus-rank',
         builder: (_, __) => const CampusRankScreen(),
       ),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (context, nav, children) => HBranchMotion(
+          index: nav.currentIndex, children: children),
         builder: (_, __, nav) =>
             NoticeHost(child: AppShell(navigationShell: nav)),
         branches: [

@@ -6,6 +6,7 @@ import '../../features/content/data/content_providers.dart';
 import '../config/brand.dart';
 import '../theme/tokens.dart';
 import 'surfaces.dart';
+import 'glass_glyph.dart';
 import 'press_feedback.dart';
 
 /// Keeps dense utility rows to one line while gently revealing long titles.
@@ -386,23 +387,9 @@ class IconBadge extends StatelessWidget {
   final Color color;
   final double size;
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: adaptiveAccent(context, color).withValues(
-          alpha: Theme.of(context).brightness == Brightness.dark ? .18 : .11,
-        ),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        icon,
-        color: adaptiveAccent(context, color),
-        size: size * 0.5,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => HGlassGlyph(
+    icon: icon, color: color, size: size,
+  );
 }
 
 class StatusPill extends StatelessWidget {

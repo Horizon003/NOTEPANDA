@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -567,32 +568,23 @@ class _FilterPill extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    child: Material(
-      color: selected ? OfficeColors.ink(context) : OfficeColors.page(context),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? OfficeColors.ink(context)
-              : OfficeColors.divider(context),
-        ),
+    button: true, selected: selected,
+    child: AnimatedContainer(
+      duration: HMotion.duration(context, HMotion.medium), curve: HMotion.curve,
+      decoration: ShapeDecoration(
+        color: selected ? OfficeColors.ink(context) : OfficeColors.page(context),
+        shape: StadiumBorder(side: BorderSide(color: selected
+          ? OfficeColors.ink(context) : OfficeColors.divider(context))),
       ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected
-                    ? OfficeColors.page(context)
-                    : OfficeColors.ink(context),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+      child: Material(color: Colors.transparent, shape: const StadiumBorder(),
+        child: InkWell(customBorder: const StadiumBorder(), onTap: onTap,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Center(child: AnimatedDefaultTextStyle(
+              duration: HMotion.duration(context), curve: HMotion.curve,
+              style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                color: selected ? OfficeColors.page(context) : OfficeColors.ink(context),
+                fontWeight: FontWeight.w600), child: Text(label),
+            )),
           ),
         ),
       ),

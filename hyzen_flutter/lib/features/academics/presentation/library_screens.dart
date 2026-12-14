@@ -132,12 +132,14 @@ class _LibraryCard extends ConsumerWidget {
         LibraryKind.special => WorkspaceGlyph.books,
         LibraryKind.mcqs => WorkspaceGlyph.mcqs,
       }, size: 42),
-      surfaceColor: switch (kind) {
-        LibraryKind.notes => const Color(0xFFE8DFF8),
-        LibraryKind.papers => const Color(0xFFFFE5CB),
-        LibraryKind.special => const Color(0xFFDDEEE2),
-        LibraryKind.mcqs => const Color(0xFFDCE8FF),
-      },
+      surfaceColor: Theme.of(context).brightness == Brightness.dark
+          ? Color.alphaBlend(kindColor(kind).withValues(alpha: .12), Theme.of(context).colorScheme.surface)
+          : switch (kind) {
+              LibraryKind.notes => const Color(0xFFE8DFF8),
+              LibraryKind.papers => const Color(0xFFFFE5CB),
+              LibraryKind.special => const Color(0xFFDDEEE2),
+              LibraryKind.mcqs => const Color(0xFFDCE8FF),
+            },
       color: kindColor(kind),
       eyebrow: n == null
           ? (lib.isLoading ? 'Loading\u2026' : 'Library')

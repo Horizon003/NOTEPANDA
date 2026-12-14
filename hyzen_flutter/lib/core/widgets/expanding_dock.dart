@@ -129,10 +129,10 @@ class _DockState extends State<_ExpandingDock>
         borderRadius: BorderRadius.circular(height / 2 + 6),
         child: BackdropFilter(
           enabled: !highContrast && !_reduced,
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Material(
             color: scheme.surface.withValues(
-              alpha: highContrast || _reduced ? 1 : .93,
+              alpha: highContrast || _reduced ? 1 : .84,
             ),
             shape: StadiumBorder(
               side: BorderSide(color: scheme.outlineVariant),
