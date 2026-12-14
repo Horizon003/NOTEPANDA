@@ -25,13 +25,33 @@ class _IoStudioStorage implements StudioStorage {
   @override
   Future<StoredStudioFile> importCopy(String sourcePath, String id) async {
     final source = File(sourcePath);
-    if (!await source.exists()) throw FileSystemException('Source file missing');
+    if (!await source.exists()) {
+      throw FileSystemException('Source file missing');
+    }
     final ext = source.uri.pathSegments.last.split('.').length > 1
         ? source.uri.pathSegments.last.split('.').last.toLowerCase()
         : 'pdf';
     if (!{
-      'pdf', 'ppt', 'pptx', 'pptm', 'doc', 'docx', 'xls', 'xlsx',
-      'txt', 'md', 'rtf', 'jpg', 'jpeg', 'png', 'webp', 'office', 'legacy',
+      'pdf',
+      'ppt',
+      'pptx',
+      'pptm',
+      'doc',
+      'docx',
+      'xls',
+      'xlsx',
+      'txt',
+      'md',
+      'rtf',
+      'jpg',
+      'jpeg',
+      'png',
+      'webp',
+      'office',
+      'legacy',
+      'zip',
+      'npdoc',
+      'npslides',
     }.contains(ext)) {
       throw const FormatException('Unsupported document extension.');
     }
@@ -39,30 +59,53 @@ class _IoStudioStorage implements StudioStorage {
     final destination = File('${workspace.path}/$id.$ext');
     final partial = File('${destination.path}.part');
     final stateDirectory = await _stateDirectory();
-    final state = File('${stateDirectory.path}/${id}_state.json');
+    final preview = {'npdoc', 'npslides', 'docx', 'pptx'}.contains(ext);
+    final state = File(
+      '${stateDirectory.path}/${id}_${preview ? 'preview.png' : 'state.json'}',
+    );
+    if (await destination.exists() || await state.exists()) {
+      throw const FileSystemException('This file already exists.');
+    }
+    var renamed = false;
     IOSink? sink;
     try {
       sink = partial.openWrite();
       var size = 0;
-      await for (final chunk in source.openRead()) {
-        size += chunk.length;
-        if (size > 250 * 1024 * 1024) {
-          throw const FileSystemException('File must be smaller than 250 MB.');
-        }
-        sink.add(chunk);
-      }
+      await sink.addStream(
+        source.openRead().map((chunk) {
+          size += chunk.length;
+          if (size > 250 * 1024 * 1024) {
+            throw const FileSystemException(
+              'File must be smaller than 250 MB.',
+            );
+          }
+          return chunk;
+        }),
+      );
       await sink.flush();
       await sink.close();
       sink = null;
       if (size <= 0) throw const FileSystemException('File is empty.');
+      if (await partial.length() != size || await source.length() != size) {
+        throw const FileSystemException('File copy could not be verified.');
+      }
       await partial.rename(destination.path);
-      if (!await state.exists()) await state.writeAsString(jsonEncode(<String, Object?>{}));
+      renamed = true;
+      await state.writeAsString(
+        preview ? '' : jsonEncode(<String, Object?>{}),
+        flush: true,
+      );
       return StoredStudioFile(
         path: destination.path,
         editStatePath: state.path,
         sizeBytes: size,
         extension: ext,
       );
+    } catch (_) {
+      if (renamed) {
+        await deleteStored(path: destination.path, editStatePath: state.path);
+      }
+      rethrow;
     } finally {
       try {
         await sink?.close();

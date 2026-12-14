@@ -203,7 +203,9 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
         ),
         const SizedBox(height: 10),
         Material(
-          color: const Color(0xFFFFEADA),
+          color: theme.brightness == Brightness.dark
+              ? const Color(0xff3d2d29)
+              : const Color(0xFFFFEADA),
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -235,15 +237,19 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                         reward.claimedToday ? 'Claimed today' : 'Claim reward',
                         textAlign: TextAlign.end,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: const Color(0xFF823D19),
+                          color: theme.brightness == Brightness.dark
+                              ? HColors.nudePeach
+                              : const Color(0xFF823D19),
                         ),
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
-                    color: Color(0xFF823D19),
+                    color: theme.brightness == Brightness.dark
+                        ? HColors.nudePeach
+                        : const Color(0xFF823D19),
                   ),
                 ],
               ),
@@ -277,7 +283,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
         if (next != null) ...[
           const SizedBox(height: 10),
           Material(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
@@ -333,10 +339,13 @@ class StudyWeekRibbon extends StatelessWidget {
                     dayEvents = events
                         .where((e) => e.day == calendarDay(date))
                         .toList();
+                final scheme = Theme.of(context).colorScheme;
                 final color = dayEvents.isNotEmpty
                     ? Color(dayEvents.first.color)
                     : today
-                    ? HColors.ink
+                    ? scheme.onSurface
+                    : scheme.brightness == Brightness.dark
+                    ? scheme.surface
                     : Colors.white.withValues(alpha: .6);
                 final ink = color.computeLuminance() < .18
                     ? Colors.white
@@ -361,7 +370,9 @@ class StudyWeekRibbon extends StatelessWidget {
                         color: color,
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: today ? HColors.ink : HColors.outline,
+                          color: today
+                              ? scheme.onSurface
+                              : scheme.outlineVariant,
                           width: today ? 1.5 : .8,
                         ),
                       ),

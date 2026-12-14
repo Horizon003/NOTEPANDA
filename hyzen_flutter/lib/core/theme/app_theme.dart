@@ -3,25 +3,24 @@ import 'package:flutter/services.dart';
 import 'tokens.dart';
 import 'page_transitions.dart';
 
-/// Light-only, reference-led education UI. Legacy preferences stay stored.
+/// The original light palette and the companion dark document surfaces.
 class AppTheme {
   AppTheme._();
   static const fontFamily = 'Outfit';
-  static ThemeData light([Color seed = HColors.primary]) {
-    const ink = HColors.ink, muted = HColors.ink2;
+  static TextTheme _text(Color ink, Color muted) {
     TextStyle type(
       double size,
       FontWeight weight, {
-      Color color = ink,
+      Color? color,
       double height = 1.4,
     }) => TextStyle(
       fontFamily: fontFamily,
       fontSize: size,
       fontWeight: weight,
-      color: color,
+      color: color ?? ink,
       height: height,
     );
-    final text = TextTheme(
+    return TextTheme(
       displaySmall: type(30, FontWeight.w600, height: 1.18),
       headlineMedium: type(24, FontWeight.w600, height: 1.22),
       headlineSmall: type(20, FontWeight.w600, height: 1.3),
@@ -35,6 +34,11 @@ class AppTheme {
       labelMedium: type(11, FontWeight.w500, color: muted),
       labelSmall: type(10, FontWeight.w400, color: muted),
     );
+  }
+
+  static ThemeData light([Color seed = HColors.primary]) {
+    const ink = HColors.ink, muted = HColors.ink2;
+    final text = _text(ink, muted);
     const scheme = ColorScheme.light(
       primary: HColors.primary,
       onPrimary: Colors.white,
@@ -243,6 +247,109 @@ class AppTheme {
     );
   }
 
-  /// Compatibility for old callers; the product is light-only.
-  static ThemeData dark([Color seed = HColors.primary]) => light(seed);
+  static ThemeData dark([Color seed = HColors.primary]) {
+    const scheme = ColorScheme.dark(
+      primary: Color(0xFFE6DAFF),
+      onPrimary: Color(0xFF302248),
+      primaryContainer: Color(0xFF423758),
+      onPrimaryContainer: Color(0xFFF1E8FF),
+      secondary: Color(0xFFB8DFCD),
+      onSecondary: Color(0xFF142B20),
+      secondaryContainer: Color(0xFF30343C),
+      onSecondaryContainer: Color(0xFFEAE7F2),
+      surface: Color(0xFF222129),
+      onSurface: Color(0xFFF6F4FA),
+      onSurfaceVariant: Color(0xFFCAC6D3),
+      surfaceContainerLowest: Color(0xFF17161C),
+      surfaceContainerLow: Color(0xFF1C1B22),
+      surfaceContainer: Color(0xFF2D2B35),
+      surfaceContainerHigh: Color(0xFF35333D),
+      surfaceContainerHighest: Color(0xFF403E4B),
+      surfaceTint: Colors.transparent,
+      outline: Color(0xFF908C9C),
+      outlineVariant: Color(0xFF45424F),
+      inverseSurface: Color(0xFFF3EFFB),
+      onInverseSurface: Color(0xFF1B1922),
+    );
+    final base = light(seed);
+    final text = _text(scheme.onSurface, scheme.onSurfaceVariant);
+    final input = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(24),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    );
+    return ThemeData(
+      brightness: Brightness.dark,
+      useMaterial3: true,
+      colorScheme: scheme,
+      fontFamily: fontFamily,
+      textTheme: text.copyWith(
+        bodySmall: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      scaffoldBackgroundColor: scheme.surfaceContainerLowest,
+      canvasColor: scheme.surfaceContainerLowest,
+      iconTheme: IconThemeData(color: scheme.onSurface, size: 20),
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: scheme.onSurface,
+        titleTextStyle: text.titleLarge,
+        centerTitle: false,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surface,
+        hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        contentPadding: base.inputDecorationTheme.contentPadding,
+        enabledBorder: input,
+        border: input,
+        focusedBorder: input.copyWith(
+          borderSide: BorderSide(color: scheme.primary, width: 1.3),
+        ),
+      ),
+      listTileTheme: base.listTileTheme.copyWith(
+        iconColor: scheme.onSurface,
+        titleTextStyle: text.titleMedium,
+        subtitleTextStyle: text.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 40),
+          textStyle: text.labelLarge,
+          shape: const StadiumBorder(),
+          backgroundColor: scheme.inverseSurface,
+          foregroundColor: scheme.onInverseSurface,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: text.labelLarge,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: text.labelLarge,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: text.labelLarge,
+        ),
+      ),
+      cardTheme: base.cardTheme.copyWith(color: scheme.surface),
+      dividerTheme: base.dividerTheme.copyWith(color: scheme.outlineVariant),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        backgroundColor: scheme.surface,
+        modalBackgroundColor: scheme.surface,
+      ),
+      pageTransitionsTheme: base.pageTransitionsTheme,
+    );
+  }
 }

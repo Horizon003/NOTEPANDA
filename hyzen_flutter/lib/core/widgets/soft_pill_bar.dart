@@ -36,9 +36,10 @@ class SoftPillBar extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(items.length > 1);
     final density = UiDensity.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: const Color(0xFFF0F0F2),
-      shape: const StadiumBorder(side: BorderSide(color: Color(0xFFE0DEE5))),
+      color: scheme.surface,
+      shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: LayoutBuilder(
@@ -66,9 +67,9 @@ class SoftPillBar extends StatelessWidget {
                             child: Center(
                               child: SizedBox.square(
                                 dimension: (slot - 4).clamp(0.0, height - 4),
-                                child: const DecoratedBox(
+                                child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: scheme.surfaceContainer,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -93,10 +94,10 @@ class SoftPillBar extends StatelessWidget {
                         height: height,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: const DecoratedBox(
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: Color(0xFF17161D),
-                              borderRadius: BorderRadius.all(
+                              color: scheme.inverseSurface,
+                              borderRadius: const BorderRadius.all(
                                 Radius.circular(28),
                               ),
                             ),
@@ -177,7 +178,14 @@ class _SoftSlotState extends State<_SoftSlot> {
                 : Alignment.center,
             child: Opacity(
               opacity: widget.item.onTap == null ? .4 : 1,
-              child: widget.item.icon,
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  color: widget.selected
+                      ? Theme.of(context).colorScheme.onInverseSurface
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
+                child: widget.item.icon,
+              ),
             ),
           ),
           if (widget.labels)
@@ -203,8 +211,8 @@ class _SoftSlotState extends State<_SoftSlot> {
                         fontSize: widget.showAllLabels ? 11 : 9,
                         fontWeight: FontWeight.w600,
                         color: widget.selected
-                            ? Colors.white
-                            : const Color(0xFF3D3B44),
+                            ? Theme.of(context).colorScheme.onInverseSurface
+                            : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ),

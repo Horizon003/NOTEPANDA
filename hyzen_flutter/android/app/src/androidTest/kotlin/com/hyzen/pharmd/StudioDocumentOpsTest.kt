@@ -50,6 +50,65 @@ class StudioDocumentOpsTest {
             assertEquals(checksum,original.readBytes().contentHashCode())
         } finally { original.delete();File(path).delete() }
     }
+
+    @Test fun cropPreservesTextAndRespectsExistingRotation() {
+        val source = input()
+        val ops = StudioDocumentOps(context)
+        val first = File(ops.compose(listOf(mapOf("path" to source.path, "page" to 0, "rotation" to 90))))
+        val second = File(ops.compose(listOf(mapOf("path" to first.path, "page" to 0, "crop" to listOf(.1,.2,.75,.9), "rotation" to 90))))
+        try {
+            PDDocument.load(second).use { doc ->
+                val page = doc.getPage(0)
+                assertEquals(180, page.rotation)
+                assertEquals(page.mediaBox.width * .7f, page.cropBox.width, .05f)
+                assertEquals(page.mediaBox.height * .65f, page.cropBox.height, .05f)
+                assertTrue(PDFTextStripper().getText(doc).contains("pharmacy"))
+            }
+            PDDocument.load(source).use { original ->
+                assertEquals(0, original.getPage(0).rotation)
+                assertEquals(original.getPage(0).mediaBox.width, original.getPage(0).cropBox.width, .05f)
+            }
+        } finally { source.delete(); first.delete(); second.delete() }
+    }
+
+    @Test fun mergeSourcesAllowsRepetitionWithoutChangingInputs() {
+        val a = input()
+        val b = input()
+        val digestA = a.readBytes().contentHashCode()
+        val digestB = b.readBytes().contentHashCode()
+        val output = File(StudioDocumentOps(context).compose(listOf(
+            mapOf("path" to b.path,"page" to 1),
+            mapOf("path" to a.path,"page" to 0),
+            mapOf("path" to b.path,"page" to 1,"rotation" to 270)
+        )))
+        try {
+            PDDocument.load(output).use { doc ->
+                assertEquals(3,doc.numberOfPages)
+                assertEquals(listOf(0,0,270),doc.pages.map { it.rotation })
+                assertEquals(listOf(2,1,2),(1..3).map { n ->
+                    val stripper = PDFTextStripper().apply { startPage=n; endPage=n }
+                    stripper.getText(doc).trim().last().digitToInt()
+                })
+            }
+            assertEquals(digestA,a.readBytes().contentHashCode())
+            assertEquals(digestB,b.readBytes().contentHashCode())
+        } finally { a.delete(); b.delete(); output.delete() }
+    }
+
+    @Test fun invalidCropNeverModifiesSourceOrKeepsAPartialOutput() {
+        val file = input()
+        val before = file.readBytes()
+        val original = context.cacheDir.listFiles()?.map { it.name }?.toSet()
+        try {
+            val result=runCatching { StudioDocumentOps(context).compose(
+                listOf(mapOf("path" to file.path,"page" to 0,"crop" to listOf(.8,.3,.4,.5)))
+            ) }
+            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+            assertArrayEquals(before,file.readBytes())
+            assertEquals(original,context.cacheDir.listFiles()?.map { it.name }?.toSet())
+        } finally { file.delete() }
+    }
+
     @Test fun annotationsRemainSeparateFromPageText() {
         val original=input()
         val path=StudioDocumentOps(context).compose(listOf(mapOf("path" to original.path,"page" to 0,"annotations" to listOf(
@@ -64,6 +123,82 @@ class StudioDocumentOpsTest {
             }
         } finally { original.delete();File(path).delete() }
     }
+    @Test fun highlightedStrokesFollowSegmentsOnRotatedPages() {
+        val source = input()
+        val mark = mapOf(
+            "tool" to "highlight", "stroke" to 3, "viewWidth" to 400,
+            "points" to listOf(listOf(.2, .2), listOf(.6, .3), listOf(.8, .35))
+        )
+        val output = File(StudioDocumentOps(context).compose(listOf(0, 90, 180, 270).map { angle ->
+            mapOf("path" to source.path, "page" to 0, "rotation" to angle, "annotations" to listOf(mark))
+        }))
+        try {
+            PDDocument.load(output).use { doc ->
+                for (page in doc.pages) {
+                    val highlight = page.annotations.single() as com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationTextMarkup
+                    val points = highlight.quadPoints
+                    assertEquals(16, points.size)
+                    assertNotNull(highlight.appearance)
+                    val visibleWidth = if (page.rotation % 180 == 0) page.cropBox.width else page.cropBox.height
+                    val thickness = kotlin.math.hypot(points[0]-points[4], points[1]-points[5])
+                    assertEquals(15f * visibleWidth / 400, thickness, .01f)
+                }
+            }
+        } finally { output.delete(); source.delete() }
+    }
+
+    @Test fun flatMarksKeepLinesAndPlacedTextAppearances() {
+        val source = android.graphics.Bitmap.createBitmap(24, 12, android.graphics.Bitmap.Config.ARGB_8888)
+        val target = android.graphics.Bitmap.createBitmap(400, 600, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            source.eraseColor(android.graphics.Color.BLUE)
+            val data = java.io.ByteArrayOutputStream()
+            source.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, data)
+            target.eraseColor(android.graphics.Color.WHITE)
+            val line = mapOf("tool" to "line", "stroke" to 3f, "viewWidth" to 200,
+                "points" to listOf(listOf(.2, .3), listOf(.8, .3)), "color" to android.graphics.Color.RED)
+            val label = mapOf("tool" to "text", "points" to listOf(listOf(.5, .5)),
+                "appearance" to data.toByteArray(), "labelBounds" to listOf(.5, .5, .9, .6))
+            StudioPdfMarks.paint(android.graphics.Canvas(target), listOf(line, label), 400f, 600f)
+            assertEquals(android.graphics.Color.RED, target.getPixel(180, 181))
+            assertEquals(android.graphics.Color.BLUE, target.getPixel(320, 345))
+            assertEquals(android.graphics.Color.WHITE, target.getPixel(190, 345))
+        } finally { source.recycle(); target.recycle() }
+    }
+
+    @Test fun unicodeFreeTextUsesItsOwnAppearanceOnEachPageRotation() {
+        val original = input()
+        val bitmap = android.graphics.Bitmap.createBitmap(120, 56, android.graphics.Bitmap.Config.ARGB_8888)
+        val png = java.io.ByteArrayOutputStream()
+        val label = "تحقیق · Ward 3"
+        android.graphics.Canvas(bitmap).drawText(label, 2f, 24f, android.graphics.Paint().apply {
+            color = android.graphics.Color.BLUE
+            textSize = 16f
+        })
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png)
+        bitmap.recycle()
+        val mark = mapOf("tool" to "text", "text" to label, "appearance" to png.toByteArray(),
+            "labelBounds" to listOf(.1,.2,.4,.3), "points" to listOf(listOf(.1,.2)))
+        val path = StudioDocumentOps(context).compose(listOf(0,90,180,270).map {
+            mapOf("path" to original.path, "page" to 0, "rotation" to it, "annotations" to listOf(mark))
+        })
+        try {
+            PDDocument.load(File(path)).use { doc ->
+                assertEquals(4, doc.numberOfPages)
+                for (page in doc.pages) {
+                    val annotation = page.annotations.single()
+                    assertEquals("FreeText", annotation.subtype)
+                    assertEquals(label, annotation.contents)
+                    assertNotNull(annotation.appearance)
+                    val scale = if (page.rotation % 180 == 0) .3f else .1f
+                    assertEquals(page.cropBox.width * scale, annotation.rectangle.width, .01f)
+                    val appearance = annotation.normalAppearanceStream
+                    assertTrue(appearance.resources.xObjectNames.any { appearance.resources.isImageXObject(it) })
+                }
+            }
+        } finally { original.delete();File(path).delete() }
+    }
+
     @Test fun aesProtectedCopyRequiresPasswordAndLeavesOriginalReadable() {
         val original=input();val path=StudioDocumentOps(context).protect(original.path,"Fixture-Password-8")
         try {
@@ -77,6 +212,27 @@ class StudioDocumentOpsTest {
             PDDocument.load(original).use { assertFalse(it.isEncrypted) }
         } finally { original.delete();File(path).delete() }
     }
+    @Test fun unicodePasswordAndFullLengthSurviveProtection() {
+        val source = input()
+        val password = "میری 2026 دستاویز"
+        val ops = StudioDocumentOps(context)
+        val copy = File(ops.protect(source.path, password))
+        try {
+            PDDocument.load(copy, password).use { doc ->
+                assertTrue(doc.isEncrypted)
+                assertEquals(256, doc.encryption.length)
+                assertEquals(2, doc.numberOfPages)
+            }
+            // PDF SASLprep forbids mixed-direction text ending in digits.
+            assertTrue(runCatching { ops.protect(source.path, "میری دستاویز 2026") }
+                .exceptionOrNull() is IllegalArgumentException)
+            assertTrue(runCatching { ops.protect(source.path, "x".repeat(128)) }
+                .exceptionOrNull() is IllegalArgumentException)
+            assertTrue(runCatching { ops.protect(source.path, "د".repeat(64)) }
+                .exceptionOrNull() is IllegalArgumentException)
+        } finally { copy.delete(); source.delete() }
+    }
+
     @Test fun compressionPreservesTextAndDoesNotGrowTheCopy() {
         val original=input();val path=StudioDocumentOps(context).compress(original.path,"small")
         try {

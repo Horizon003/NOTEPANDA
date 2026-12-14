@@ -1,6 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import '../../../core/widgets/workspace_icons.dart';
-import '../../../core/widgets/surfaces.dart';
+import '../../../core/widgets/panda_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
@@ -15,13 +16,24 @@ import '../../viewer/reader_chrome.dart';
 import '../data/pdf_studio_repository.dart';
 import '../data/studio_file_item.dart';
 import 'studio_tools_screen.dart';
+import 'workspace_actions.dart';
+import 'workspace_picker.dart';
+import 'project_editor_screen.dart';
 import 'office_file_actions.dart';
 import 'office_ui.dart';
 import '../../shell/app_shell.dart';
 import 'studio_export_sheet.dart';
 import 'studio_annotation_screen.dart';
 
-enum _StudioFilter { all, starred, scanned, edited, mergedSplit, docs }
+enum _StudioFilter {
+  all,
+  starred,
+  projects,
+  scanned,
+  edited,
+  mergedSplit,
+  docs,
+}
 
 class PdfStudioScreen extends ConsumerStatefulWidget {
   const PdfStudioScreen({super.key});
@@ -39,6 +51,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
     final filterMatch = switch (_filter) {
       _StudioFilter.all => true,
       _StudioFilter.starred => file.isStarred,
+      _StudioFilter.projects => file.isProject,
       _StudioFilter.scanned =>
         file.sourceType.contains('SCAN') || file.operationBadge == 'SCANNED',
       _StudioFilter.edited => file.operationBadge == 'EDITED',
@@ -83,6 +96,89 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
     }
   }
 
+  Future<void> _launch(WorkspaceAction action) async {
+    if (action.isCreation) {
+      await openProjectEditor(
+        context,
+        slides: action == WorkspaceAction.slides,
+      );
+      return;
+    }
+    if (action == WorkspaceAction.gallery) {
+      await context.push('/create-pdf?source=gallery');
+      return;
+    }
+    final files = await pickWorkspaceInputs(
+      context,
+      ref,
+      title: action.label,
+      kind: switch (action) {
+        WorkspaceAction.open => StudioInput.any,
+        WorkspaceAction.images => StudioInput.image,
+        _ => StudioInput.pdf,
+      },
+      multiple:
+          action == WorkspaceAction.merge || action == WorkspaceAction.images,
+    );
+    if (files.isEmpty || !mounted) return;
+    final file = files.first;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    switch (action) {
+      case WorkspaceAction.open:
+        openStudioReader(context, file);
+      case WorkspaceAction.compress:
+        await compressStudioFile(context, ref, file);
+      case WorkspaceAction.protect:
+        await protectStudioFile(context, ref, file);
+      case WorkspaceAction.ocr:
+      case WorkspaceAction.toImages:
+      case WorkspaceAction.convert:
+        await showStudioExportSheet(
+          context,
+          file,
+          group: switch (action) {
+            WorkspaceAction.ocr => ExportGroup.ocr,
+            WorkspaceAction.convert => ExportGroup.text,
+            _ => ExportGroup.images,
+          },
+        );
+      case WorkspaceAction.annotate:
+      case WorkspaceAction.highlight:
+      case WorkspaceAction.addText:
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => StudioAnnotationScreen(
+              file: file,
+              start: switch (action) {
+                WorkspaceAction.highlight => AnnotationStart.highlight,
+                WorkspaceAction.addText => AnnotationStart.text,
+                _ => AnnotationStart.ink,
+              },
+            ),
+          ),
+        );
+      case WorkspaceAction.split:
+      case WorkspaceAction.merge:
+      case WorkspaceAction.organize:
+      case WorkspaceAction.reorder:
+      case WorkspaceAction.extract:
+      case WorkspaceAction.rotate:
+      case WorkspaceAction.delete:
+      case WorkspaceAction.crop:
+      case WorkspaceAction.images:
+        final tool = StudioTool.values.byName(action.name);
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => StudioToolsScreen(tool: tool, files: files),
+          ),
+        );
+      case WorkspaceAction.gallery:
+      case WorkspaceAction.word:
+      case WorkspaceAction.slides:
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(pdfStudioHistoryProvider);
@@ -99,194 +195,116 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
         .toList();
     final rest = all.where(_matches).toList();
 
+    final media = MediaQuery.of(context);
+    final available = math.max(
+      1.0,
+      media.size.width - media.padding.horizontal - 40,
+    );
+    final compact = media.textScaler.scale(14) * 14 > available;
+    final landscape =
+        media.size.height < 525 &&
+        available > 560 &&
+        media.textScaler.scale(14) <= 19;
+
+    // Measure the actual Outfit headline, including Android's nonlinear text
+    // scaling. Give it two lines when necessary, keeping Workspace intact.
+    final titleStyle = Theme.of(context).textTheme.headlineMedium!.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.55,
+      height: 1.16,
+    );
+    final titleSize = titleStyle.fontSize ?? 24;
+    final measure = TextPainter(
+      text: TextSpan(text: 'Workspace', style: titleStyle),
+      textScaler: media.textScaler,
+      textDirection: Directionality.of(context),
+    )..layout();
+    final scale = measure.width + 2 > available
+        ? TextScaler.linear(
+            media.textScaler.scale(titleSize) /
+                titleSize *
+                available /
+                (measure.width + 2),
+          )
+        : media.textScaler;
+    measure
+      ..textScaler = scale
+      ..text = TextSpan(text: 'Your Workspace', style: titleStyle)
+      ..layout(maxWidth: available);
+    final titleHeight = math.max(
+      landscape ? 48.0 : 64.0,
+      measure.height.ceilToDouble() + 16,
+    );
+    measure.dispose();
+    final sectionTitle = Text(
+      '${compact ? 'Files' : 'Workspace files'} (${rest.length})',
+      style: TextStyle(
+        color: OfficeColors.ink(context),
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    final search = HSearchField(
+      key: ValueKey(_searchGeneration),
+      hint: compact ? 'Search' : 'Search documents',
+      onChanged: (v) => setState(() => _query = v),
+    );
     return TabPage(
-      title: 'Office Workspace',
-      subtitle: 'Scan, edit and organise',
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HCard(
-                  color: const Color(0xFFE8DFF8),
-                  radius: 26,
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Your workspace',
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              all.length == 1
-                                  ? '1 saved document'
-                                  : '${all.length} saved documents',
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: () =>
-                                  context.push('/create-pdf?source=camera'),
-                              icon: const Icon(
-                                Icons.document_scanner_outlined,
-                                size: 19,
-                              ),
-                              label: const Text('Scan pages'),
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 48),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (MediaQuery.textScalerOf(context).scale(16) < 21)
-                        const WorkspaceIcon(WorkspaceGlyph.scan, size: 92),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, c) {
-                    final stack =
-                        c.maxWidth <
-                        MediaQuery.textScalerOf(context).scale(320);
-                    final actions = [
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            context.push('/create-pdf?source=gallery'),
-                        icon: const WorkspaceIcon(
-                          WorkspaceGlyph.gallery,
-                          size: 24,
-                        ),
-                        label: const Text('Gallery'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => showOfficeToolsSheet(context),
-                        icon: const Icon(Icons.add_rounded, size: 20),
-                        label: const Text('Create / import'),
-                      ),
-                    ];
-                    if (stack) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          actions.first,
-                          const SizedBox(height: 8),
-                          actions.last,
-                        ],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(child: actions.first),
-                        const SizedBox(width: 10),
-                        Expanded(child: actions.last),
-                      ],
-                    );
-                  },
-                ),
-              ],
+      title: 'Your Workspace',
+      headerExtent: titleHeight,
+      header: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Your Workspace',
+                textScaler: scale,
+                style: titleStyle,
+              ),
             ),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          sliver: SliverToBoxAdapter(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final columns =
-                    box.maxWidth < 340 ||
-                        MediaQuery.textScalerOf(context).scale(1) > 1.3
-                    ? 1
-                    : 2;
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final tool in [StudioTool.organize, StudioTool.merge])
-                      SizedBox(
-                        width: (box.maxWidth - (columns - 1) * 10) / columns,
-                        child: HCard(
-                          color: tool == StudioTool.organize
-                              ? const Color(0xFFDCE8FF)
-                              : const Color(0xFFFFE5CB),
-                          radius: 22,
-                          padding: const EdgeInsets.all(14),
-                          onTap: () => openStudioTool(context, tool),
-                          child: Row(
-                            children: [
-                              WorkspaceIcon(
-                                tool == StudioTool.organize
-                                    ? WorkspaceGlyph.edit
-                                    : WorkspaceGlyph.books,
-                                size: 34,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tool == StudioTool.organize
-                                          ? 'Organise pages'
-                                          : 'Combine PDFs',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      tool == StudioTool.organize
-                                          ? 'Reorder, rotate, remove'
-                                          : 'Bring your notes together',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
+      ),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, landscape ? 8 : 12),
+            child: WorkspaceActions(
+              onScan: () => context.push('/create-pdf?source=camera'),
+              onAction: _launch,
             ),
           ),
         ),
         if (all.isEmpty && notImported.isEmpty)
-          const SliverToBoxAdapter(child: _EmptyWorkspace()),
+          SliverToBoxAdapter(
+            child: _EmptyWorkspace(onOpen: () => _launch(WorkspaceAction.open)),
+          ),
         if (all.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-              child: Text(
-                'Workspace files (${rest.length})',
-                style: TextStyle(
-                  color: OfficeColors.ink(context),
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: HSearchField(
-                key: ValueKey(_searchGeneration),
-                hint: 'Search documents',
-                onChanged: (v) => setState(() => _query = v),
-              ),
+              padding: EdgeInsets.fromLTRB(16, landscape ? 0 : 14, 16, 0),
+              child: landscape
+                  ? Row(
+                      children: [
+                        Expanded(child: sectionTitle),
+                        const SizedBox(width: 16),
+                        Expanded(child: search),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                          child: sectionTitle,
+                        ),
+                        search,
+                      ],
+                    ),
             ),
           ),
           SliverToBoxAdapter(
@@ -297,21 +315,25 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                 children: [
                   for (final f in _StudioFilter.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _FilterPill(
-                        label: switch (f) {
-                          _StudioFilter.all => 'All',
-                          _StudioFilter.starred => 'Starred',
-                          _StudioFilter.scanned => 'Scanned',
-                          _StudioFilter.edited => 'Edited',
-                          _StudioFilter.mergedSplit => 'Combined',
-                          _StudioFilter.docs => 'Docs',
-                        },
-                        selected: _filter == f,
-                        onTap: () => setState(() => _filter = f),
+                    if (f != _StudioFilter.projects ||
+                        _filter == f ||
+                        all.any((item) => item.isProject))
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _FilterPill(
+                          label: switch (f) {
+                            _StudioFilter.all => 'All',
+                            _StudioFilter.starred => 'Starred',
+                            _StudioFilter.projects => 'Projects',
+                            _StudioFilter.scanned => 'Scanned',
+                            _StudioFilter.edited => 'Edited',
+                            _StudioFilter.mergedSplit => 'Combined',
+                            _StudioFilter.docs => 'Docs',
+                          },
+                          selected: _filter == f,
+                          onTap: () => setState(() => _filter = f),
+                        ),
                       ),
-                    ),
                 ],
               ),
             ),
@@ -343,7 +365,8 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
           else
             SliverList.builder(
               itemCount: rest.length,
-              itemBuilder: (_, i) => _FileRow(file: rest[i]),
+              itemBuilder: (_, i) =>
+                  _FileRow(key: ValueKey(rest[i].id), file: rest[i]),
             ),
         ],
         if (notImported.isNotEmpty &&
@@ -400,89 +423,131 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
 }
 
 class _FileRow extends ConsumerWidget {
-  const _FileRow({required this.file});
+  const _FileRow({super.key, required this.file});
   final StudioFileItem file;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ink = OfficeColors.ink(context);
+    final slide = file.isPresentation || file.isOfficePresentation;
+    final project = file.isProject;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) >= 19;
+    final date = officeRelativeDate(file.lastOpenedAt ?? file.updatedAt);
+    final metadata = [
+      if (project) 'Editable',
+      if (file.operationBadge == 'PROTECTED') 'Protected',
+      if (file.pageCount > 0)
+        '${file.pageCount} ${slide ? 'slide' : 'page'}${file.pageCount == 1 ? '' : 's'}',
+      date,
+      if (!project && file.operationBadge != 'PROTECTED')
+        formatBytes(file.fileSizeBytes),
+    ].join('  ·  ');
+    final preview = WorkspaceFilePreview(file);
+    final options = SizedBox.square(
+      dimension: 48,
+      child: IconButton(
+        tooltip: 'Document actions',
+        icon: Icon(Icons.more_vert_rounded, color: ink),
+        onPressed: () => showOfficeFileMore(context, ref, file),
+      ),
+    );
+    const gap = SizedBox(width: 12);
+    final badge = Icon(
+      Icons.star_rounded,
+      semanticLabel: 'Starred',
+      size: 17,
+      color: OfficeColors.muted(context),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 3, 16, 5),
       child: Material(
-        color: Colors.white,
-        shape: StadiumBorder(
+        color: Theme.of(context).colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: OfficeColors.divider(context)),
         ),
         child: InkWell(
-          customBorder: const StadiumBorder(),
+          borderRadius: BorderRadius.circular(20),
           onTap: () => openStudioReader(context, file),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 40,
-                  height: 50,
-                  child: OfficeFileThumbnail(
-                    path: file.internalFilePath,
-                    version: file.updatedAt.toIso8601String(),
-                    fallbackIcon: documentIconForName(file.displayName),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final stacked =
+                    box.maxWidth - 108 <
+                    MediaQuery.textScalerOf(context).scale(14) * 7.2;
+                final title = Text(
+                  file.visibleTitle,
+                  maxLines: stacked
+                      ? 3
+                      : largeText
+                      ? 2
+                      : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
+                );
+                final details = Text(
+                  metadata,
+                  maxLines: stacked
+                      ? 4
+                      : largeText
+                      ? 2
+                      : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: OfficeColors.muted(context),
+                    fontSize: 12,
+                  ),
+                );
+                if (stacked) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Flexible(
-                            child: Text(
-                              file.displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: ink,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          if (file.isStarred) ...[
-                            const SizedBox(width: 6),
-                            const Icon(
-                              Icons.star_rounded,
-                              size: 17,
-                              color: Color(0xFFADADAD),
-                            ),
-                          ],
+                          preview,
+                          gap,
+                          if (file.isStarred) badge,
+                          const Spacer(),
+                          options,
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      title,
                       const SizedBox(height: 3),
-                      Text(
-                        [
-                          officeRelativeDate(
-                            file.lastOpenedAt ?? file.updatedAt,
-                          ),
-                          formatBytes(file.fileSizeBytes),
-                          if (file.pageCount > 0)
-                            '${file.pageCount} page${file.pageCount == 1 ? '' : 's'}',
-                        ].join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: OfficeColors.muted(context),
-                          fontSize: 12,
-                        ),
-                      ),
+                      details,
                     ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Document actions',
-                  icon: Icon(Icons.more_vert_rounded, color: ink),
-                  onPressed: () => showOfficeFileMore(context, ref, file),
-                ),
-              ],
+                  );
+                }
+                return Row(
+                  children: [
+                    preview,
+                    gap,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(child: title),
+                              if (file.isStarred) ...[
+                                const SizedBox(width: 6),
+                                badge,
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          details,
+                        ],
+                      ),
+                    ),
+                    options,
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -536,16 +601,26 @@ class _FilterPill extends StatelessWidget {
 }
 
 class _EmptyWorkspace extends StatelessWidget {
-  const _EmptyWorkspace();
+  const _EmptyWorkspace({required this.onOpen});
+  final VoidCallback onOpen;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
     child: Column(
       children: [
-        const WorkspaceIcon(WorkspaceGlyph.pdf, size: 60),
+        SizedBox(height: MediaQuery.sizeOf(context).height < 550 ? 0 : 40),
+        Image.asset(
+          'assets/mascot/mascot_studying.png',
+          height: 120,
+          width: 120,
+          fit: BoxFit.contain,
+          cacheWidth: 300,
+          excludeFromSemantics: true,
+        ),
         const SizedBox(height: 16),
         Text(
-          'No recent documents',
+          'Start your first file',
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: OfficeColors.ink(context),
             fontSize: 20,
@@ -553,10 +628,19 @@ class _EmptyWorkspace extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          'Scan pages, convert photos or open a PDF to start.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: OfficeColors.muted(context)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 310),
+          child: Text(
+            'Tap + to scan a page. Use Files to start a document or presentation.',
+            textAlign: TextAlign.center,
+            style: TextStyle(height: 1.45, color: OfficeColors.muted(context)),
+          ),
+        ),
+        const SizedBox(height: 18),
+        OutlinedButton.icon(
+          onPressed: onOpen,
+          icon: const PandaIcon(PandaMark.import, size: 20),
+          label: const Text('Open a file'),
         ),
       ],
     ),
@@ -632,6 +716,12 @@ class _PdfStudioFileViewerScreenState
       );
     }
     final active = found;
+    if (active.isProject) {
+      return ProjectEditorScreen(
+        slides: active.isPresentation,
+        project: active,
+      );
+    }
     if (!_recorded) {
       _recorded = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -669,6 +759,12 @@ class _PdfStudioFileViewerScreenState
               .read(pdfStudioHistoryProvider.notifier)
               .setStarred(active.id, !active.isStarred),
         ),
+        if (active.isEditableOffice)
+          ReaderAction(
+            'Edit a copy',
+            Icons.edit_document,
+            () => editOfficeCopy(context, ref, active),
+          ),
         ReaderAction('Save As', Icons.save_alt_rounded, export),
         ReaderAction(
           'Pages view',

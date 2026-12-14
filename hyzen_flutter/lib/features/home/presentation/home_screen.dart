@@ -181,7 +181,11 @@ class _PlanCards extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: library
+          colors: t.brightness == Brightness.dark
+              ? (library
+                    ? const [Color(0xff473429), Color(0xff352c2c)]
+                    : const [Color(0xff303b56), Color(0xff272c3b)])
+              : library
               ? [const Color(0xffffdeac), const Color(0xffffedd7)]
               : [const Color(0xffc5dafa), const Color(0xffe6eefc)],
         ),
@@ -264,10 +268,10 @@ class _HomeQuickActions extends ConsumerWidget {
       sectionEnabledProvider(LibraryKind.notes.sectionId),
     );
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: HColors.outline),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -494,7 +498,9 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.labelMedium?.copyWith(
-                                    color: const Color(0xFF645989),
+                                    color: theme.brightness == Brightness.dark
+                                        ? theme.colorScheme.primary
+                                        : const Color(0xFF645989),
                                   ),
                                 ),
                               ),

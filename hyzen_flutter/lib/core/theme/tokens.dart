@@ -140,6 +140,11 @@ const hPageGradient = LinearGradient(
   colors: [Color(0xFFF7F6FC), Color(0xFFFAF9FC), Color(0xFFF5F6FA)],
   stops: [0, .48, 1],
 );
+BoxDecoration pageDecoration(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest)
+    : const BoxDecoration(gradient: hPageGradient);
+
 const hStudyGradient = LinearGradient(
   begin: Alignment.centerLeft,
   end: Alignment.bottomRight,

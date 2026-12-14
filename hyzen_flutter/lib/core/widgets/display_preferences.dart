@@ -43,6 +43,21 @@ class DisplayControls extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      ListTile(
+        title: const Text('Appearance'),
+        trailing: DropdownButton<ThemeMode>(
+          value: ref.watch(themeModeProvider),
+          underline: const SizedBox.shrink(),
+          items: const [
+            DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
+            DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
+            DropdownMenuItem(value: ThemeMode.system, child: Text('System')),
+          ],
+          onChanged: (mode) {
+            if (mode != null) ref.read(themeModeProvider.notifier).set(mode);
+          },
+        ),
+      ),
       for (final item in [
         ('ui_text_scale', 'Text size', 1.25),
         ('ui_element_scale', 'Element size', 1.15),

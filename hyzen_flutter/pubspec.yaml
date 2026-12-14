@@ -60,6 +60,8 @@ dependencies:
   rive: ^0.13.20
 
 dev_dependencies:
+  # Exercise the Android editor bridge with a test platform and real Workspace storage.
+  webview_flutter_platform_interface: 2.15.1
   # Explicit plugin registration for the opt-in browser/emulator SDK test.
   flutter_web_plugins:
     sdk: flutter
@@ -96,6 +98,7 @@ flutter:
     - assets/illustrations/
     - assets/mascot/
     - assets/reference/
+    - assets/editor/
     - assets/fonts/Poppins-OFL.txt
     - assets/fonts/Outfit-OFL.txt
 

@@ -1,0 +1,680 @@
+import {
+  boxIsBold,
+  boxWeight,
+  fontList,
+  uid,
+  clamp,
+  image,
+  textBox,
+  shape,
+  table,
+  chart,
+} from './model.js'
+import { button, el, fields, field, dialog, choose, ask, colorChoice, notice } from './ui.js'
+import { pickImage, cropDialog, decodeImage, croppedSource } from './images.js'
+
+const num = (name, value, min, max, step = 1) => [
+  name,
+  Math.round(value / step) * step,
+  'number',
+  { min, max, required: true, step },
+]
+const wordFlow = (s) => s.word && s.activeEditor === s.wordEditor
+const labels = { text: 'Text box', shape: 'Shape', table: 'Table', image: 'Image', chart: 'Chart' }
+export class ObjectTools {
+  constructor(toolbar) {
+    this.toolbar = toolbar
+    this.s = toolbar.s
+  }
+  get o() {
+    return this.s.object
+  }
+  change(values) {
+    const o = this.o
+    if (o) this.s.edit(() => Object.assign(o, values))
+  }
+  insert(add) {
+    const s = this.s,
+      [w, h] = s.size
+    add(
+      'Text box',
+      () =>
+        s.insert(
+          textBox('Text', w * 0.17, h * 0.42, w * 0.64, s.word ? 48 : 85, {
+            fontSize: s.word ? 26 : 44,
+          }),
+        ),
+      'text',
+    )
+    add('Image', () => this.image(), 'images')
+    add('Shape', () => this.shape(), 'shape')
+    add(
+      'Line',
+      () => s.insert(shape('line', w * 0.24, h * 0.49, w * 0.52, 20, '#37344c', { strokeWidth: 4 })),
+      'line',
+    )
+    add(
+      'Arrow',
+      () => s.insert(shape('arrow', w * 0.24, h * 0.49, w * 0.52, 30, '#37344c', { strokeWidth: 6 })),
+      'arrow',
+    )
+    add('Icons', () => this.icons(), 'symbol')
+    if (!s.word) {
+      add('Table', () => this.slideTable(true), 'table')
+      add('Chart', () => this.slideChart(true), 'chart')
+    }
+    if (wordFlow(s)) {
+      const text = this.toolbar.text
+      add('Table', () => text.insertTable(), 'table')
+      add('Link', () => text.link(), 'link')
+      add('Divider', () => text.run((c) => c.setHorizontalRule()), 'minus')
+      add('Symbols', () => text.symbol(), 'symbol')
+      add('Page break', () => text.pageBreak(), 'pageBreak')
+      add('New page', () => text.pageBreak(true), 'addPage')
+    }
+  }
+  async shape() {
+    const value = await choose('Insert shape', [
+      ['rect', 'Rectangle', 'layout'],
+      ['round', 'Rounded rectangle', 'shape'],
+      ['ellipse', 'Ellipse', 'opacity'],
+      ['diamond', 'Diamond', 'layers'],
+    ])
+    if (!value) return
+    const [w, h] = this.s.size
+    this.s.insert(shape(value, w * 0.32, h * 0.35, w * 0.36, h * 0.26, '#b4a4e9'))
+  }
+  async icons() {
+    const value = await choose('Insert editable icon', [
+      ['star', 'Star'],
+      ['heart', 'Heart'],
+      ['diamond', 'Diamond'],
+      ['arrow', 'Arrow'],
+    ])
+    if (!value) return
+    const [w, h] = this.s.size,
+      size = Math.min(w, h) * 0.19
+    this.s.insert(
+      shape(value, (w - size) / 2, (h - size) / 2, size, value === 'arrow' ? 30 : size, '#7351ac'),
+    )
+  }
+  async image() {
+    const s = this.s
+    const img = await pickImage(s)
+    if (!img) return
+    const [w, h] = s.size
+    const ratio = Math.min(1, (w * 0.56) / img.w, (h * 0.54) / img.h)
+    const width = img.w * ratio,
+      height = img.h * ratio
+    // Keep payloads immutable. History frames share their data strings.
+    s.model.assets[img.asset] = img.data
+    s.insert(image(img.asset, (w - width) / 2, (h - height) / 2, width, height))
+  }
+  async replace() {
+    const s = this.s,
+      o = this.o
+    const img = await pickImage(s)
+    if (!img) return
+    s.edit(() => {
+      s.model.assets[img.asset] = img.data
+      o.asset = img.asset
+      o.crop = [0, 0, 1, 1]
+      if (o.lock) o.h = Math.min(s.size[1], (o.w * img.h) / img.w)
+    })
+  }
+  async wrap() {
+    const s = this.s,
+      o = this.o
+    const value = await choose('Text wrapping', [
+      ['inline', 'In line with text'],
+      ['left', 'Left, wrap text on the right'],
+      ['right', 'Right, wrap text on the left'],
+    ])
+    if (!value) return
+    const ed = s.wordEditor
+    const start = s.frame()
+    const asset = uid()
+    const src = await croppedSource(s.model.assets[o.asset], o.crop, o.opacity)
+    s.model.assets[asset] = src
+    const width = Math.min(s.size[0] - s.model.page.margin * 2, o.w)
+    const json = {
+      type: 'flowImage',
+      attrs: { asset, width: Math.round(width), height: Math.round((o.h * width) / o.w), wrap: value },
+    }
+    const index = s.objects.indexOf(o)
+    s.objects.splice(index, 1)
+    s.select([])
+    s.skipHistory = true
+    try {
+      if (!ed.commands.insertContent(json)) throw Error('Place the text cursor in a paragraph first.')
+      s.drawObjects()
+      s.record(start)
+      notice('Tap the image to change wrapping or make it float.')
+    } catch (e) {
+      s.objects.splice(index, 0, o)
+      s.drawObjects()
+      throw e
+    } finally {
+      s.skipHistory = false
+    }
+  }
+  async flow() {
+    const s = this.s,
+      ed = s.wordEditor
+    const current = ed.state.selection.node
+    if (current?.type.name !== 'flowImage') {
+      notice('Tap an image inside the document first.')
+      return
+    }
+    const a = current.attrs
+    const wrap = await choose('Picture in text', [
+      ['float', 'Make floating', 'move'],
+      ['inline', 'In line with text', 'text'],
+      ['left', 'Wrap left', 'left'],
+      ['right', 'Wrap right', 'right'],
+      ['resize', 'Resize', 'resize'],
+      ['delete', 'Delete', 'delete'],
+    ])
+    if (!wrap) return
+    if (wrap === 'float') {
+      const frame = s.frame()
+      const coords = ed.view.nodeDOM(ed.state.selection.from)?.getBoundingClientRect()
+      const origin = s.surfaceArea.getBoundingClientRect()
+      const page = s.pageIndex
+      const x = coords ? (coords.x - origin.x) / s.zoom : s.model.page.margin
+      const y = coords ? (coords.y - origin.y) / s.zoom - page * s.objectOffset : s.model.page.margin
+      const picture = image(
+        a.asset,
+        clamp(x, 0, s.size[0] - a.width),
+        clamp(y, 0, s.size[1] - a.height),
+        a.width,
+        a.height,
+        { page },
+      )
+      s.skipHistory = true
+      try {
+        ed.commands.deleteSelection()
+      } finally {
+        s.skipHistory = false
+      }
+      s.objects.push(picture)
+      s.drawObjects()
+      s.select([picture.id])
+      s.record(frame)
+    } else if (wrap === 'delete') this.toolbar.text.run((c) => c.deleteSelection())
+    else if (wrap === 'resize') {
+      const width = Number(
+        await ask('Resize image', a.width, 'Width in px', {
+          type: 'number',
+          min: 16,
+          max: s.size[0] - 2 * s.model.page.margin,
+        }),
+      )
+      if (width)
+        this.toolbar.text.run((c) =>
+          c.updateAttributes('flowImage', { width, height: Math.round((width * a.height) / a.width) }),
+        )
+    } else this.toolbar.text.run((c) => c.updateAttributes('flowImage', { wrap }))
+  }
+  object(add) {
+    const s = this.s,
+      o = this.o
+    if (!o) return
+    if (s.selected.length === 1) {
+      if (o.type === 'text') {
+        add(
+          'Edit text',
+          () => {
+            s.setMove(false)
+            s.editText()
+            this.toolbar.show('format')
+          },
+          'text',
+        )
+        add('Box style', () => this.boxStyle(), 'format')
+      } else if (o.type === 'image') {
+        add('Crop', () => this.crop(), 'crop')
+        add('Replace', () => this.replace(), 'images')
+        if (s.word) add('Wrap text', () => this.wrap(), 'wrap')
+        add('Alt text', () => this.alt(), 'text')
+      } else if (o.type === 'shape') {
+        add('Fill', () => this.fill(), 'palette')
+        if (!['line', 'arrow'].includes(o.style)) add('Border', () => this.border(), 'shape')
+        else add('Thickness', () => this.thickness(), 'line')
+      } else if (o.type === 'table') {
+        add('Edit table', () => this.slideTable(false), 'table')
+        add('Table style', () => this.tableStyle(), 'palette')
+      } else if (o.type === 'chart') {
+        add('Edit chart', () => this.slideChart(false), 'chart')
+        add('Bar color', () => this.fill(), 'palette')
+      }
+      add('Resize', () => this.resize(), 'resize')
+      add('Rotate', () => this.rotate(), 'rotate')
+      add('Opacity', () => this.opacity(), 'opacity')
+      add('Lock ratio', () => this.change({ lock: !o.lock }), 'lock', { active: () => !!o.lock })
+    }
+    add('Move', () => this.toolbar.show('move'), 'move')
+    add('Arrange', () => this.toolbar.show('arrange'), 'layers')
+    add('Duplicate', () => s.duplicate(), 'duplicate')
+    add('Delete', () => s.deleteSelection(), 'delete', { danger: true })
+  }
+  move(add) {
+    const s = this.s
+    add('Done', () => this.toolbar.show(''), 'check')
+    if (!this.o) {
+      add('Choose element', () => this.layerPicker(), 'layers')
+      return
+    }
+    add('Position', () => this.coords(), 'move')
+    for (const [label, x, y, mark] of [
+      ['Left', -1, 0, 'prev'],
+      ['Up', 0, -1, 'up'],
+      ['Right', 1, 0, 'next'],
+      ['Down', 0, 1, 'down'],
+    ]) {
+      add(label, () => this.shift(x, y), mark)
+    }
+    if (s.selected.length === 1) add('Resize', () => this.resize(), 'resize')
+    add('Align', () => this.align(), 'align')
+  }
+  arrange(add) {
+    const s = this.s
+    add('Layers', () => this.layerPicker(), 'layers')
+    if (!this.o) return
+    add(
+      'Select more',
+      () => {
+        s.multi = !s.multi
+        this.toolbar.refresh()
+      },
+      'group',
+      { active: () => s.multi },
+    )
+    if (s.activeObjects.length > 1) {
+      add(
+        'Group',
+        () => {
+          const key = uid()
+          s.edit(() => s.activeObjects.forEach((o) => (o.group = key)))
+          s.multi = false
+        },
+        'group',
+      )
+      if (s.activeObjects.some((o) => o.group))
+        add('Ungroup', () => s.edit(() => s.activeObjects.forEach((o) => delete o.group)), 'grid')
+    }
+    add('Forward', () => this.layer('up'), 'forward')
+    add('Backward', () => this.layer('down'), 'backward')
+    add('To front', () => this.layer('front'), 'up')
+    add('To back', () => this.layer('back'), 'down')
+    add('Align', () => this.align(), 'align')
+    if (s.activeObjects.length >= 3) add('Distribute', () => this.distribute(), 'spacing')
+    add('Duplicate', () => s.duplicate(), 'duplicate')
+    add('Delete', () => s.deleteSelection(), 'delete', { danger: true })
+  }
+  async boxStyle() {
+    const o = this.o
+    const wasBold = boxIsBold(o)
+    const v = await fields('Text box defaults', {
+      family: ['Font family', o.family, fontList],
+      fontSize: num('Font size in px', o.fontSize, 6, 250),
+      lineHeight: num('Line height', o.lineHeight, 0.75, 4, 0.05),
+      bold: [
+        'Weight',
+        wasBold ? 'bold' : 'regular',
+        [
+          ['regular', 'Regular'],
+          ['bold', 'Bold'],
+        ],
+      ],
+      color: ['Text color', o.color, 'color'],
+      align: ['Alignment', o.align, ['left', 'center', 'right', 'justify']],
+    })
+    if (v) {
+      const isBold = v.bold === 'bold'
+      this.change({
+        ...v,
+        bold: false,
+        ...(wasBold === isBold ? {} : { doc: boxWeight(o.doc, isBold) }),
+      })
+    }
+  }
+  async border() {
+    const o = this.o
+    const v = await fields('Shape border', {
+      stroke: ['Border color', o.stroke, 'color'],
+      strokeWidth: num('Thickness in px', o.strokeWidth, 0, 96),
+    })
+    if (v) this.change(v)
+  }
+  async thickness() {
+    const value = await ask('Line thickness', this.o.strokeWidth, 'Thickness in px', {
+      type: 'number',
+      min: 1,
+      max: 64,
+    })
+    if (value) this.change({ strokeWidth: Number(value), h: Math.max(this.o.h, Number(value)) })
+  }
+  async fill() {
+    const value = await colorChoice('Color', this.o.fill)
+    if (value) this.change({ fill: value })
+  }
+  async opacity() {
+    const value = await ask('Opacity', Math.round(this.o.opacity * 100), 'Percent visible', {
+      type: 'number',
+      min: 0,
+      max: 100,
+    })
+    if (value !== null) this.change({ opacity: Number(value) / 100 })
+  }
+  async rotate() {
+    const value = await ask('Rotate', Math.round(this.o.angle), 'Degrees clockwise', {
+      type: 'number',
+      min: -360,
+      max: 360,
+      step: 0.5,
+    })
+    if (value !== null) this.change({ angle: Number(value) })
+  }
+  async alt() {
+    const value = await ask('Image description', this.o.alt || '', 'Alt text', {
+      multi: true,
+      empty: true,
+      maxLength: 500,
+    })
+    if (value !== null) this.change({ alt: value })
+  }
+  async crop() {
+    const o = this.o
+    const asset = this.s.model.assets[o.asset]
+    const crop = await cropDialog(asset, o.crop)
+    if (!crop) return
+    const image = await decodeImage(asset)
+    const aspect = (image.naturalWidth * crop[2]) / (image.naturalHeight * crop[3])
+    const h = Math.min(this.s.size[1], o.w / aspect)
+    this.change({ crop, ...(o.lock ? { w: h * aspect, h } : {}) })
+  }
+  async resize() {
+    const o = this.o,
+      [w, h] = this.s.size
+    const values = await dialog('Resize in pixels', (body, done) => {
+      const f = el('form', 'form', body)
+      const [wl, width] = field(...num('Width', o.w, 4, w * 2))
+      const [hl, height] = field(...num('Height', o.h, 2, h * 2))
+      let lock = o.lock
+      const ratio = o.w / o.h
+      const toggle = button(
+        'Lock aspect ratio',
+        () => {
+          lock = !lock
+          toggle.setAttribute('aria-pressed', String(lock))
+          if (lock) width.oninput()
+        },
+        'lock',
+        'choice',
+        true,
+      )
+      toggle.setAttribute('aria-pressed', String(lock))
+      width.oninput = () => {
+        if (lock) height.value = Math.max(1, Math.round(width.value / ratio))
+      }
+      height.oninput = () => {
+        if (lock) width.value = Math.max(1, Math.round(height.value * ratio))
+      }
+      f.append(wl, hl, toggle)
+      el('button', 'primary', f, 'Apply').type = 'submit'
+      f.onsubmit = (e) => {
+        e.preventDefault()
+        done({ w: Number(width.value), h: Number(height.value), lock })
+      }
+    })
+    if (values) this.change(values)
+  }
+  async coords() {
+    const s = this.s,
+      o = this.o
+    const [w, h] = s.size
+    const values = await fields('Position', {
+      x: num('Left in px', o.x, Math.min(0, -o.w + 1), w - 1),
+      y: num('Top in px', o.y, Math.min(0, -o.h + 1), h - 1),
+      ...(s.word ? { page: num('Page', o.page + 1, 1, s.pageTotal) } : {}),
+    })
+    if (values) this.shift(values.x - o.x, values.y - o.y, values.page)
+  }
+  shift(dx, dy, page) {
+    const s = this.s,
+      [w, h] = s.size
+    s.edit(() => {
+      for (const o of s.activeObjects) {
+        o.x = clamp(o.x + dx, 1 - o.w, w - 1)
+        o.y = clamp(o.y + dy, 1 - o.h, h - 1)
+        if (page) o.page = page - 1
+      }
+    })
+  }
+  async layerPicker() {
+    const s = this.s,
+      objects = s.objects
+    if (!objects.length) {
+      notice('Insert an element first.')
+      return
+    }
+    const id = await choose(
+      'Choose a layer',
+      objects
+        .map((o, i) => [
+          o.id,
+          i + 1 + ' · ' + (o.alt || labels[o.type]) + (s.word ? ' · Page ' + (o.page + 1) : ''),
+          { image: 'images', text: 'text', table: 'table', chart: 'chart', shape: 'shape' }[o.type],
+        ])
+        .reverse(),
+    )
+    if (!id) return
+    s.selectObject(id)
+    if (s.word && s.object) s.viewport.scrollTop = s.object.page * s.objectOffset * s.zoom
+    s.nodeFor(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  layer(op) {
+    const s = this.s,
+      list = s.objects,
+      selected = (o) => s.selected.includes(o.id)
+    s.edit(() => {
+      if (op === 'front' || op === 'back') {
+        const items = s.activeObjects,
+          rest = list.filter((o) => !selected(o))
+        list.splice(0, list.length, ...(op === 'front' ? [...rest, ...items] : [...items, ...rest]))
+        return
+      }
+      const delta = op === 'up' ? 1 : -1
+      for (let i = delta > 0 ? list.length - 2 : 1; i >= 0 && i < list.length; i -= delta) {
+        const next = i + delta
+        if (selected(list[i]) && list[next] && !selected(list[next]))
+          [list[i], list[next]] = [list[next], list[i]]
+      }
+    })
+  }
+  async align() {
+    const s = this.s,
+      objects = s.activeObjects,
+      [w, h] = s.size
+    const op = await choose(objects.length > 1 ? 'Align to selection' : 'Align to page', [
+      ['left', 'Left', 'left'],
+      ['h', 'Horizontal center', 'center'],
+      ['right', 'Right', 'right'],
+      ['top', 'Top', 'up'],
+      ['v', 'Vertical center', 'align'],
+      ['bottom', 'Bottom', 'down'],
+    ])
+    if (!op) return
+    const multi = objects.length > 1
+    const x = multi ? Math.min(...objects.map((o) => o.x)) : 0,
+      y = multi ? Math.min(...objects.map((o) => o.y)) : 0
+    const r = multi ? Math.max(...objects.map((o) => o.x + o.w)) : w,
+      b = multi ? Math.max(...objects.map((o) => o.y + o.h)) : h
+    s.edit(() => {
+      for (const o of objects) {
+        if (op === 'left') o.x = x
+        if (op === 'h') o.x = (x + r - o.w) / 2
+        if (op === 'right') o.x = r - o.w
+        if (op === 'top') o.y = y
+        if (op === 'v') o.y = (y + b - o.h) / 2
+        if (op === 'bottom') o.y = b - o.h
+      }
+    })
+  }
+  async distribute() {
+    const s = this.s
+    const axis = await choose('Distribute space', [
+      ['x', 'Horizontal', 'align'],
+      ['y', 'Vertical', 'spacing'],
+    ])
+    if (!axis) return
+    const size = axis === 'x' ? 'w' : 'h',
+      objects = s.activeObjects.sort((a, b) => a[axis] - b[axis])
+    const start = objects[0][axis],
+      last = objects.at(-1)
+    const space =
+      (last[axis] + last[size] - start - objects.reduce((sum, o) => sum + o[size], 0)) /
+      (objects.length - 1)
+    let cursor = start
+    s.edit(() => {
+      for (const o of objects) {
+        o[axis] = cursor
+        cursor += o[size] + space
+      }
+    })
+  }
+  async slideTable(create) {
+    const s = this.s,
+      [w, h] = s.size
+    const initial = create
+      ? [
+          ['Column 1', 'Column 2'],
+          ['', ''],
+          ['', ''],
+        ]
+      : this.o.rows
+    const rows = await gridEditor('Table', initial)
+    if (!rows) return
+    if (create) s.insert(table(rows, w * 0.12, h * 0.24, w * 0.76, Math.min(h * 0.68, rows.length * 78)))
+    else this.change({ rows })
+  }
+  async slideChart(create) {
+    const s = this.s,
+      [w, h] = s.size
+    const o = create ? chart(w * 0.17, h * 0.2, w * 0.66, h * 0.6) : this.o
+    const initial = o.labels.map((label, i) => [label, String(o.values[i])])
+    const rows = await gridEditor('Column chart', initial, true)
+    if (!rows) return
+    const data = { labels: rows.map((r) => r[0]), values: rows.map((r) => Number(r[1])) }
+    if (create) s.insert({ ...o, ...data })
+    else this.change(data)
+  }
+  async tableStyle() {
+    const o = this.o
+    const v = await fields('Table style', {
+      header: ['Header fill', o.header, 'color'],
+      fill: ['Cell fill', o.fill, 'color'],
+      border: ['Border color', o.border, 'color'],
+      fontSize: num('Font size in px', o.fontSize, 6, 96),
+    })
+    if (v) this.change(v)
+  }
+}
+
+function gridEditor(title, initial, numbers = false) {
+  return dialog(
+    title,
+    (body, done) => {
+      const rows = initial.map((row) => [...row])
+      if (numbers) el('p', '', body, 'Enter a label and a non-negative value for each column.')
+      const form = el('form', 'form', body)
+      const grid = el('div', 'grid-editor', form)
+      const controls = el('div', 'action-row', form)
+      function render() {
+        grid.replaceChildren()
+        controls.replaceChildren()
+        grid.style.gridTemplateColumns = 'repeat(' + rows[0].length + ',minmax(112px,1fr)) 48px'
+        for (const [r, row] of rows.entries()) {
+          for (const [c, value] of row.entries()) {
+            const input = el('input', '', grid)
+            if (numbers && c === 1) {
+              input.type = 'number'
+              input.min = 0
+              input.max = 1e12
+              input.step = 'any'
+            }
+            input.required = numbers
+            input.maxLength = 500
+            input.value = value
+            input.setAttribute(
+              'aria-label',
+              numbers ? (c ? 'Value ' : 'Label ') + (r + 1) : 'Row ' + (r + 1) + ' column ' + (c + 1),
+            )
+            input.oninput = () => (rows[r][c] = input.value)
+          }
+          const del = button(
+            'Remove row ' + (r + 1),
+            () => {
+              rows.splice(r, 1)
+              render()
+            },
+            'minus',
+          )
+          del.disabled = rows.length <= 1
+          grid.append(del)
+        }
+        if (rows.length < (numbers ? 16 : 30))
+          controls.append(
+            button(
+              'Row',
+              () => {
+                rows.push(numbers ? ['', '0'] : rows[0].map(() => ''))
+                render()
+                grid.scrollTop = grid.scrollHeight
+              },
+              'insert',
+              '',
+              true,
+            ),
+          )
+        if (!numbers) {
+          if (rows[0].length < 12)
+            controls.append(
+              button(
+                'Column',
+                () => {
+                  rows.forEach((row) => row.push(''))
+                  render()
+                  grid.scrollLeft = grid.scrollWidth
+                },
+                'insert',
+                '',
+                true,
+              ),
+            )
+          if (rows[0].length > 1)
+            controls.append(
+              button(
+                'Last column',
+                () => {
+                  rows.forEach((row) => row.pop())
+                  render()
+                },
+                'minus',
+                '',
+                true,
+              ),
+            )
+        }
+      }
+      render()
+      el('button', 'primary', form, 'Apply').type = 'submit'
+      form.onsubmit = (e) => {
+        e.preventDefault()
+        done(rows)
+      }
+    },
+    { wide: true },
+  )
+}

@@ -1,18 +1,19 @@
 import 'dart:typed_data';
 import '../../../core/widgets/workspace_icons.dart';
+import '../../../core/widgets/panda_icon.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
-import '../../../core/theme/tokens.dart';
 import '../../../core/config/brand.dart';
 import '../../../core/widgets/profile_avatar.dart';
 import '../../notifications/notifications_screen.dart';
 import '../../shell/app_shell.dart' show showAccountMenu;
 import '../../viewer/document_bytes.dart';
 import '../data/studio_pdf_engine.dart';
+import '../data/studio_file_item.dart';
 
 /// Neutral document surfaces matching the home and study hierarchy.
 class OfficeColors {
@@ -22,7 +23,8 @@ class OfficeColors {
   static bool dark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
   static Color canvas(BuildContext c) =>
       Theme.of(c).colorScheme.surfaceContainer;
-  static Color page(BuildContext c) => HColors.background;
+  static Color page(BuildContext c) =>
+      Theme.of(c).colorScheme.surfaceContainerLowest;
   static Color bar(BuildContext c) => Theme.of(c).scaffoldBackgroundColor;
   static Color sheet(BuildContext c) => Theme.of(c).colorScheme.surface;
   static Color raised(BuildContext c) =>
@@ -240,7 +242,11 @@ class OfficeImageCache {
   static Future<Uint8List?> pdfFirstPage(String path, String version) =>
       _lru(_pdf, '$path#$version', 24, () async {
         try {
-          return (await StudioPdfEngine.renderPage(path, 0)).bytes;
+          return (await StudioPdfEngine.renderPage(
+            path,
+            0,
+            maxDimension: 240,
+          )).bytes;
         } catch (_) {
           return null;
         }
@@ -252,17 +258,45 @@ class OfficeImageCache {
   }
 }
 
+/// Use identical cover sizing in the collection and tool file picker.
+class WorkspaceFilePreview extends StatelessWidget {
+  const WorkspaceFilePreview(this.file, {super.key});
+  final StudioFileItem file;
+  @override
+  Widget build(BuildContext context) {
+    final slide = file.isPresentation || file.isOfficePresentation;
+    return SizedBox(
+      width: 48,
+      height: 52,
+      child: Center(
+        child: SizedBox(
+          width: slide && file.thumbnailPath != null ? 48 : 38,
+          height: slide && file.thumbnailPath != null ? 32 : 52,
+          child: OfficeFileThumbnail(
+            path: file.thumbnailPath ?? file.internalFilePath,
+            version: file.updatedAt.toIso8601String(),
+            fileKind: file.internalFilePath.split('.').last.toLowerCase(),
+            contain: file.thumbnailPath != null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Paper-style first-page preview of a workspace document.
 class OfficeFileThumbnail extends StatefulWidget {
   const OfficeFileThumbnail({
     super.key,
     required this.path,
     required this.version,
-    this.fallbackIcon = Icons.description_outlined,
+    this.fileKind,
+    this.contain = false,
     this.alignment = Alignment.topCenter,
   });
   final String path, version;
-  final IconData fallbackIcon;
+  final String? fileKind;
+  final bool contain;
   final Alignment alignment;
 
   @override
@@ -274,6 +308,7 @@ class _OfficeFileThumbnailState extends State<OfficeFileThumbnail> {
 
   Future<Uint8List?> _load() {
     final lower = widget.path.toLowerCase();
+    if (lower.endsWith('_preview.png')) return documentBytes(widget.path);
     if (lower.endsWith('.pdf')) {
       return OfficeImageCache.pdfFirstPage(widget.path, widget.version);
     }
@@ -289,6 +324,36 @@ class _OfficeFileThumbnailState extends State<OfficeFileThumbnail> {
     if (old.path != widget.path || old.version != widget.version) {
       _bytes = _load();
     }
+  }
+
+  Widget _fallback(double width) {
+    final kind = widget.fileKind ?? widget.path.split('.').last.toLowerCase();
+    final size = (width * .68).clamp(22.0, 60.0);
+    return Center(
+      child: switch (kind) {
+        'pdf' => WorkspaceIcon(WorkspaceGlyph.pdf, size: size),
+        'npslides' || 'pptx' || 'ppt' => PandaIcon(
+          PandaMark.slides,
+          color: const Color(0xffa1632e),
+          size: size,
+        ),
+        'zip' => PandaIcon(
+          PandaMark.files,
+          color: const Color(0xff615486),
+          size: size,
+        ),
+        'png' || 'jpg' || 'jpeg' || 'webp' => PandaIcon(
+          PandaMark.images,
+          color: const Color(0xff257066),
+          size: size,
+        ),
+        _ => PandaIcon(
+          PandaMark.word,
+          color: const Color(0xff48738c),
+          size: size,
+        ),
+      },
+    );
   }
 
   @override
@@ -311,23 +376,19 @@ class _OfficeFileThumbnailState extends State<OfficeFileThumbnail> {
           builder: (context, box) => FutureBuilder<Uint8List?>(
             future: _bytes,
             builder: (context, snap) {
-              final data = snap.data;
-              if (data == null) {
-                return Center(
-                  child: WorkspaceIcon(
-                    widget.path.toLowerCase().endsWith('.pdf')
-                        ? WorkspaceGlyph.pdf
-                        : widget.path.toLowerCase().contains('.ppt')
-                        ? WorkspaceGlyph.slides
-                        : WorkspaceGlyph.word,
-                    size: (box.maxWidth * .65).clamp(24.0, 64.0),
-                  ),
-                );
-              }
+              final data = snap.connectionState == ConnectionState.done
+                  ? snap.data
+                  : null;
+              if (data == null || data.isEmpty) return _fallback(box.maxWidth);
               return Image.memory(
                 data,
-                fit: BoxFit.cover,
-                alignment: widget.alignment,
+                frameBuilder: (_, child, frame, synchronous) =>
+                    synchronous || frame != null
+                    ? child
+                    : _fallback(box.maxWidth),
+                errorBuilder: (_, _, _) => _fallback(box.maxWidth),
+                fit: widget.contain ? BoxFit.contain : BoxFit.cover,
+                alignment: widget.contain ? Alignment.center : widget.alignment,
                 gaplessPlayback: true,
                 cacheWidth:
                     (box.maxWidth * MediaQuery.devicePixelRatioOf(context))
@@ -349,6 +410,7 @@ Future<T?> showOfficeSheet<T>(BuildContext context, WidgetBuilder builder) =>
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: false, // The sheet already paints a handle below.
       backgroundColor: OfficeColors.sheet(context),
       clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(

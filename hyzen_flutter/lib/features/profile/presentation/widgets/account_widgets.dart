@@ -36,7 +36,9 @@ class AccountTheme extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: hPageGradient),
+    decoration: AccountStyle.isDark(context)
+        ? BoxDecoration(color: AccountStyle.backgroundOf(context))
+        : const BoxDecoration(gradient: hPageGradient),
     child: Theme(data: AccountStyle.theme(context), child: child),
   );
 }

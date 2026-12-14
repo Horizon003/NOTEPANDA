@@ -166,7 +166,7 @@ class TabPage extends StatelessWidget {
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(headerHeight),
         child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: hPageGradient),
+          decoration: pageDecoration(context),
           child: Theme(
             data: headerTheme ?? Theme.of(context),
             child:

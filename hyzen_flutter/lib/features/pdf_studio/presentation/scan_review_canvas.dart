@@ -241,7 +241,7 @@ class ScanThumbStrip extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: i == selected
-                        ? OfficeColors.blue
+                        ? Theme.of(context).colorScheme.primary
                         : Colors.transparent,
                     width: 2.4,
                   ),
@@ -321,7 +321,11 @@ class ScanPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: OfficeColors.blue, size: 24),
+                Icon(
+                  icon,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 24,
+                ),
                 const SizedBox(width: 12),
               ],
               Flexible(

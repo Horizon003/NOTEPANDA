@@ -54,7 +54,9 @@ class SearchScopePills extends StatelessWidget {
           onSelected: (_) => onChanged(scope),
           selectedColor: HColors.ink,
           labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: scope == value ? Colors.white : HColors.ink,
+            color: scope == value
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface,
           ),
           checkmarkColor: Colors.white,
         ),
@@ -164,7 +166,9 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
                   ? 'Search'
                   : 'Search notes, books, lectures…',
               filled: true,
-              fillColor: const Color(0xF2FFFFFF),
+              fillColor: Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.surface
+                  : const Color(0xF2FFFFFF),
               prefixIcon: const Padding(
                 padding: EdgeInsets.all(12),
                 child: HAssetIcon('icon-search', size: 23),

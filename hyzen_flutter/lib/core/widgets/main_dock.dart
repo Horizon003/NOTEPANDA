@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/content/data/content_providers.dart';
 import '../theme/tokens.dart';
-import 'polish_ui.dart';
-import 'soft_pill_bar.dart';
+import 'expanding_dock.dart';
+import 'panda_icon.dart';
 
 enum DockDestination {
   home('Home', '/home', 0, Icons.home_outlined),
@@ -26,8 +26,7 @@ class MainDock extends ConsumerWidget {
   const MainDock({super.key, required this.path, required this.onSelected});
   final String path;
   final ValueChanged<DockDestination> onSelected;
-  static double height(BuildContext context) =>
-      SoftPillBar.labelledHeight(context) + 12;
+  static double height(BuildContext context) => ExpandingDock.height;
   static double contentInset(BuildContext context) =>
       height(context) +
       16 +
@@ -44,29 +43,38 @@ class MainDock extends ConsumerWidget {
     final selected = destinations.indexWhere((d) => d.matches(path));
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      minimum: EdgeInsets.fromLTRB(
+        MediaQuery.sizeOf(context).width < 350 ? 8 : 16,
+        0,
+        MediaQuery.sizeOf(context).width < 350 ? 8 : 16,
+        10,
+      ),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 470),
-          child: SoftPillBar(
+          child: ExpandingDock(
             key: const ValueKey('main-dock'),
-            selectedIndex: selected,
-            showAllLabels: true,
-            items: [
+            selected: selected,
+            actions: [
               for (final d in destinations)
-                SoftPillItem(
+                DockAction(
+                  switch (d) {
+                    DockDestination.home => PandaMark.home,
+                    DockDestination.study => PandaMark.study,
+                    DockDestination.office => PandaMark.workspace,
+                    DockDestination.shop => PandaMark.shop,
+                    DockDestination.downloads => PandaMark.downloads,
+                  },
+                  d == DockDestination.office ? 'Workspace' : d.label,
+                  () => onSelected(d),
                   key: ValueKey('dock-${d.name}'),
-                  label: d.label,
-                  shortLabel: d == DockDestination.office ? 'Office' : null,
-                  icon: HAssetIcon(switch (d) {
-                    DockDestination.home => 'icon-home',
-                    DockDestination.study => 'action-notes',
-                    DockDestination.office => 'action-scan',
-                    DockDestination.shop => 'icon-shop',
-                    DockDestination.downloads => 'action-downloads',
-                  }, size: 24),
-                  onTap: () => onSelected(d),
+                  tooltip: d.label,
+                  compact: switch (d) {
+                    DockDestination.office => 'Office',
+                    DockDestination.downloads => 'Saved',
+                    _ => null,
+                  },
                 ),
             ],
           ),

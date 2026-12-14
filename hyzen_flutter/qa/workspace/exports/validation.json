@@ -1,0 +1,46 @@
+{
+  "report": {
+    "office": {
+      "paragraphs": 12,
+      "tables": 1
+    },
+    "pdf": {
+      "pages": 1,
+      "first_page_text": "Field observations / Example data\n1\nPHARMACY PRACTICE /"
+    },
+    "libreoffice": {
+      "pages": 1,
+      "first_page_text": "PHARMACY PRACTICE     /     FIELD REPORT\nField observat"
+    }
+  },
+  "proposal": {
+    "office": {
+      "paragraphs": 15,
+      "tables": 1
+    },
+    "pdf": {
+      "pages": 1,
+      "first_page_text": "PROJECT PROPOSAL / LEARNING SUPPORT\nPeer study circles"
+    },
+    "libreoffice": {
+      "pages": 1,
+      "first_page_text": "PROJECT PROPOSAL     /     LEARNING SUPPORT\nPeer study"
+    }
+  },
+  "startup": {
+    "office": {
+      "slides": 10,
+      "text_objects": 50,
+      "editable_charts": 1,
+      "images": 3
+    },
+    "pdf": {
+      "pages": 10,
+      "first_page_text": "STUDY DESK / SEED ROUND\nA desk for every \nlearner\nStudy"
+    },
+    "libreoffice": {
+      "pages": 10,
+      "first_page_text": "STUDY DESK  /  SEED ROUND\nA desk for every \nlearner\nStu"
+    }
+  }
+}

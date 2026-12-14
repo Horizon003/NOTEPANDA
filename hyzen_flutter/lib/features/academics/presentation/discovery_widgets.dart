@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/panda_icon.dart';
 import '../../../core/widgets/surfaces.dart';
 import '../../content/data/content_providers.dart';
 import '../../search/data/search_index.dart';
@@ -54,7 +55,10 @@ class LibraryShortcuts extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IconBadge(icon: kindIcon(k), color: kindColor(k), size: 42),
+                if (k == LibraryKind.notes || k == LibraryKind.special)
+                  _BookBadge(k)
+                else
+                  IconBadge(icon: kindIcon(k), color: kindColor(k), size: 42),
                 const SizedBox(height: 8),
                 Text(
                   k.shortTitle,
@@ -75,6 +79,33 @@ class LibraryShortcuts extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _BookBadge extends StatelessWidget {
+  const _BookBadge(this.kind);
+  final LibraryKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = dark
+        ? adaptiveAccent(context, kindColor(kind))
+        : kindColor(kind);
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: dark ? .18 : .11),
+        shape: BoxShape.circle,
+      ),
+      child: PandaIcon(
+        kind == LibraryKind.notes ? PandaMark.notebook : PandaMark.books,
+        color: color,
+        size: 22,
+      ),
     );
   }
 }

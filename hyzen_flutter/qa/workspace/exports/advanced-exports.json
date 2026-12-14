@@ -1,0 +1,78 @@
+{
+  "word-objects.docx": {
+    "pages": 1,
+    "found": "Figure label"
+  },
+  "pagination.docx": {
+    "pages": 2,
+    "found": "Note Panda"
+  },
+  "table.docx": {
+    "pages": 1,
+    "found": "Visit summary"
+  },
+  "styled.docx": {
+    "pages": 1,
+    "found": "Practical revision"
+  },
+  "reopened-styled.docx": {
+    "pages": 1,
+    "found": "Updated Practical revision"
+  },
+  "reopened-outline.docx": {
+    "pages": 1,
+    "found": "Updated Visit checklist"
+  },
+  "languages.docx": {
+    "pages": 1,
+    "found": "Pharmacy notes"
+  },
+  "reopened-languages.docx": {
+    "pages": 1,
+    "found": "Revised Pharmacy notes"
+  },
+  "reopened-independent.docx": {
+    "pages": 2,
+    "found": "Revised Independent field notes"
+  },
+  "reopened-report.docx": {
+    "pages": 1,
+    "found": "Revised"
+  },
+  "changed.pptx": {
+    "pages": 12,
+    "found": "STUDY SPACES"
+  },
+  "grouped.pptx": {
+    "pages": 1,
+    "found": "My slide title"
+  },
+  "media.pptx": {
+    "pages": 1,
+    "found": "Weeks"
+  },
+  "effects.pptx": {
+    "pages": 1,
+    "found": "Weeks",
+    "animations": [
+      "ooo-entrance-ascend",
+      "ooo-exit-fade-out"
+    ]
+  },
+  "reopened-effects.pptx": {
+    "pages": 1,
+    "found": "Revised",
+    "animations": [
+      "ooo-entrance-ascend",
+      "ooo-exit-fade-out"
+    ]
+  },
+  "reopened-independent.pptx": {
+    "pages": 2,
+    "found": "Independent slide Revised"
+  },
+  "reopened-startup.pptx": {
+    "pages": 10,
+    "found": "Revised"
+  }
+}

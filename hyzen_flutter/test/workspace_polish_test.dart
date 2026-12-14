@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hyzen_pharmd/app/providers.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:hyzen_pharmd/core/widgets/panda_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hyzen_pharmd/features/pdf_studio/presentation/studio_annotation_screen.dart';
@@ -154,7 +155,7 @@ void main() {
   );
 
   testWidgets(
-    'organize pages exposes generated rotate and remove controls at 320dp',
+    'organize pages exposes custom rotate and remove controls at 320dp',
     (tester) async {
       tester.view.physicalSize = const Size(320, 760);
       tester.view.devicePixelRatio = 1;
@@ -185,20 +186,14 @@ void main() {
       );
       expect(
         tester.widget<IconButton>(rotate).icon,
-        isA<ControlIcon>().having(
-          (icon) => icon.glyph,
-          'glyph',
-          ControlGlyph.rotate,
-        ),
+        isA<PandaIcon>().having((icon) => icon.mark, 'mark', PandaMark.rotate),
       );
       expect(
         tester.widget<IconButton>(remove).icon,
-        isA<ControlIcon>().having(
-          (icon) => icon.glyph,
-          'glyph',
-          ControlGlyph.delete,
-        ),
+        isA<PandaIcon>().having((icon) => icon.mark, 'mark', PandaMark.trash),
       );
+      expect(tester.getSize(rotate).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(remove).width, greaterThanOrEqualTo(48));
       await tester.tap(rotate);
       await tester.tap(remove);
       expect(actions, ['rotate 1', 'remove 0']);
@@ -275,27 +270,28 @@ void main() {
       Finder tool(String name) =>
           find.descendant(of: sheet, matching: find.text(name));
       for (final name in [
-        'select',
-        'arrow',
-        'note',
-        'ink',
-        'highlight',
-        'underline',
-        'strike',
-        'rectangle',
-        'circle',
-        'text',
-        'signature',
+        'Select',
+        'Line',
+        'Arrow',
+        'Note',
+        'Draw',
+        'Highlight',
+        'Underline',
+        'Strikethrough',
+        'Rectangle',
+        'Circle',
+        'Text',
+        'Signature',
       ]) {
         await tester.scrollUntilVisible(tool(name), 100, scrollable: toolList);
         expect(tool(name), findsOneWidget);
       }
       await tester.scrollUntilVisible(
-        tool('highlight'),
+        tool('Highlight'),
         -100,
         scrollable: toolList,
       );
-      await tester.tap(tool('highlight'));
+      await tester.tap(tool('Highlight'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('HYZEN_CAPTURE_QA')) {
