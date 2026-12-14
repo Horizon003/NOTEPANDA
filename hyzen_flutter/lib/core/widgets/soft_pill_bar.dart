@@ -1,6 +1,13 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import 'display_preferences.dart';
+
+part 'expanding_dock.dart';
 
 class SoftPillItem {
   const SoftPillItem({
@@ -9,32 +16,69 @@ class SoftPillItem {
     required this.onTap,
     this.key,
     this.shortLabel,
+    this.compactLabel,
   });
   final String label;
+
+  /// The visual label, with [label] always retained for assistive technology.
   final String? shortLabel;
+
+  /// The shortest name to try before switching to an icon on small screens.
+  final String? compactLabel;
   final Widget icon;
   final VoidCallback? onTap;
   final Key? key;
 }
 
-/// Fixed-size slots keep touch targets still while a single selection pill moves.
+/// Shared pill controls, with opt-in expansion for the main navigation dock.
 class SoftPillBar extends StatelessWidget {
   const SoftPillBar({
     super.key,
     required this.items,
     required this.selectedIndex,
     this.showAllLabels = false,
-  });
+    this.expandSelected = false,
+  }) : assert(!expandSelected || !showAllLabels);
   static double labelledHeight(BuildContext context) =>
       (44 * UiDensity.of(context) + MediaQuery.textScalerOf(context).scale(11))
           .clamp(50.0, 74.0);
 
+  /// Uses the same scaled line metrics as the expanding label and page inset.
+  static double expandingHeight(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: 'Hg', style: _expandingLabelStyle(context)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout();
+    final height = math.max(
+      math.max(48.0, 48 * UiDensity.of(context)),
+      painter.height + 16,
+    );
+    painter.dispose();
+    return height;
+  }
+
+  static TextStyle _expandingLabelStyle(BuildContext context) =>
+      Theme.of(context).textTheme.labelMedium!.copyWith(
+        fontSize: 13,
+        letterSpacing: 0,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+      );
+
   final List<SoftPillItem> items;
   final int selectedIndex;
   final bool showAllLabels;
+
+  /// Leaves the editor/scanner's fixed-slot modes unchanged by default.
+  final bool expandSelected;
   @override
   Widget build(BuildContext context) {
     assert(items.length > 1);
+    if (expandSelected) {
+      return _ExpandingDock(actions: items, selected: selectedIndex);
+    }
     final density = UiDensity.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Material(

@@ -1,58 +1,57 @@
-import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
-
-import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
-
-import '../theme/tokens.dart';
-import 'panda_icon.dart';
-
-class DockAction {
-  const DockAction(
-    this.mark,
-    this.label,
-    this.onTap, {
-    this.key,
-    this.compact,
-    this.tooltip,
-  });
-  final PandaMark mark;
-  final String label;
-  final String? tooltip, compact;
-  final Key? key;
-  final VoidCallback onTap;
-}
+part of 'soft_pill_bar.dart';
 
 /// One spring, one set of weights. On interruption we continue at the currently
 /// painted widths, including when a third destination is tapped mid-transition.
-class ExpandingDock extends StatefulWidget {
-  const ExpandingDock({
-    super.key,
-    required this.actions,
-    required this.selected,
-  }) : assert(actions.length > 1);
-  final List<DockAction> actions;
+class _ExpandingDock extends StatefulWidget {
+  const _ExpandingDock({required this.actions, required this.selected})
+    : assert(actions.length > 1);
+  final List<SoftPillItem> actions;
   final int selected;
-  static const height = 60.0;
 
   @override
-  State<ExpandingDock> createState() => _ExpandingDockState();
+  State<_ExpandingDock> createState() => _DockState();
 }
 
-class _ExpandingDockState extends State<ExpandingDock>
+class _DockState extends State<_ExpandingDock>
     with SingleTickerProviderStateMixin {
   late final _spring = AnimationController(vsync: this, value: 1);
   late List<double> _from = _target(widget);
   final _scroll = ScrollController();
   bool _reduced = false;
 
-  List<double> _target(ExpandingDock config) => List.generate(
+  // Under the minimum width, expose the selected tab on first layout,
+  // after a resize, and after changes to the collection, including in RTL.
+  void _revealSelection({bool animate = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_scroll.hasClients ||
+          widget.selected < 0 ||
+          widget.selected >= widget.actions.length)
+        return;
+      final position = _scroll.position;
+      final offset =
+          (48 * (widget.selected + .5) - position.viewportDimension / 2).clamp(
+            0.0,
+            position.maxScrollExtent,
+          );
+      if (_reduced || !animate) {
+        _scroll.jumpTo(offset);
+      } else {
+        _scroll.animateTo(
+          offset,
+          duration: HMotion.medium,
+          curve: HMotion.curve,
+        );
+      }
+    });
+  }
+
+  List<double> _target(_ExpandingDock config) => List.generate(
     config.actions.length,
     (i) => i == config.selected ? 1.0 : 0.0,
   );
 
-  List<double> _weights(ExpandingDock config) {
+  List<double> _weights(_ExpandingDock config) {
     final end = _target(config);
     return List.generate(
       end.length,
@@ -68,7 +67,7 @@ class _ExpandingDockState extends State<ExpandingDock>
   }
 
   @override
-  void didUpdateWidget(ExpandingDock oldWidget) {
+  void didUpdateWidget(_ExpandingDock oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.actions.length != widget.actions.length) {
       _from = _target(widget);
@@ -89,23 +88,9 @@ class _ExpandingDockState extends State<ExpandingDock>
         );
       }
     }
-    if (widget.selected >= 0 && oldWidget.selected != widget.selected) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scroll.hasClients) return;
-        final position = _scroll.position;
-        final offset =
-            (48 * (widget.selected + .5) - position.viewportDimension / 2)
-                .clamp(0.0, position.maxScrollExtent);
-        if (_reduced) {
-          _scroll.jumpTo(offset);
-        } else {
-          _scroll.animateTo(
-            offset,
-            duration: HMotion.medium,
-            curve: HMotion.curve,
-          );
-        }
-      });
+    if (oldWidget.selected != widget.selected ||
+        oldWidget.actions.length != widget.actions.length) {
+      _revealSelection(animate: true);
     }
   }
 
@@ -121,6 +106,8 @@ class _ExpandingDockState extends State<ExpandingDock>
     final scheme = Theme.of(context).colorScheme;
     final highContrast = MediaQuery.highContrastOf(context);
     final n = widget.actions.length;
+    final height = SoftPillBar.expandingHeight(context);
+    final density = UiDensity.of(context);
     return DecoratedBox(
       decoration: const ShapeDecoration(
         shape: StadiumBorder(),
@@ -138,7 +125,7 @@ class _ExpandingDockState extends State<ExpandingDock>
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(ExpandingDock.height / 2),
+        borderRadius: BorderRadius.circular(height / 2 + 6),
         child: BackdropFilter(
           enabled: !highContrast && !_reduced,
           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
@@ -152,67 +139,81 @@ class _ExpandingDockState extends State<ExpandingDock>
             child: Padding(
               padding: const EdgeInsets.all(6),
               child: SizedBox(
-                height: 48,
+                height: height,
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final width = math.max(n * 48.0, box.maxWidth);
-                    final spare = width - n * 48.0;
+                    // Allocate the same total space for every active item. The
+                    // icon row stays stable even when labels differ in length.
+                    final base = math.min(
+                      (width / n - 30).clamp(
+                        (48 * density).clamp(48.0, 56.0),
+                        56.0,
+                      ),
+                      math.max(48.0, (width - 24) / n),
+                    );
+                    final spare = width - n * base;
+                    final icon = width < 300 ? 21.0 : 23.0;
                     final scale = MediaQuery.textScalerOf(context);
-                    final style = Theme.of(context).textTheme.labelLarge!
+                    final style = SoftPillBar._expandingLabelStyle(context)
                         .copyWith(
                           fontSize: width < 310 ? 12 : 13,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                          letterSpacing: 0,
+                          fontWeight: MediaQuery.boldTextOf(context)
+                              ? FontWeight.bold
+                              : FontWeight.w600,
                         );
-                    (String, double) measure(DockAction item) {
+                    (String, double) measure(SoftPillItem item) {
                       for (final label in [
-                        item.label,
-                        if (item.compact != null) item.compact!,
+                        item.shortLabel ?? item.label,
+                        if (item.compactLabel != null) item.compactLabel!,
                       ]) {
                         final painter = TextPainter(
                           text: TextSpan(text: label, style: style),
                           textDirection: Directionality.of(context),
+                          locale: Localizations.maybeLocaleOf(context),
                           textScaler: scale,
                           maxLines: 1,
                         )..layout();
-                        final extra = painter.width.ceilToDouble() + 8;
-                        final fits = extra <= spare && painter.height <= 40;
+                        final textWidth = painter.width.ceilToDouble() + 8;
+                        final fits =
+                            textWidth + icon + 16 <= spare + base &&
+                            painter.height <= height - 8;
                         painter.dispose();
-                        if (fits) return (label, extra);
+                        if (fits) return (label, textWidth);
                       }
                       return ('', 0.0);
                     }
 
                     final metrics = widget.actions.map(measure).toList();
+                    final longest = metrics
+                        .map((item) => item.$2)
+                        .reduce(math.max);
+                    final budget = math.min(spare, math.max(32.0, longest + 8));
                     final row = SizedBox(
                       width: width,
                       child: AnimatedBuilder(
                         animation: _spring,
                         builder: (context, _) {
                           final weights = _weights(widget);
-                          final extra = List.generate(
-                            n,
-                            (i) => metrics[i].$2 * weights[i],
-                          );
-                          final base =
-                              (width -
-                                  extra.fold<double>(0, (sum, v) => sum + v)) /
-                              n;
                           return Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               for (int i = 0; i < n; i++)
                                 SizedBox(
-                                  width: base + extra[i],
-                                  height: 48,
+                                  key: ValueKey(
+                                    widget.actions[i].key ??
+                                        widget.actions[i].label,
+                                  ),
+                                  width: base + budget * weights[i],
+                                  height: height,
                                   child: _DockButton(
                                     item: widget.actions[i],
                                     selected: i == widget.selected,
                                     weight: weights[i],
                                     label: metrics[i].$1,
-                                    labelSpace: extra[i],
+                                    labelSpace: metrics[i].$2 * weights[i],
                                     style: style,
-                                    iconSize: width < 300 ? 21 : 23,
+                                    iconSize: icon,
                                   ),
                                 ),
                             ],
@@ -220,13 +221,13 @@ class _ExpandingDockState extends State<ExpandingDock>
                         },
                       ),
                     );
-                    return width > box.maxWidth
-                        ? SingleChildScrollView(
-                            controller: _scroll,
-                            scrollDirection: Axis.horizontal,
-                            child: row,
-                          )
-                        : row;
+                    if (width <= box.maxWidth) return row;
+                    _revealSelection();
+                    return SingleChildScrollView(
+                      controller: _scroll,
+                      scrollDirection: Axis.horizontal,
+                      child: row,
+                    );
                   },
                 ),
               ),
@@ -248,7 +249,7 @@ class _DockButton extends StatefulWidget {
     required this.style,
     required this.iconSize,
   });
-  final DockAction item;
+  final SoftPillItem item;
   final bool selected;
   final double weight, labelSpace, iconSize;
   final String label;
@@ -260,15 +261,17 @@ class _DockButton extends StatefulWidget {
 
 class _DockButtonState extends State<_DockButton> {
   bool _pressed = false;
+  bool _focused = false;
   void _activate() {
     if (!widget.selected) HapticFeedback.selectionClick();
-    widget.item.onTap();
+    widget.item.onTap?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    final title = widget.item.tooltip ?? widget.item.label;
+    final title = widget.item.label;
+    final enabled = widget.item.onTap != null;
     final w = widget.weight;
     final ink = w < .5 ? c.onSurface : c.onInverseSurface;
     return Semantics(
@@ -276,13 +279,19 @@ class _DockButtonState extends State<_DockButton> {
       label: title,
       selected: widget.selected,
       button: true,
-      onTap: _activate,
+      container: true,
+      enabled: enabled,
+      focusable: enabled,
+      focused: enabled && _focused,
+      onTap: enabled ? _activate : null,
       child: Tooltip(
         message: title,
         excludeFromSemantics: true,
         child: ExcludeSemantics(
           child: InkWell(
-            onTap: _activate,
+            onTap: enabled ? _activate : null,
+            canRequestFocus: enabled,
+            onFocusChange: (value) => setState(() => _focused = value),
             customBorder: const StadiumBorder(),
             splashFactory: NoSplash.splashFactory,
             onHighlightChanged: (value) => setState(() => _pressed = value),
@@ -294,44 +303,60 @@ class _DockButtonState extends State<_DockButton> {
               child: DecoratedBox(
                 decoration: ShapeDecoration(
                   color: c.inverseSurface.withValues(alpha: w),
-                  shape: const StadiumBorder(),
+                  shape: StadiumBorder(
+                    side: enabled && _focused
+                        ? BorderSide(
+                            color: ink,
+                            width: 2,
+                            strokeAlign: BorderSide.strokeAlignInside,
+                          )
+                        : BorderSide.none,
+                  ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    PandaIcon(
-                      widget.item.mark,
-                      color: ink,
-                      size: widget.iconSize,
-                    ),
-                    if (widget.labelSpace > 0)
-                      SizedBox(
-                        width: widget.labelSpace,
-                        child: ClipRect(
-                          child: OverflowBox(
-                            alignment: AlignmentDirectional.centerStart,
-                            minWidth: 0,
-                            maxWidth: double.infinity,
-                            child: Opacity(
-                              opacity: Curves.easeInOut.transform(
-                                ((w - .25) / .75).clamp(0.0, 1.0),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  start: 7,
+                child: Opacity(
+                  opacity: enabled ? 1 : .45,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox.square(
+                        dimension: widget.iconSize,
+                        child: IconTheme.merge(
+                          data: IconThemeData(
+                            color: ink,
+                            size: widget.iconSize,
+                          ),
+                          child: widget.item.icon,
+                        ),
+                      ),
+                      if (widget.labelSpace > 0)
+                        SizedBox(
+                          width: widget.labelSpace,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: AlignmentDirectional.centerStart,
+                              minWidth: 0,
+                              maxWidth: double.infinity,
+                              child: Opacity(
+                                opacity: Curves.easeInOut.transform(
+                                  ((w - .25) / .75).clamp(0.0, 1.0),
                                 ),
-                                child: Text(
-                                  widget.label,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: widget.style.copyWith(color: ink),
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    start: 7,
+                                  ),
+                                  child: Text(
+                                    widget.label,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: widget.style.copyWith(color: ink),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/content/data/content_providers.dart';
 import '../theme/tokens.dart';
-import 'expanding_dock.dart';
+import 'soft_pill_bar.dart';
 import 'panda_icon.dart';
 
 enum DockDestination {
@@ -21,12 +21,13 @@ enum DockDestination {
   bool matches(String path) => path == route || path.startsWith('$route/');
 }
 
-/// Compact pill dock from the reference. Navigation stacks stay in the shell.
+/// Floating, expanding destination dock. Navigation stacks stay in the shell.
 class MainDock extends ConsumerWidget {
   const MainDock({super.key, required this.path, required this.onSelected});
   final String path;
   final ValueChanged<DockDestination> onSelected;
-  static double height(BuildContext context) => ExpandingDock.height;
+  static double height(BuildContext context) =>
+      SoftPillBar.expandingHeight(context) + 12;
   static double contentInset(BuildContext context) =>
       height(context) +
       16 +
@@ -53,24 +54,25 @@ class MainDock extends ConsumerWidget {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 470),
-          child: ExpandingDock(
+          child: SoftPillBar(
             key: const ValueKey('main-dock'),
-            selected: selected,
-            actions: [
+            selectedIndex: selected,
+            expandSelected: true,
+            items: [
               for (final d in destinations)
-                DockAction(
-                  switch (d) {
+                SoftPillItem(
+                  icon: PandaIcon(switch (d) {
                     DockDestination.home => PandaMark.home,
                     DockDestination.study => PandaMark.study,
                     DockDestination.office => PandaMark.workspace,
                     DockDestination.shop => PandaMark.shop,
                     DockDestination.downloads => PandaMark.downloads,
-                  },
-                  d == DockDestination.office ? 'Workspace' : d.label,
-                  () => onSelected(d),
+                  }),
+                  shortLabel: d == DockDestination.office ? 'Workspace' : null,
+                  onTap: () => onSelected(d),
                   key: ValueKey('dock-${d.name}'),
-                  tooltip: d.label,
-                  compact: switch (d) {
+                  label: d.label,
+                  compactLabel: switch (d) {
                     DockDestination.office => 'Office',
                     DockDestination.downloads => 'Saved',
                     _ => null,
@@ -113,7 +115,7 @@ Future<void> showStudyMenu(BuildContext context) {
             child: Padding(
               padding: EdgeInsets.only(
                 left: (MediaQuery.sizeOf(c).width * .16).clamp(12, 150),
-                bottom: 92,
+                bottom: MainDock.contentInset(c) + 6,
                 right: 16,
               ),
               child: StatefulBuilder(

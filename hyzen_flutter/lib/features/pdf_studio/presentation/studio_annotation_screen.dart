@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/common.dart';
-import '../../../core/widgets/expanding_dock.dart';
+import '../../../core/widgets/soft_pill_bar.dart';
 import '../../../core/widgets/panda_icon.dart';
 import '../data/annotation_history.dart';
 import 'annotation_label.dart';
@@ -452,20 +452,21 @@ class _StudioAnnotationScreenState
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-        child: ExpandingDock(
-          selected: moreSelected ? quickTools.length : quickToolIndex,
-          actions: [
+        child: SoftPillBar(
+          expandSelected: true,
+          selectedIndex: moreSelected ? quickTools.length : quickToolIndex,
+          items: [
             for (final tool in quickTools)
-              DockAction(
-                tool.icon,
-                tool.label,
-                () => _changeTool(tool),
-                compact: tool == _MarkTool.signature ? 'Sign' : null,
+              SoftPillItem(
+                icon: PandaIcon(tool.icon),
+                label: tool.label,
+                onTap: () => _changeTool(tool),
+                compactLabel: tool == _MarkTool.signature ? 'Sign' : null,
               ),
-            DockAction(
-              moreSelected ? _tool.icon : PandaMark.more,
-              moreSelected ? _tool.label : 'More',
-              () => showModalBottomSheet<void>(
+            SoftPillItem(
+              icon: PandaIcon(moreSelected ? _tool.icon : PandaMark.more),
+              shortLabel: moreSelected ? _tool.label : 'More',
+              onTap: () => showModalBottomSheet<void>(
                 context: context,
                 showDragHandle: true,
                 isScrollControlled: true,
@@ -489,8 +490,8 @@ class _StudioAnnotationScreenState
                   ),
                 ),
               ),
-              compact: 'More',
-              tooltip: 'More edit tools',
+              compactLabel: 'More',
+              label: 'More edit tools',
             ),
           ],
         ),
