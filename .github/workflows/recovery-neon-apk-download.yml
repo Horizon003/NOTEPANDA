@@ -1,0 +1,56 @@
+name: Publish existing NotePanda neon-logo test APK
+on:
+  push:
+    branches:
+      - recovery/neon-logo-apk-download
+    paths:
+      - .github/workflows/recovery-neon-apk-download.yml
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: recovery-neon-apk-download
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: "49410764826"
+      SOURCE_SHA: "443f86ba3e79b5e85a2f2b4f855d3001ed2ce1d8"
+      SOURCE_ARTIFACT: "16819231875"
+      RELEASE_TAG: "notepanda-neon-test-443f86b"
+    steps:
+      - name: Verify the exact existing APK artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = "Horizon003/NOTEPANDA"
+          test "$GITHUB_REF" = "refs/heads/recovery/neon-logo-apk-download"
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" | jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "recovery/codex-editor-2026-12-14" and .status == "completed"'
+          gh api "repos/$GH_REPO/actions/artifacts/$SOURCE_ARTIFACT" | jq -e --argjson run "$SOURCE_RUN" '.name == "hyzen-android-test-apk" and .expired == false and .workflow_run.id == $run'
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs" | jq -e '[.jobs[].steps[]? | select(.name == "Build Android test APK" and .conclusion == "success")] | length > 0'
+          mkdir -p "$RUNNER_TEMP/neon-apk"
+          gh run download "$SOURCE_RUN" --repo "$GH_REPO" --name hyzen-android-test-apk --dir "$RUNNER_TEMP/neon-apk"
+          mapfile -d '' apks < <(find "$RUNNER_TEMP/neon-apk" -type f -name app-debug.apk -print0)
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" "$RUNNER_TEMP/NotePanda-Neon-Test.apk"
+          unzip -tq "$RUNNER_TEMP/NotePanda-Neon-Test.apk"
+          unzip -Z1 "$RUNNER_TEMP/NotePanda-Neon-Test.apk" | grep -Fx AndroidManifest.xml
+          cd "$RUNNER_TEMP"
+          sha256sum NotePanda-Neon-Test.apk > SHA256SUMS.txt
+      - name: Publish direct APK as a separate test prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/NotePanda-Neon-Test.apk" "$RUNNER_TEMP/SHA256SUMS.txt" \
+            --repo "$GH_REPO" --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title "NotePanda Neon Logo - Android test APK" \
+            --notes "Unmodified debug APK from Actions run 49410764826 (commit 443f86ba3e79b5e85a2f2b4f855d3001ed2ce1d8). Includes the neon panda launcher icon, Precision Scanner V2, and Motion & Glass changes. Android compilation passed; some Flutter regression tests failed. For testing only, not a production or signed upgrade release. Existing releases and main branch are unchanged."
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,assets,isPrerelease
