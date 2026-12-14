@@ -26,8 +26,9 @@ class _DockState extends State<_ExpandingDock>
       if (!mounted ||
           !_scroll.hasClients ||
           widget.selected < 0 ||
-          widget.selected >= widget.actions.length)
+          widget.selected >= widget.actions.length) {
         return;
+      }
       final position = _scroll.position;
       final offset =
           (48 * (widget.selected + .5) - position.viewportDimension / 2).clamp(

@@ -148,8 +148,9 @@ class _Slides extends _Reader {
       (_master?.child('cSld'), _masterPath),
     ]) {
       final bg = body?.child('bg');
-      if (bg != null && part != null)
+      if (bg != null && part != null) {
         return (element: bg.child('bgPr') ?? bg.child('bgRef'), part: part);
+      }
     }
     return (element: null, part: _slidePath);
   }

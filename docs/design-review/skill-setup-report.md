@@ -45,14 +45,14 @@ All 24 installed skills were recognized by `npx skills@latest list --agent codex
 - Taste (2.5.1): typography, hierarchy, spacing, alignment, coherent systems and visual quality. Node 22+ requirement is satisfied. Its HTML/browser checker, photo/website scaffolding and Claude Stop hook are not a Flutter test suite or a verified Codex lifecycle hook.
 - Impeccable (4.13.8): critique, accessibility audit, native Android adaptivity, layout, typography, hardening, refinement, and 24 command playbooks under one skill. Native Android, audit.native and adapt.native references were read. Its detector, live mode and automatic edit hooks are web-only.
 
-AGENTS.md supplies the user-requested conflict resolution and role split. PRODUCT.md sets Platform to android so Impeccable uses native references. Existing tracked project instructions, skills and configuration were preserved byte-for-byte (git diff is empty). No application source, dependency manifests or lockfiles were changed. skills-lock.json is an agent-skill installation record, not an application dependency lockfile.
+AGENTS.md supplies the user-requested conflict resolution and role split. PRODUCT.md sets Platform to android so Impeccable uses native references. During setup, tracked project instructions, existing skills and application configuration were unchanged. The subsequent application implementation is recorded separately. skills-lock.json is an agent-skill installation record, not an application dependency lockfile.
 
 ## Limits and loading
 
 - Start a new Codex session rooted at /workspace/NOTEPANDA to refresh automatic skill discovery/menu. This running conversation can read and use the files explicitly; menu hot-reload was not verified.
 - Portable skills installation was used; no automatic lifecycle hooks or native subagent configuration were installed. These are unnecessary for native Flutter audits and were not claimed as active.
 - The initial setup phase made no application changes. The user subsequently requested implementation in this conversation.
-- The project lock now references the reviewed commits in all three official GitHub repositories. Existing project skills and their configuration were preserved. Nothing has been pushed.
+- The project lock now references the reviewed commits in all three official GitHub repositories. Existing project skills and their configuration were preserved. The setup is included in the [GitHub checkpoint](https://github.com/Horizon003/NOTEPANDA/commit/4618857a8954c97eb0faaf2f5f68d2932a82de00). The source copies are installed locally and the repository carries exact restore instructions and hashes.
 
 ## Clean restore
 

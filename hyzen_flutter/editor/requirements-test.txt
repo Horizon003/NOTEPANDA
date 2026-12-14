@@ -1,0 +1,8 @@
+# Optional local review and export verification. Never bundled in the app.
+playwright==1.62.0
+PyMuPDF==1.26.6
+pypdf==6.21.4
+python-docx==1.2.0
+python-pptx==1.0.2
+openpyxl==3.1.5
+lxml==6.1.1

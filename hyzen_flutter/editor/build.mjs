@@ -63,12 +63,23 @@ const result = await build({
   platform: 'browser',
   format: 'iife',
   target: 'chrome94',
+  // Preserve meaningful spaces in template strings (Markdown, PDF streams)
+  // as escaped strings rather than literal line endings in generated sources.
+  supported: { 'template-literal': false },
   minify: true,
   metafile: true,
   legalComments: 'eof',
   logLevel: 'info',
 })
+const cleanNotice = (text) => text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trimEnd() + '\n'
 for (const [output, meta] of Object.entries(result.metafile.outputs)) {
+  // Normalize the appended legal comments only. Never trim code or data.
+  if (output.endsWith('.js')) {
+    const contents = await readFile(output, 'utf8')
+    const start = contents.lastIndexOf('\n/*! Bundled license information:')
+    if (start >= 0)
+      await writeFile(output, contents.slice(0, start) + cleanNotice(contents.slice(start)))
+  }
   if (output.endsWith('-output.js') && meta.inputs['src/bridge.js']) {
     throw Error('Standalone exporters must not initialize the Flutter bridge.')
   }
@@ -114,4 +125,4 @@ for (const dir of [...packages].sort()) {
   }
   notices.push([pkg.name + ' ' + pkg.version + ' (' + pkg.license + ')', text].join('\n'))
 }
-await writeFile(out + '/NOTICES.txt', notices.join('\n\n'))
+await writeFile(out + '/NOTICES.txt', cleanNotice(notices.join('\n\n')))

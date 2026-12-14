@@ -205,8 +205,9 @@ class _WordListStack {
 
   void add(List<_Json> result, _Json paragraph, _NumberedParagraph entry) {
     final depth = entry.level.clamp(0, _levels.length.clamp(0, 8));
-    if (depth != entry.level)
+    if (depth != entry.level) {
       warnings.add('Missing parent list levels were closed up.');
+    }
     final format = entry.format;
     if (_levels.length > depth) {
       final current = _levels[depth];

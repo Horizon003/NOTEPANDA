@@ -66,6 +66,14 @@ def reopen(browser, source, modify):
                 assert len(model["slides"]) == 2
                 assert "Speak for one minute" in model["slides"][0]["notes"]
                 assert "Independent slide" in snapshot and "Review findings" in snapshot
+                # This slide only stores placeholders. Bounds are inherited
+                # through the 4:3 layout and master, in 1280-unit coordinates.
+                title, content = model["slides"][1]["objects"][:2]
+                assert "Next point" in str(title) and "Review findings" in str(content)
+                assert abs(title["x"] - 64) < 0.1 and abs(title["y"] - 38.44) < 0.1
+                assert abs(content["x"] - 64) < 0.1 and abs(content["y"] - 224) < 0.1
+                assert title["w"] == content["w"] == 1152
+                assert title["y"] + title["h"] < content["y"]
                 assert len(model["assets"]) == 1
         if not modify:
             return

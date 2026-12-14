@@ -1,3 +1,4 @@
+import 'support/workspace_motion.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_calendar.dart';
 import 'package:hyzen_pharmd/features/study_progress/reward_controller.dart';
 import 'package:hyzen_pharmd/core/widgets/workspace_icons.dart';
@@ -2504,6 +2505,15 @@ void main() {
         container.read(themeModeProvider.notifier).set(mode);
         await open(tester, '/pdf-studio');
         await capture('workspace-${mode.name}');
+        if (mode == ThemeMode.light &&
+            const bool.fromEnvironment('PANDA_MOTION_QA')) {
+          try {
+            await recordWorkspaceMotion(tester);
+          } finally {
+            debugDisableShadows = true;
+          }
+          return;
+        }
         for (final panel in ['tools', 'files']) {
           await tester.tap(find.byKey(ValueKey('workspace-$panel')));
           await capture('$panel-${mode.name}');
