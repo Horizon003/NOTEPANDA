@@ -21,13 +21,13 @@ enum DockDestination {
   bool matches(String path) => path == route || path.startsWith('$route/');
 }
 
-/// Compact pill dock from the reference. Navigation stacks stay in the shell.
+/// Floating, expanding destination dock. Navigation stacks stay in the shell.
 class MainDock extends ConsumerWidget {
   const MainDock({super.key, required this.path, required this.onSelected});
   final String path;
   final ValueChanged<DockDestination> onSelected;
   static double height(BuildContext context) =>
-      SoftPillBar.labelledHeight(context) + 12;
+      SoftPillBar.expandingHeight(context) + 12;
   static double contentInset(BuildContext context) =>
       height(context) +
       16 +
@@ -52,7 +52,7 @@ class MainDock extends ConsumerWidget {
           child: SoftPillBar(
             key: const ValueKey('main-dock'),
             selectedIndex: selected,
-            showAllLabels: true,
+            expandSelected: true,
             items: [
               for (final d in destinations)
                 SoftPillItem(
