@@ -1,7 +1,7 @@
 name: Scanner and compact Office checks
 on:
   push:
-    branches: [codex/scanner-compact-office]
+    branches: [codex/scanner-compact-office, recovery/codex-scanner-only-2026-12-15]
   pull_request:
     branches: [main]
     paths: ['hyzen_flutter/**', 'tools/scan_bench/**', 'backend/**', '.github/workflows/scanner-review.yml']
