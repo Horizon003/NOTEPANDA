@@ -141,7 +141,6 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
     function done(value = null) {
       answer = value
       sheet.close()
-      resolve(answer)
     }
     if (dismiss) header.append(button('Close', () => done(), 'close'))
     sheet.oncancel = (e) => {
