@@ -47,6 +47,7 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
   late StudioFileItem? _project = widget.project;
   StudioFileItem? _lastExport;
   bool _loaded = false;
+  bool _leaving = false;
   Timer? _startup;
   ({bool dark, bool reduce, double scale})? _appearance;
 
@@ -185,7 +186,7 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
   }
 
   Future<void> _dispatch(String frame) async {
-    if (!mounted || _error != null) return;
+    if (!mounted || _leaving || _error != null) return;
     String? raw;
     try {
       raw = _transport.receive(frame);
@@ -345,7 +346,14 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
             await method(file.internalFilePath, file.displayName, mime),
           );
         case 'exit':
-          if (mounted) Navigator.of(context).pop();
+          // Android can deliver another Back event during the route's
+          // reverse animation. Never let an editor message pop its parent.
+          if (ModalRoute.of(context)?.isCurrent == true && !_leaving) {
+            _leaving = true;
+            Navigator.of(context).pop();
+          } else {
+            await _reply(id, false);
+          }
         default:
           throw const FormatException('Unknown editor operation.');
       }
@@ -385,7 +393,7 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
     return PopScope(
       canPop: !_loaded,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _loaded) unawaited(_notify('pandaBack'));
+        if (!didPop && _loaded && !_leaving) unawaited(_notify('pandaBack'));
       },
       child: Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,

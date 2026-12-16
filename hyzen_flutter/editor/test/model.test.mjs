@@ -13,6 +13,8 @@ import {
   validateModel,
   slideSize,
   wordSize,
+  contentWidth,
+  wordMargins,
   usedAssets,
 } from '../src/model.js'
 import {
@@ -37,6 +39,18 @@ test('document geometry is independent of view zoom', () => {
   assert.equal(h, 1)
   assert.ok(Math.abs((900 * w) / 760 - 448 / 720) < 1e-8)
   assert.equal(2 * x + w, 1)
+})
+
+test('side-specific page margins preserve legacy pages and usable text width', () => {
+  const page = wordTemplate(0).page
+  assert.deepEqual(wordMargins(page), { top: 76, right: 76, bottom: 76, left: 76 })
+  assert.equal(contentWidth(page), 794 - 152)
+  page.margins = { top: 48, right: 98, bottom: 72, left: 35 }
+  assert.equal(contentWidth(page), 794 - 133)
+  page.landscape = true
+  assert.equal(contentWidth(page), 1123 - 133)
+  page.margins = { top: 0, left: 5.5 }
+  assert.deepEqual(wordMargins(page), { top: 0, right: 76, bottom: 76, left: 5.5 })
 })
 
 test('published gallery has editable layouts with content inside every aspect ratio', () => {

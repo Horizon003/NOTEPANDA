@@ -1,6 +1,6 @@
 import { CellSelection, TableMap, cellAround } from '@tiptap/pm/tables'
 import { TextSelection } from '@tiptap/pm/state'
-import { fontList, clamp, ink, uid } from './model.js'
+import { contentWidth, fontList, clamp, ink, uid } from './model.js'
 import { dialog, button, el, choose, ask, colorChoice, fields, notice } from './ui.js'
 import { findMatches, replaceMatches, changeCase, setSelection } from './rich.js'
 import { native } from './bridge.js'
@@ -517,7 +517,7 @@ export class TextTools {
       info = selectionInfo(editor)
     if (!info) return
     const { map, cell, rect, table, start } = info
-    const max = this.s.size[0] - 2 * this.s.model.page.margin
+    const max = contentWidth(this.s.model.page)
     const values = await fields('Row and column size', {
       width: num(
         'Column width in px',

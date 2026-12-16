@@ -8,7 +8,7 @@ import { Highlight } from '@tiptap/extension-highlight'
 import { TableKit } from '@tiptap/extension-table'
 import { TextSelection } from '@tiptap/pm/state'
 import { PaginationPlus } from 'tiptap-pagination-plus'
-import { wordSize, GAP, clamp } from './model.js'
+import { wordMargins, wordSize, GAP, clamp } from './model.js'
 import { esc, $, $$ } from './ui.js'
 
 const formatAttr = (attr, property, unit = '', initial = null) => ({
@@ -127,8 +127,9 @@ export function hydrateImages(root, assets) {
 
 export function pagination(page) {
   const [w, h] = wordSize(page)
-  const top = page.header ? Math.max(14, page.margin - 36) : page.margin
-  const bottom = page.footer || page.numbers ? Math.max(14, page.margin - 36) : page.margin
+  const m = wordMargins(page)
+  const top = page.header ? Math.max(14, m.top - 36) : m.top
+  const bottom = page.footer || page.numbers ? Math.max(14, m.bottom - 36) : m.bottom
   return {
     pageHeight: h,
     pageWidth: w,
@@ -138,8 +139,8 @@ export function pagination(page) {
     pageBreakBackground: getComputedStyle(document.body).getPropertyValue('--workspace').trim(),
     marginTop: top,
     marginBottom: bottom,
-    marginLeft: page.margin,
-    marginRight: page.margin,
+    marginLeft: m.left,
+    marginRight: m.right,
     contentMarginTop: page.header ? 16 : 0,
     contentMarginBottom: page.footer || page.numbers ? 16 : 0,
     headerLeft: esc(page.header),
@@ -222,7 +223,7 @@ export function adjustBreaks(editor, page, zoom) {
   const root = editor.view.dom
   const origin = root.getBoundingClientRect().top
   const [, h] = wordSize(page)
-  const top = $('.rm-first-page-header', root)?.offsetHeight || page.margin
+  const top = $('.rm-first-page-header', root)?.offsetHeight || wordMargins(page).top
   let changed = false
   for (const marker of $$('.manual-break', root)) {
     const y = (marker.getBoundingClientRect().top - origin) / zoom

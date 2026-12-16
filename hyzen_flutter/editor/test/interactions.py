@@ -216,7 +216,16 @@ def page_case(p):
     tool(p, "Page setup")
     p.locator("dialog select").first.select_option("Letter")
     p.locator("dialog select").last.select_option("landscape")
+    margins = {"Top": 16.5, "Right": 19, "Bottom": 18.5, "Left": 27.2}
+    for side, mm in margins.items():
+        p.get_by_label(side + " margin (mm)", exact=True).fill(str(mm))
     apply(p)
+    for side, mm in margins.items():
+        assert abs(snap(p)["page"]["margins"][side.lower()] - mm * 96 / 25.4) < 0.01
+    click(p, "Undo")
+    assert "margins" not in snap(p)["page"]
+    click(p, "Redo")
+    assert snap(p)["page"]["landscape"]
     p.wait_for_timeout(700)
     show(p)
     assert p.locator("#app .rm-page-break").count() == 2
@@ -228,7 +237,17 @@ def page_case(p):
         assert "First editable page" in pdf[0].get_text() and "Second editable page" in pdf[1].get_text()
         assert all("Note Panda" in page.get_text() for page in pdf)
         assert pdf[0].rect.width > pdf[0].rect.height
+        for n, page in enumerate(pdf):
+            words = page.get_text("words")
+            first = next(w for w in words if w[4] == ["First", "Second"][n])
+            assert abs(first[0] - margins["Left"] * 72 / 25.4) < 1
+            assert abs(first[1] - margins["Top"] * 72 / 25.4) < 2
+            number = next(w for w in words if w[4] == str(n + 1))
+            assert abs(page.rect.width - number[2] - margins["Right"] * 72 / 25.4) < 2
     doc = Document(OUTPUT / "pagination.docx")
+    for side, mm in margins.items():
+        actual = getattr(doc.sections[0], side.lower() + "_margin").mm
+        assert abs(mm - actual) < 0.02, (side, mm, actual)
     assert doc.sections[0].page_width > doc.sections[0].page_height
     assert doc.sections[0].header.paragraphs[0].text == "Note Panda"
     assert "Practice log" in doc.sections[0].footer.paragraphs[0].text
@@ -541,6 +560,53 @@ def recovery_case(p):
         shot(q, "word-dark")
     finally:
         q.close()
+
+
+def exit_case(p):
+    begin(p)
+    # Holding Android Back, or double-tapping the editor back button, must
+    # close exactly one route. Delay the native reply while the save is live.
+    p.evaluate("""() => {
+        const receive = window.pandaReceive
+        window.pandaReceive = msg => setTimeout(() => receive(msg), 95)
+    }""")
+    type_text(p, "Last edit before closing")
+    p.evaluate("() => { window.pandaBack(); window.pandaBack(); window.pandaBack() }")
+    until(p, "host.calls.includes('exit')")
+    p.wait_for_timeout(550)
+    calls = p.evaluate("host.calls")
+    assert calls.count("exit") == 1, calls
+    assert calls[-1] == "exit", calls
+    assert "Last edit before closing" in p.evaluate("host.saved.data")
+    q = start(p.context.browser, data=p.evaluate("host.saved.data"))
+    try:
+        assert "Last edit before closing" in body(q).inner_text()
+    finally:
+        q.close()
+
+
+def cancel_exit_case(p):
+    begin(p)
+    type_text(p, "Draft number one")
+    p.evaluate("""() => {
+        const receive = window.pandaReceive
+        window.pandaReceive = msg => setTimeout(() => receive(msg), 300)
+        window.pandaBack()
+    }""")
+    type_text(p, " changed")
+    until(p, "host.saved.data.includes('Draft number one changed')")
+    p.wait_for_timeout(800)
+    assert "exit" not in p.evaluate("host.calls")
+    p.evaluate("host.error='save'")
+    type_text(p, " again")
+    p.evaluate("window.pandaBack()")
+    choose(p, "Keep editing")
+    assert "exit" not in p.evaluate("host.calls")
+    p.evaluate("host.error=null")
+    p.evaluate("window.pandaBack()")
+    until(p, "host.calls.includes('exit')")
+    assert p.evaluate("host.calls.filter(t=>t==='exit').length") == 1
+    assert "Draft number one changed again" in p.evaluate("host.saved.data")
 
 
 def multilingual_case(p):

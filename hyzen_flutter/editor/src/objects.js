@@ -1,4 +1,6 @@
 import {
+  contentWidth,
+  wordMargins,
   boxIsBold,
   boxWeight,
   fontList,
@@ -136,7 +138,7 @@ export class ObjectTools {
     const asset = uid()
     const src = await croppedSource(s.model.assets[o.asset], o.crop, o.opacity)
     s.model.assets[asset] = src
-    const width = Math.min(s.size[0] - s.model.page.margin * 2, o.w)
+    const width = Math.min(contentWidth(s.model.page), o.w)
     const json = {
       type: 'flowImage',
       attrs: { asset, width: Math.round(width), height: Math.round((o.h * width) / o.w), wrap: value },
@@ -181,8 +183,10 @@ export class ObjectTools {
       const coords = ed.view.nodeDOM(ed.state.selection.from)?.getBoundingClientRect()
       const origin = s.surfaceArea.getBoundingClientRect()
       const page = s.pageIndex
-      const x = coords ? (coords.x - origin.x) / s.zoom : s.model.page.margin
-      const y = coords ? (coords.y - origin.y) / s.zoom - page * s.objectOffset : s.model.page.margin
+      const x = coords ? (coords.x - origin.x) / s.zoom : wordMargins(s.model.page).left
+      const y = coords
+        ? (coords.y - origin.y) / s.zoom - page * s.objectOffset
+        : wordMargins(s.model.page).top
       const picture = image(
         a.asset,
         clamp(x, 0, s.size[0] - a.width),
@@ -207,7 +211,7 @@ export class ObjectTools {
         await ask('Resize image', a.width, 'Width in px', {
           type: 'number',
           min: 16,
-          max: s.size[0] - 2 * s.model.page.margin,
+          max: contentWidth(s.model.page),
         }),
       )
       if (width)

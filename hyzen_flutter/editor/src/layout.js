@@ -1,4 +1,4 @@
-import { PAGE_SIZES, duplicateSlide, slideSize } from './model.js'
+import { wordMargins, PAGE_SIZES, duplicateSlide, slideSize } from './model.js'
 import { themes, illustration, layouts, slideTitles, layoutFor, resizeSlide } from './templates.js'
 import { ask, button, el, dialog, fields, choose, colorChoice } from './ui.js'
 import { scaledPreview } from './render.js'
@@ -47,6 +47,19 @@ export class LayoutTools {
   }
   async pageSetup() {
     const p = this.s.model.page
+    const original = wordMargins(p)
+    const units = 25.4 / 96
+    const sizes = {}
+    const inputs = {}
+    for (const [side, px] of Object.entries(original)) {
+      sizes[side] = Math.round(px * units * 10) / 10
+      inputs[side] = [
+        side[0].toUpperCase() + side.slice(1) + ' margin (mm)',
+        sizes[side],
+        'number',
+        { min: 0, max: 50.8, step: 0.1, required: true },
+      ]
+    }
     const values = await fields('Page setup', {
       size: ['Paper size', p.size, Object.keys(PAGE_SIZES)],
       direction: [
@@ -57,19 +70,21 @@ export class LayoutTools {
           ['landscape', 'Landscape'],
         ],
       ],
-      margin: [
-        'Margin on all sides in mm',
-        Math.round(((p.margin * 25.4) / 96) * 10) / 10,
-        'number',
-        { min: 10, max: 50, step: 0.1, required: true },
-      ],
+      ...inputs,
     })
-    if (values)
-      this.updatePage({
-        size: values.size,
-        landscape: values.direction === 'landscape',
-        margin: Math.round((values.margin * 96) / 25.4),
-      })
+    if (!values) return
+    const margins = {}
+    for (const side of Object.keys(original)) {
+      const mm = Number(values[side])
+      // A page orientation change should never round imported measurements.
+      margins[side] = mm === sizes[side] ? original[side] : mm / units
+    }
+    this.updatePage({
+      size: values.size,
+      landscape: values.direction === 'landscape',
+      margin: margins.left,
+      margins,
+    })
   }
   async header() {
     const p = this.s.model.page

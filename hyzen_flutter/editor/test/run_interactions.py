@@ -14,6 +14,8 @@ cases.update(
         "word-objects": word_objects_case,
         "slide-media": slide_media_case,
         "recovery": recovery_case,
+        "exit": exit_case,
+        "cancel-exit": cancel_exit_case,
     }
 )
 failed = []

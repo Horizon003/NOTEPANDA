@@ -10,6 +10,8 @@ from os import environ
 
 def fixtures():
     doc = Document()
+    for side, value in zip(("left", "top", "right", "bottom"), (1.2, 0.9, 0.75, 1.1)):
+        setattr(doc.sections[0], side + "_margin", Inches(value))
     doc.add_heading("Independent field notes", level=1)
     run_text = doc.add_paragraph().add_run("Once daily")
     run_text.bold = True
@@ -98,6 +100,10 @@ def reopen(browser, source, modify):
             if source.startswith("independent"):
                 assert doc.tables[0].cell(1, 1).text == "Tuesday"
                 assert len(doc.inline_shapes) == 1
+                original = Document(OUTPUT / source).sections[0]
+                for side in ("top", "right", "bottom", "left"):
+                    attr = side + "_margin"
+                    assert getattr(doc.sections[0], attr) == getattr(original, attr), side
         else:
             if source == "effects.pptx":
                 objects = model["slides"][0]["objects"]

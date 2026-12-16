@@ -188,6 +188,43 @@ void main() {
   );
   List<StudioFileItem> files() => providers.read(pdfStudioHistoryProvider);
 
+  testWidgets('duplicate exit messages dismiss only the active editor', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: providers,
+        child: MaterialApp(navigatorKey: navigator, home: const Text('Home')),
+      ),
+    );
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Workspace')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ProjectEditorScreen(slides: false),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 420));
+    final web = platform.web;
+    final ready = web.call('ready');
+    await tester.pump();
+    expect((await ready)['error'], isNull);
+    await tester.pumpAndSettle();
+    for (var id = 2; id <= 4; id++) {
+      web.send(jsonEncode({'id': id, 'type': 'exit'}));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Workspace'), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A missing local script has a bounded wait and a way back', (
     tester,
   ) async {

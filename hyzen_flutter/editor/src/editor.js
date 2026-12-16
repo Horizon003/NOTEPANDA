@@ -166,7 +166,7 @@ export class Session {
     }
   }
   async back() {
-    if ($('#busy').hidden === false) return
+    if (this.closing || !$('#busy').hidden) return
     if (this.dragging) {
       this.gestures.cancel()
       return
@@ -188,20 +188,31 @@ export class Session {
       this.select([])
       return
     }
+    // A system Back and an on-screen Back can arrive during the same
+    // async save. Only one close attempt owns the save and the preview.
+    this.closing = true
+    const revision = this.revision
     try {
-      await this.save()
-      if (this.previewTimer && !this.previewing) {
-        clearTimeout(this.previewTimer)
-        await this.preview()
+      try {
+        await this.save()
+        if (this.previewTimer && !this.previewing) {
+          clearTimeout(this.previewTimer)
+          await this.preview()
+        }
+      } catch (_) {
+        const leave = await choose('Changes are not saved', [
+          ['stay', 'Keep editing'],
+          ['leave', 'Leave without saving'],
+        ])
+        if (leave !== 'leave') return
       }
-    } catch (_) {
-      const leave = await choose('Changes are not saved', [
-        ['stay', 'Keep editing'],
-        ['leave', 'Leave without saving'],
-      ])
-      if (leave !== 'leave') return
+      // Typing or starting a gesture during a slow save cancels the exit.
+      // The newer change will follow the normal autosave path.
+      if (this.revision !== revision || this.dragging || this.exporting || $('#sheet').open) return
+      await native('exit')
+    } finally {
+      this.closing = false
     }
-    await native('exit')
   }
 
   mount() {
