@@ -195,6 +195,7 @@ export class Session {
     try {
       try {
         await this.save()
+        if (this.revision !== revision) return
         if (this.previewTimer && !this.previewing) {
           clearTimeout(this.previewTimer)
           await this.preview()
@@ -766,7 +767,7 @@ window.pandaBack = () => {
     $('#sheet').close()
     return
   }
-  if (session) session.back().catch((e) => notice(e.message, true))
+  if (session) return session.back().catch((e) => notice(e.message, true))
   else if (gallery) gallery.back()
   else native('exit')
 }
