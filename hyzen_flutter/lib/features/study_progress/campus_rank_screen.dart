@@ -97,6 +97,7 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
   StreamSubscription<Map<String, dynamic>>? _live;
   bool _foreground = true;
   bool loading = false, _pending = false;
+  bool _pendingMore = false;
   int _watched = 0;
   void _watchLoaded(int size) {
     if (cloud?.supportsRealtime != true || _watched == size) return;
@@ -140,23 +141,27 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
     if (cloud == null) return;
     if (loading) {
       _pending = true;
+      _pendingMore = _pendingMore || more;
       return;
     }
     loading = true;
     final prior = state.valueOrNull;
     try {
+      // Read the expanded live window in one snapshot. A learner can cross
+      // the old page boundary between a cursor read and a listener refresh.
+      final expand = more && cloud!.supportsRealtime;
       var data = await cloud!.call('readCampusBoard', {
         'period': period,
-        if (!more) 'limit': _watched,
-        if (more) 'after': prior?.next,
-        if (more) 'generation': prior?.generation,
+        if (expand || !more) 'limit': expand ? _watched + 30 : _watched,
+        if (more && !expand) 'after': prior?.next,
+        if (more && !expand) 'generation': prior?.generation,
       });
       if (data['status'] == 'refresh') {
         data = await cloud!.call('readCampusBoard', {'period': period});
         more = false;
       }
       if (!mounted) return;
-      if (more && prior != null) {
+      if (more && !expand && prior != null) {
         final rows = {
           for (final entry in prior.entries) entry.uid: entry.toJson(),
         };
@@ -203,7 +208,9 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       loading = false;
       if (_pending && mounted && _foreground) {
         _pending = false;
-        unawaited(load());
+        final more = _pendingMore;
+        _pendingMore = false;
+        unawaited(load(more: more));
       }
     }
   }

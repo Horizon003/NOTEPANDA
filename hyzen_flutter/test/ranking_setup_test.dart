@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,36 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hyzen_pharmd/app/providers.dart';
 import 'package:hyzen_pharmd/core/theme/app_theme.dart';
 import 'package:hyzen_pharmd/features/study_progress/campus_rank_screen.dart';
+
+import 'package:hyzen_pharmd/features/study_progress/study_cloud.dart';
+
+class LiveRankingCloud extends Fake implements StudyCloud {
+  final changes = StreamController<Map<String, dynamic>>.broadcast();
+  final requests = <int>[];
+  var learners = List.generate(61, (i) => 'learner$i');
+
+  @override
+  bool get supportsRealtime => true;
+
+  @override
+  Stream<Map<String, dynamic>> watch(String topic) => changes.stream;
+
+  @override
+  Future<Map<String, dynamic>> call(String method, Map<String, dynamic> data) async {
+    final limit = data['limit'] as int;
+    requests.add(limit);
+    return {
+      'entries': [
+        for (var i = 0; i < learners.length && i < limit; i++)
+          {'uid': learners[i], 'rank': i + 1, 'alias': learners[i], 'score': 100 - i},
+      ],
+      'next': learners.length > limit ? limit : null,
+    };
+  }
+
+  @override
+  void dispose() => unawaited(changes.close());
+}
 
 class SetupController extends CampusController {
   SetupController(SharedPreferences prefs)
@@ -48,6 +80,26 @@ class SetupController extends CampusController {
 }
 
 void main() {
+  testWidgets('expanded ranking refreshes across the original page boundary', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final cloud = LiveRankingCloud();
+    final controller = CampusController(
+      cloud, await SharedPreferences.getInstance(), 'pages', 'semester',
+    );
+    addTearDown(controller.dispose);
+    await tester.pump();
+    expect(controller.state.requireValue.entries.length, 30);
+    cloud.learners.insert(0, cloud.learners.removeAt(40));
+    await controller.load(more: true);
+    expect(controller.state.requireValue.entries.first.uid, 'learner40');
+    expect(controller.state.requireValue.entries.length, 60);
+    cloud.learners.removeAt(0);
+    cloud.changes.add({});
+    await tester.pump();
+    expect(cloud.requests.last, 60);
+    expect(controller.state.requireValue.entries.last.uid, 'learner60');
+    expect(controller.state.requireValue.entries.last.rank, 60);
+  });
   for (final narrow in [false, true]) {
     testWidgets(
       'first visit saves explicit overall-rank privacy, narrow=$narrow',
