@@ -51,16 +51,21 @@ async function audit() {
   } catch (error) {
     console.log('Authentication settings unavailable:', error.response?.status ?? 'request failed');
   }
-  for (const kind of ['activity', 'wallet']) {
-    // Collection-group aggregation only. The shape filter selects study state documents.
-    const field = kind === 'wallet' ? 'points' : 'sessionMs';
-    try {
-      const snapshot = await db.collectionGroup('state').where(field, '>=', 0).count().get();
-      console.log(kind, 'state documents matching numeric field:', snapshot.data().count);
-    } catch (error) {
-      console.log(kind, 'aggregate unavailable:', error.code);
-    }
+  // A missing parent document can still have study state subcollections.
+  // Read only the expected state paths, without a collection-group index.
+  const studyUsers = await db.collection('studyUsers').listDocuments();
+  const counts = { wallets: 0, activityRecords: 0, ledgers: 0, eventHistories: 0 };
+  for (const user of studyUsers) {
+    const state = user.collection('state');
+    const [wallet, activity, ledger] = await db.getAll(
+      state.doc('wallet'), state.doc('activity'), state.doc('rank_overall'));
+    if (wallet.exists) counts.wallets++;
+    if (activity.exists) counts.activityRecords++;
+    if (ledger.exists) counts.ledgers++;
+    const history = await user.collection('eventBatches').limit(1).select().get();
+    if (!history.empty) counts.eventHistories++;
   }
+  console.log('Study storage counts', counts);
   const expected = JSON.parse(fs.readFileSync('backend/firestore.indexes.json')).indexes;
   const url = 'https://firestore.googleapis.com/v1/' + project +
     '/databases/(default)/collectionGroups/professionalRanks/indexes';
