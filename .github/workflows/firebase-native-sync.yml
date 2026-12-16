@@ -41,6 +41,23 @@ jobs:
         working-directory: backend/functions
       - run: node --test backend/tests/merge-firebase-rules.test.cjs backend/tests/publish-firebase-rules.test.cjs
       - run: backend/functions/node_modules/.bin/firebase emulators:exec --config backend/firebase-native.json --project demo-hyzen-native --only firestore 'node --test backend/tests/firebase-native.test.cjs'
+      - name: Verify automatic reading and migration
+        env:
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          (cd hyzen_flutter && flutter test --no-pub test/automatic_study_test.dart)
+          backend/functions/node_modules/.bin/firebase emulators:exec --config backend/firebase-native.json --project demo-account-backfill --only firestore 'node --test backend/tests/account-backfill.test.cjs'
+      - name: Stage account projection in the disposable emulator fixture
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          fixture = Path('backend/firestore.firebase-study.rules')
+          rules = fixture.read_text()
+          candidate = Path('hyzen_flutter/docs/account-points.rules.fragment').read_text()
+          legacy = candidate[candidate.index('    function projectedRank'):].replace('b.totalPoints == accountPoints(uid)', 'b.totalPoints == ledger.totalPoints')
+          assert rules.count(legacy) == 1, 'Review the changed emulator fixture'
+          fixture.write_text(rules.replace(legacy, candidate))
+          PYTHON
       - name: Actual Flutter Firebase SDK and admin import/export round trip
         env:
           CHROME_EXECUTABLE: /usr/bin/google-chrome
