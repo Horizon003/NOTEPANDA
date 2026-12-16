@@ -5,6 +5,10 @@ on:
     paths: ['backend/**', '.github/workflows/firebase-native-sync.yml']
   workflow_dispatch:
     inputs:
+      backup_certificate:
+        description: Optional public PEM certificate for encrypting an audit rules backup
+        type: string
+        required: false
       audit:
         description: Inspect current production rules and run the account migration dry run
         type: boolean
@@ -20,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
+    if: github.event_name != 'workflow_dispatch' || !inputs.audit || inputs.deploy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -132,3 +137,17 @@ jobs:
           node backend/tools/prepare-firebase-rules.cjs
           node backend/tools/audit-ranking.cjs
           node tools/backfill-account-points.cjs pharmawhisper-debd2
+      - name: Encrypt the current rules and release pointer for the operator
+        if: inputs.backup_certificate != ''
+        env:
+          PUBLIC_CERTIFICATE: ${{ inputs.backup_certificate }}
+        run: |
+          printf '%s\n' "$PUBLIC_CERTIFICATE" > "$RUNNER_TEMP/backup.crt"
+          tar -C backend/build/firebase-rollout -czf - previous.rules previous-release.json |
+            openssl cms -encrypt -binary -aes-256-cbc -outform DER -out firestore-rules.cms "$RUNNER_TEMP/backup.crt"
+      - uses: actions/upload-artifact@v4
+        if: inputs.backup_certificate != ''
+        with:
+          name: encrypted-firestore-rules
+          path: firestore-rules.cms
+          if-no-files-found: error

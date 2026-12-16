@@ -1,5 +1,6 @@
 // Log aggregate counts and index status only. The runner discards the rules copy.
 const fs = require('node:fs');
+const { createHash } = require('node:crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { GoogleAuth } = require('google-auth-library');
@@ -18,6 +19,30 @@ async function audit() {
   const previous = fs.readFileSync('backend/build/firebase-rollout/previous.rules', 'utf8');
   const fragment = fs.readFileSync('hyzen_flutter/docs/account-points.rules.fragment', 'utf8');
   console.log('Current rules contain exact account-points fragment:', previous.includes(fragment.trim()));
+  const tested = fs.readFileSync('backend/firebase-study.rules.fragment', 'utf8');
+  console.log('Exact tested legacy study policy present:', previous.includes(tested.trim()));
+  const release = JSON.parse(fs.readFileSync('backend/build/firebase-rollout/previous-release.json'));
+  console.log('Rollback ruleset:', release.rulesetName, 'SHA-256:',
+    createHash('sha256').update(previous).digest('hex'));
+  try {
+    const { data } = await client.request({
+      url: 'https://identitytoolkit.googleapis.com/admin/v2/' + project + '/config',
+      params: { fields: 'signIn(email(enabled),phoneNumber(enabled),anonymous(enabled))' },
+    });
+    console.log('Authentication sign-in settings:', data.signIn ?? {});
+  } catch (error) {
+    console.log('Authentication settings unavailable:', error.response?.status ?? 'request failed');
+  }
+  for (const kind of ['activity', 'wallet']) {
+    // Collection-group aggregation only. The shape filter selects study state documents.
+    const field = kind === 'wallet' ? 'points' : 'sessionMs';
+    try {
+      const snapshot = await db.collectionGroup('state').where(field, '>=', 0).count().get();
+      console.log(kind, 'state documents matching numeric field:', snapshot.data().count);
+    } catch (error) {
+      console.log(kind, 'aggregate unavailable:', error.code);
+    }
+  }
   const expected = JSON.parse(fs.readFileSync('backend/firestore.indexes.json')).indexes;
   const url = 'https://firestore.googleapis.com/v1/' + project +
     '/databases/(default)/collectionGroups/professionalRanks/indexes';
