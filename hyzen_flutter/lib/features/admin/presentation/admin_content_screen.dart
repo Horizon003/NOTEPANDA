@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -199,7 +200,7 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
   Widget build(BuildContext context) {
     if (!ref.watch(isAdminProvider)) {
       return const Scaffold(
-        body: EmptyState(icon: Icons.lock_rounded, title: 'Admins only'),
+        body: EmptyState(icon: Iconsax.lock_copy, title: 'Admins only'),
       );
     }
     final async = ref.watch(adminTreeProvider(widget.kind));
@@ -224,7 +225,7 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
         IconButton(
           tooltip: 'Add ${_levels[_path.length].toLowerCase()}',
           onPressed: _busy ? null : () => _edit(),
-          icon: const Icon(Icons.add_rounded),
+          icon: const Icon(Iconsax.add_copy),
         ),
       ],
       slivers: [
@@ -266,7 +267,7 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
                 ),
               if (error != null)
                 EmptyState(
-                  icon: Icons.refresh_rounded,
+                  icon: Iconsax.refresh_copy,
                   title: error,
                   action: TextButton(
                     onPressed: () => setState(() {
@@ -278,7 +279,7 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
                 ),
               if (async.hasValue && error == null && nodes.isEmpty)
                 EmptyState(
-                  icon: Icons.folder_open_rounded,
+                  icon: Iconsax.folder_open_copy,
                   title: 'No items here',
                   action: HButton(
                     label: 'Add ${_levels[_path.length].toLowerCase()}',
@@ -289,8 +290,8 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
                 for (final node in nodes)
                   ResourceTile(
                     icon: _path.length == 5
-                        ? Icons.picture_as_pdf_outlined
-                        : Icons.folder_outlined,
+                        ? Iconsax.document_1_copy
+                        : Iconsax.folder_copy,
                     color: HColors.primary,
                     title: '${node[labelKey(_path.length)] ?? 'Untitled'}',
                     eyebrow:

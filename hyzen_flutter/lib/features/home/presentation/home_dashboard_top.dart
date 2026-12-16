@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,7 +85,9 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
     );
     _schedule(now, next);
     final local = MaterialLocalizations.of(context);
-    const accent = Color(0xFFE4DCFF);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? const Color(0xFFE4DCFF) : const Color(0xff473967);
+    final ink = dark ? Colors.white : HColors.focusInk;
     final minutes = p.todaySeconds ~/ 60;
     final elapsed = p.todaySeconds > 0 && minutes == 0
         ? '${p.todaySeconds} sec'
@@ -104,9 +107,15 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             child: InkWell(
               onTap: () => context.push('/study-progress'),
               child: Ink(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [HColors.focusInk, Color(0xFF4E427C)],
+                    colors: dark
+                        ? const [HColors.focusInk, Color(0xFF4E427C)]
+                        : const [
+                            Color(0xffd4ccfb),
+                            Color(0xffe6ddfc),
+                            Color(0xfff7e2f1),
+                          ],
                     begin: Alignment.centerLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -162,35 +171,64 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                   ),
                                 ),
                                 const SizedBox(height: 5),
-                                Text(
-                                  elapsed,
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        color: Colors.white,
-                                        fontSize: 34,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -1,
-                                      ),
+                                TweenAnimationBuilder<int>(
+                                  tween: IntTween(
+                                    begin: 0,
+                                    end: minutes == 0
+                                        ? p.todaySeconds
+                                        : minutes,
+                                  ),
+                                  duration: HMotion.duration(
+                                    context,
+                                    HMotion.slow,
+                                  ),
+                                  curve: HMotion.curve,
+                                  builder: (context, value, _) => Text(
+                                    p.todaySeconds > 0 && minutes == 0
+                                        ? '$value sec'
+                                        : '$value min',
+                                    semanticsLabel: elapsed,
+                                    style: theme.textTheme.headlineMedium
+                                        ?.copyWith(
+                                          color: ink,
+                                          fontSize: 34,
+                                          height: 1.1,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -1,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   'of ${p.dailyGoal} min  ·  ${(progress * 100).floor()}%',
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: Colors.white,
+                                    color: ink,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(height: 19),
-                          LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 7,
-                            borderRadius: BorderRadius.circular(8),
-                            backgroundColor: Colors.white24,
-                            color: const Color(0xFFACF1CE),
-                            semanticsLabel: 'Daily goal',
+                          TweenAnimationBuilder<double>(
+                            duration: HMotion.duration(context, HMotion.slow),
+                            curve: HMotion.curve,
+                            tween: Tween(begin: 0, end: progress),
+                            builder: (_, fraction, _) =>
+                                LinearProgressIndicator(
+                                  value: fraction,
+                                  minHeight: 7,
+                                  borderRadius: BorderRadius.circular(8),
+                                  backgroundColor: dark
+                                      ? Colors.white24
+                                      : Colors.white70,
+                                  color: dark
+                                      ? const Color(0xFFACF1CE)
+                                      : const Color(0xff59429c),
+                                  semanticsLabel: 'Daily goal',
+                                ),
                           ),
                         ],
                       ),
@@ -245,7 +283,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                     ),
                   ),
                   Icon(
-                    Icons.chevron_right_rounded,
+                    Iconsax.arrow_right_3_copy,
                     size: 20,
                     color: theme.brightness == Brightness.dark
                         ? HColors.nudePeach
@@ -267,7 +305,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                 child: TextButton.icon(
                   onPressed: () =>
                       context.push('/study-calendar?date=${calendarDay(now)}'),
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                  icon: const Icon(Iconsax.calendar_1_copy, size: 16),
                   label: Text(local.formatShortMonthDay(now)),
                 ),
               ),
@@ -288,7 +326,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               key: const ValueKey('home-next-event'),
-              leading: Icon(Icons.event_outlined, color: Color(next.color)),
+              leading: Icon(Iconsax.calendar_1_copy, color: Color(next.color)),
               title: Text(
                 next.title,
                 maxLines: 2,
@@ -297,7 +335,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
               subtitle: Text(
                 'Next · ${local.formatShortMonthDay(next.at)} · ${TimeOfDay.fromDateTime(next.at).format(context)}',
               ),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: const Icon(Iconsax.arrow_right_3_copy),
               onTap: () => context.push('/study-calendar?date=${next.day}'),
             ),
           ),
@@ -361,7 +399,9 @@ class StudyWeekRibbon extends StatelessWidget {
                       '/study-calendar?date=${calendarDay(date)}',
                     ),
                     borderRadius: BorderRadius.circular(24),
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: HMotion.duration(context),
+                      curve: HMotion.curve,
                       padding: const EdgeInsets.symmetric(
                         vertical: 7,
                         horizontal: 1,

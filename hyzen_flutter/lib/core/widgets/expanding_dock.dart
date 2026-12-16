@@ -80,7 +80,7 @@ class _DockState extends State<_ExpandingDock>
       } else {
         _spring.animateWith(
           SpringSimulation(
-            const SpringDescription(mass: 1, stiffness: 520, damping: 45),
+            const SpringDescription(mass: 1, stiffness: 450, damping: 39),
             0,
             1,
             0,
@@ -132,7 +132,7 @@ class _DockState extends State<_ExpandingDock>
           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Material(
             color: scheme.surface.withValues(
-              alpha: highContrast || _reduced ? 1 : .93,
+              alpha: highContrast || _reduced ? 1 : .84,
             ),
             shape: StadiumBorder(
               side: BorderSide(color: scheme.outlineVariant),
@@ -326,7 +326,10 @@ class _DockButtonState extends State<_DockButton> {
                             color: ink,
                             size: widget.iconSize,
                           ),
-                          child: widget.item.icon,
+                          child: Transform.scale(
+                            scale: .92 + .08 * w,
+                            child: widget.item.icon,
+                          ),
                         ),
                       ),
                       if (widget.labelSpace > 0)

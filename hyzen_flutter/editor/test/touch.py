@@ -146,8 +146,27 @@ def object_motion(p):
     assert obj()["w"] > before["w"]
 
 
+def scrub_zoom(p, template):
+    create(p, template)
+    label = p.locator(".zoom-label")
+    before = label.inner_text()
+    x, y = center(label)
+    touch = Touch(p)
+    touch.send("Start", (x, y))
+    touch.send("Move", (x + 52, y))
+    until(p, "text => document.querySelector('.zoom-label').innerText !== text", before)
+    during = label.inner_text()
+    touch.send("End")
+    p.wait_for_timeout(350)
+    assert label.inner_text() == during
+    label.tap()
+    until(p, "document.querySelector('.zoom-label').innerText === '100%'", timeout=2500)
+
+
 if __name__ == "__main__":
     tests = {
+        "word-zoom": ("word", lambda p: scrub_zoom(p, "Academic Report")),
+        "slides-zoom": ("slides", lambda p: scrub_zoom(p, "Startup Pitch Deck")),
         "reorder": ("slides", slide_drag),
         "word": ("word", object_motion),
         "slides": ("slides", object_motion),

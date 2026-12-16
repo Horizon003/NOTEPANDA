@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 
@@ -86,7 +87,7 @@ class _SlideContinueState extends State<SlideContinue> {
                         color: Colors.white,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.arrow_forward_rounded, size: 19),
+                      child: const Icon(Iconsax.arrow_right_3_copy, size: 19),
                     ),
                   ),
                 ],

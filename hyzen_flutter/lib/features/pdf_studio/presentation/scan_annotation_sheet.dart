@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'office_ui.dart';
 
@@ -97,7 +98,7 @@ class _ScanAnnotationScreenState extends State<ScanAnnotationScreen> {
                   onPressed: _marks.isEmpty
                       ? null
                       : () => setState(() => _marks.removeLast()),
-                  icon: const Icon(Icons.undo_rounded),
+                  icon: const Icon(Iconsax.undo_copy),
                 ),
               ],
             ),

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
@@ -415,7 +416,7 @@ class _PanelContents extends StatelessWidget {
                   ),
                   title: Text(action.label, style: theme.textTheme.titleMedium),
                   trailing: files
-                      ? const Icon(Icons.chevron_right_rounded)
+                      ? const Icon(Iconsax.arrow_right_3_copy)
                       : null,
                   onTap: () => Navigator.pop(context, action),
                 );

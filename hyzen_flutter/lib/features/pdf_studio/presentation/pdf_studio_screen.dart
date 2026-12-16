@@ -1,3 +1,6 @@
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/surfaces.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -350,7 +353,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     TextButton.icon(
-                      icon: const Icon(Icons.restart_alt_rounded),
+                      icon: const Icon(Iconsax.refresh_left_square_copy),
                       label: const Text('Reset search and filters'),
                       onPressed: () => setState(() {
                         _query = '';
@@ -365,8 +368,11 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
           else
             SliverList.builder(
               itemCount: rest.length,
-              itemBuilder: (_, i) =>
-                  _FileRow(key: ValueKey(rest[i].id), file: rest[i]),
+              itemBuilder: (_, i) => HEntrance(
+                key: ValueKey(rest[i].id),
+                order: math.min(i, 3),
+                child: _FileRow(file: rest[i]),
+              ),
             ),
         ],
         if (notImported.isNotEmpty &&
@@ -408,7 +414,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
                 trailing: IconButton(
                   tooltip: 'Save to Office Workspace',
                   icon: Icon(
-                    Icons.save_alt_rounded,
+                    Iconsax.document_download_copy,
                     color: OfficeColors.ink(context),
                   ),
                   onPressed: () => _saveExternal(d),
@@ -423,7 +429,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
 }
 
 class _FileRow extends ConsumerWidget {
-  const _FileRow({super.key, required this.file});
+  const _FileRow({required this.file});
   final StudioFileItem file;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -446,13 +452,13 @@ class _FileRow extends ConsumerWidget {
       dimension: 48,
       child: IconButton(
         tooltip: 'Document actions',
-        icon: Icon(Icons.more_vert_rounded, color: ink),
+        icon: Icon(Iconsax.more_circle_copy, color: ink),
         onPressed: () => showOfficeFileMore(context, ref, file),
       ),
     );
     const gap = SizedBox(width: 12);
     final badge = Icon(
-      Icons.star_rounded,
+      Iconsax.star_copy,
       semanticLabel: 'Starred',
       size: 17,
       color: OfficeColors.muted(context),
@@ -569,28 +575,38 @@ class _FilterPill extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: Material(
-      color: selected ? OfficeColors.ink(context) : OfficeColors.page(context),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? OfficeColors.ink(context)
-              : OfficeColors.divider(context),
-        ),
+    child: AnimatedContainer(
+      duration: HMotion.duration(context),
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        color: selected
+            ? OfficeColors.ink(context)
+            : OfficeColors.sheet(context),
       ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected
-                    ? OfficeColors.page(context)
-                    : OfficeColors.ink(context),
-                fontWeight: FontWeight.w600,
+      child: Material(
+        color: Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected
+                ? OfficeColors.ink(context)
+                : OfficeColors.divider(context),
+          ),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Center(
+              child: AnimatedDefaultTextStyle(
+                duration: HMotion.duration(context),
+                style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                  color: selected
+                      ? OfficeColors.page(context)
+                      : OfficeColors.ink(context),
+                  fontWeight: FontWeight.w600,
+                ),
+                child: Text(label),
               ),
             ),
           ),
@@ -709,7 +725,7 @@ class _PdfStudioFileViewerScreenState
       return Scaffold(
         appBar: AppBar(title: const Text('Office Workspace')),
         body: const EmptyState(
-          icon: Icons.error_outline_rounded,
+          icon: Iconsax.danger_copy,
           title: 'Document not found',
           message: 'It may have been deleted from the workspace.',
         ),
@@ -754,7 +770,7 @@ class _PdfStudioFileViewerScreenState
       actions: [
         ReaderAction(
           active.isStarred ? 'Remove bookmark' : 'Bookmark',
-          Icons.bookmark_border_rounded,
+          Iconsax.archive_book_copy,
           () => ref
               .read(pdfStudioHistoryProvider.notifier)
               .setStarred(active.id, !active.isStarred),
@@ -762,35 +778,31 @@ class _PdfStudioFileViewerScreenState
         if (active.isEditableOffice)
           ReaderAction(
             'Edit a copy',
-            Icons.edit_document,
+            Iconsax.receipt_edit_copy,
             () => editOfficeCopy(context, ref, active),
           ),
-        ReaderAction('Save As', Icons.save_alt_rounded, export),
+        ReaderAction('Save As', Iconsax.document_download_copy, export),
         ReaderAction(
           'Pages view',
-          Icons.grid_view_rounded,
+          Iconsax.element_3_copy,
           () => _tools.run('pages', context),
         ),
         ReaderAction(
           'Search',
-          Icons.search_rounded,
+          Iconsax.search_normal_1_copy,
           () => _tools.run('search', context),
         ),
-        ReaderAction(
-          'Rename',
-          Icons.drive_file_rename_outline_rounded,
-          () => _rename(active),
-        ),
+        ReaderAction('Rename', Iconsax.edit_2_copy, () => _rename(active)),
         if (active.fileCategory == 'PDF') ...[
           ReaderAction(
             'Edit / highlight',
-            Icons.edit_outlined,
+            Iconsax.edit_2_copy,
             edit,
             group: 'File actions',
           ),
           ReaderAction(
             'Convert / export',
-            Icons.description_outlined,
+            Iconsax.document_text_copy,
             export,
             group: 'File actions',
           ),
@@ -802,7 +814,7 @@ class _PdfStudioFileViewerScreenState
           ),
           ReaderAction(
             'Sign',
-            Icons.draw_outlined,
+            Iconsax.pen_tool_copy,
             edit,
             group: 'File actions',
           ),
@@ -814,32 +826,32 @@ class _PdfStudioFileViewerScreenState
           ),
           ReaderAction(
             'Organize / rotate pages',
-            Icons.rotate_right_rounded,
+            Iconsax.rotate_right_copy,
             () => _tool(StudioTool.organize, active),
             group: 'Quick edits',
           ),
           ReaderAction(
             'Add Note',
-            Icons.note_add_outlined,
+            Iconsax.note_add_copy,
             edit,
             group: 'Quick edits',
           ),
         ],
         ReaderAction(
           'Zoom in',
-          Icons.zoom_in_rounded,
+          Iconsax.search_zoom_in_copy,
           () => _tools.run('in', context),
           group: 'View',
         ),
         ReaderAction(
           'Zoom out',
-          Icons.zoom_out_rounded,
+          Iconsax.search_zoom_out_copy,
           () => _tools.run('out', context),
           group: 'View',
         ),
         ReaderAction(
           'Send Feedback',
-          Icons.feedback_outlined,
+          Iconsax.messages_2_copy,
           () => context.push('/contact'),
           group: 'Support',
         ),

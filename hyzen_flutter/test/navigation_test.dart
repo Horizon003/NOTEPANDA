@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'support/workspace_motion.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_calendar.dart';
 import 'package:hyzen_pharmd/features/study_progress/reward_controller.dart';
@@ -87,6 +88,11 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
+    final sax = FontLoader('packages/iconsax_flutter/FlutterIconsax')
+      ..addFont(
+        rootBundle.load('packages/iconsax_flutter/fonts/FlutterIconsax.ttf'),
+      );
+    await sax.load();
   });
   setUp(() async {
     accountPhoto = null;
@@ -675,12 +681,19 @@ void main() {
       }
     },
   );
-  testWidgets('Light Home profile action preserves the light Account sheet', (
+  testWidgets('Avatar opens Profile and Settings returns to the same profile', (
     tester,
   ) async {
     container.read(themeModeProvider.notifier).set(ThemeMode.light);
     await open(tester, '/home');
     await tester.tap(find.byTooltip('Profile & settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.text('My orders'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(
@@ -2021,7 +2034,7 @@ void main() {
         final showPassword = find.byTooltip('Show password');
         await tester.ensureVisible(showPassword);
         final eye = tester.widget<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.visibility_outlined),
+          find.widgetWithIcon(IconButton, Iconsax.eye_copy),
         );
         expect(eye.style!.side!.resolve({}), BorderSide.none);
         expect(eye.style!.backgroundColor!.resolve({}), Colors.transparent);

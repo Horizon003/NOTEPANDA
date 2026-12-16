@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -83,15 +84,32 @@ class PandaIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size.square(size),
-      painter: _MarkPainter(
-        mark,
-        color ??
-            IconTheme.of(context).color ??
-            Theme.of(context).colorScheme.onSurface,
+    child: switch (mark) {
+      PandaMark.home => Icon(Iconsax.home_2_copy, size: size, color: color),
+      PandaMark.study => Icon(Iconsax.book_1_copy, size: size, color: color),
+      PandaMark.workspace => Icon(
+        Iconsax.folder_2_copy,
+        size: size,
+        color: color,
       ),
-    ),
+      PandaMark.shop => Icon(Iconsax.bag_2_copy, size: size, color: color),
+      PandaMark.downloads => Icon(
+        Iconsax.document_download_copy,
+        size: size,
+        color: color,
+      ),
+      PandaMark.tools => Icon(Iconsax.setting_4_copy, size: size, color: color),
+      PandaMark.files => Icon(Iconsax.folder_copy, size: size, color: color),
+      _ => CustomPaint(
+        size: Size.square(size),
+        painter: _MarkPainter(
+          mark,
+          color ??
+              IconTheme.of(context).color ??
+              Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
+    },
   );
 }
 

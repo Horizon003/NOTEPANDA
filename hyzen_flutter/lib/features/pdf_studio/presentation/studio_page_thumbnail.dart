@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../data/studio_pdf_engine.dart';
@@ -40,7 +41,7 @@ class _StudioPageThumbnailState extends State<StudioPageThumbnail> {
     builder: (_, snapshot) {
       final data = snapshot.data;
       if (data == null) {
-        return const Center(child: Icon(Icons.description_outlined));
+        return const Center(child: Icon(Iconsax.document_text_copy));
       }
       final crop = widget.page.crop ?? const Rect.fromLTWH(0, 0, 1, 1);
       return RotatedBox(

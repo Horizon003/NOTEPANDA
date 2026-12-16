@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../data/data_files.dart';
 import '../domain/import_templates.dart';
 import 'package:flutter/material.dart';
@@ -182,7 +183,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
   Widget build(BuildContext context) {
     if (!ref.watch(isAdminProvider)) {
       return const Scaffold(
-        body: EmptyState(icon: Icons.lock_rounded, title: 'Admins only'),
+        body: EmptyState(icon: Iconsax.lock_copy, title: 'Admins only'),
       );
     }
     final preview = _preview;
@@ -196,7 +197,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
               // Template stays at the top, above file selection.
               HButton(
                 label: 'CSV template',
-                icon: Icons.file_download_outlined,
+                icon: Iconsax.document_download_copy,
                 onPressed: _busy ? null : _template,
                 outlined: true,
               ),
@@ -206,12 +207,12 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 children: [
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _template('json'),
-                    icon: const Icon(Icons.data_object_rounded, size: 18),
+                    icon: const Icon(Iconsax.document_code_copy, size: 18),
                     label: const Text('JSON template'),
                   ),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _template('xlsx'),
-                    icon: const Icon(Icons.table_view_rounded, size: 18),
+                    icon: const Icon(Iconsax.grid_1_copy, size: 18),
                     label: const Text('Excel template'),
                   ),
                 ],
@@ -222,7 +223,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 title: 'Add many files at once',
                 subtitle:
                     'Choose multiple CSV, JSON or XLSX files, review the preview, then import.',
-                icon: Icons.upload_file_rounded,
+                icon: Iconsax.document_upload_copy,
               ),
               const Gap(HSpace.md),
               const Text(
@@ -260,7 +261,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
               const Gap(HSpace.md),
               HButton(
                 label: 'Choose import files',
-                icon: Icons.folder_open_rounded,
+                icon: Iconsax.folder_open_copy,
                 loading: _busy,
                 onPressed: _busy ? null : _choose,
               ),
@@ -307,12 +308,12 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                     title: '$_added new files',
                     subtitle:
                         '$_skipped duplicate links will be skipped. Conflicting lecture links are excluded.',
-                    icon: Icons.fact_check_outlined,
+                    icon: Iconsax.task_square_copy,
                   ),
                   const Gap(HSpace.md),
                   for (final row in preview.rows.take(8))
                     ResourceTile(
-                      icon: Icons.picture_as_pdf_outlined,
+                      icon: Iconsax.document_1_copy,
                       color: HColors.primary,
                       title: row.title,
                       subtitle:
@@ -326,7 +327,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                     label: _added == 0
                         ? 'All files already exist'
                         : 'Import $_added new files',
-                    icon: Icons.cloud_upload_outlined,
+                    icon: Iconsax.cloud_add_copy,
                     onPressed: _busy || _added == 0 ? null : _import,
                   ),
                 ],

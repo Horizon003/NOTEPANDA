@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,7 +104,7 @@ class StudyStreakScreen extends ConsumerWidget {
           title: const Text('Your daily streak'),
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const Icon(Iconsax.arrow_left_2_copy),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go('/home'),
           ),

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'reward_controller.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -434,7 +435,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
             IconButton(
               tooltip: 'Ranking privacy',
               onPressed: _privacy,
-              icon: const Icon(Icons.tune_rounded, size: 20),
+              icon: const Icon(Iconsax.setting_4_copy, size: 20),
             ),
           ],
         ),
@@ -532,7 +533,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                                     .read(campusBoardProvider(period).notifier)
                                     .load()
                               : _privacy,
-                          icon: const Icon(Icons.tune_rounded, size: 18),
+                          icon: const Icon(Iconsax.setting_4_copy, size: 18),
                           label: Text(
                             board.statusCode == 'offline'
                                 ? 'Try again'
@@ -575,7 +576,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                       tooltip: 'Refresh ranking',
                       onPressed: () =>
                           ref.read(campusBoardProvider(period).notifier).load(),
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      icon: const Icon(Iconsax.refresh_copy, size: 20),
                     ),
                   ],
                 ),

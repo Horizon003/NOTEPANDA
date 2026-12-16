@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -89,13 +90,15 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
           'contrast': _contrast,
         });
         if (!mounted) break;
-        if (requested == _filter &&
-            requestedBrightness == _brightness &&
-            requestedContrast == _contrast &&
-            requestedStrength == _strength) {
+        // Keep one native render in flight. Show intermediate frames during
+        // a scrub, and only enable Apply when the latest frame arrives.
+        if (requested == _filter) {
           setState(() {
             _bytes = bytes;
-            _loading = false;
+            _loading =
+                requestedBrightness != _brightness ||
+                requestedContrast != _contrast ||
+                requestedStrength != _strength;
           });
         }
       } catch (_) {
@@ -179,7 +182,7 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
               IconButton(
                 onPressed: _close,
                 tooltip: 'Cancel filters',
-                icon: const Icon(Icons.close),
+                icon: const Icon(Iconsax.close_circle_copy),
               ),
               const Expanded(
                 child: Text(
@@ -204,7 +207,7 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
               ),
             ],
           ),
-          if (_loading) const LinearProgressIndicator(),
+          if (_loading && _bytes == null) const LinearProgressIndicator(),
           Expanded(
             child: _bytes == null
                 ? Center(child: Text(_error ?? 'Preparing preview…'))
@@ -214,60 +217,76 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
                     gaplessPlayback: true,
                   ),
           ),
-          if (_error != null) Text(_error!),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final item in [
-                  ('original', 'Original'),
-                  ('magic', 'Magic colour'),
-                  ('gray', 'Grayscale'),
-                  ('bw', 'Black & white'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: ChoiceChip(
-                      label: Text(item.$2),
-                      selected: _filter == item.$1,
-                      onSelected: (_) {
-                        setState(() => _filter = item.$1);
-                        _preview();
-                      },
+          Flexible(
+            flex: 2,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_error != null) Text(_error!),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final item in [
+                          ('original', 'Original'),
+                          ('magic', 'Magic colour'),
+                          ('gray', 'Grayscale'),
+                          ('bw', 'Black & white'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: ChoiceChip(
+                              label: Text(item.$2),
+                              selected: _filter == item.$1,
+                              onSelected: (_) {
+                                setState(() => _filter = item.$1);
+                                _preview();
+                              },
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              ],
+                  _AdjustmentSlider(
+                    label: 'Filter strength',
+                    value: _strength,
+                    min: 0,
+                    max: 100,
+                    icon: Iconsax.setting_4_copy,
+                    onChanged: (v) {
+                      setState(() => _strength = v.round());
+                      _preview();
+                    },
+                  ),
+                  _AdjustmentSlider(
+                    label: 'Brightness',
+                    value: _brightness,
+                    icon: Iconsax.sun_1_copy,
+                    onChanged: (v) {
+                      setState(() => _brightness = v.round());
+                      _preview();
+                    },
+                  ),
+                  _AdjustmentSlider(
+                    label: 'Contrast',
+                    value: _contrast,
+                    icon: Iconsax.colorfilter_copy,
+                    onChanged: (v) {
+                      setState(() => _contrast = v.round());
+                      _preview();
+                    },
+                  ),
+                  if (widget.multiple)
+                    SwitchListTile(
+                      title: const Text('Apply to all pages'),
+                      value: _all,
+                      onChanged: (v) => setState(() => _all = v),
+                    ),
+                ],
+              ),
             ),
           ),
-          _AdjustmentSlider(
-            label: 'Filter strength',
-            value: _strength,
-            min: 0,
-            max: 100,
-            icon: Icons.tune_rounded,
-            onChanged: (v) => setState(() => _strength = v.round()),
-            onChangeEnd: (_) => _preview(),
-          ),
-          _AdjustmentSlider(
-            label: 'Brightness',
-            value: _brightness,
-            icon: Icons.brightness_6_outlined,
-            onChanged: (v) => setState(() => _brightness = v.round()),
-            onChangeEnd: (_) => _preview(),
-          ),
-          _AdjustmentSlider(
-            label: 'Contrast',
-            value: _contrast,
-            icon: Icons.contrast_rounded,
-            onChanged: (v) => setState(() => _contrast = v.round()),
-            onChangeEnd: (_) => _preview(),
-          ),
-          if (widget.multiple)
-            SwitchListTile(
-              title: const Text('Apply to all pages'),
-              value: _all,
-              onChanged: (v) => setState(() => _all = v),
-            ),
         ],
       ),
     ),
@@ -282,14 +301,12 @@ class _AdjustmentSlider extends StatelessWidget {
     this.max = 100,
     required this.icon,
     required this.onChanged,
-    required this.onChangeEnd,
   });
   final String label;
   final int value;
   final double min, max;
   final IconData icon;
   final ValueChanged<double> onChanged;
-  final ValueChanged<double> onChangeEnd;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -307,10 +324,15 @@ class _AdjustmentSlider extends StatelessWidget {
             value: value.toDouble().clamp(min, max).toDouble(),
             label: '$value',
             onChanged: onChanged,
-            onChangeEnd: onChangeEnd,
           ),
         ),
-        SizedBox(width: 34, child: Text('$value', textAlign: TextAlign.end)),
+        SizedBox(
+          width: 42,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('$value', textAlign: TextAlign.end),
+          ),
+        ),
       ],
     ),
   );

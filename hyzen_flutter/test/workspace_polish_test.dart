@@ -23,6 +23,11 @@ void main() {
       fonts.addFont(rootBundle.load('assets/fonts/Outfit-$weight.ttf'));
     }
     await fonts.load();
+    final sax = FontLoader('packages/iconsax_flutter/FlutterIconsax')
+      ..addFont(
+        rootBundle.load('packages/iconsax_flutter/fonts/FlutterIconsax.ttf'),
+      );
+    await sax.load();
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();

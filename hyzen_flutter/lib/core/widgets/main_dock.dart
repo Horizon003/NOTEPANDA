@@ -1,3 +1,5 @@
+import 'panda_icon.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,14 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../features/content/data/content_providers.dart';
 import '../theme/tokens.dart';
 import 'soft_pill_bar.dart';
-import 'panda_icon.dart';
 
 enum DockDestination {
-  home('Home', '/home', 0, Icons.home_outlined),
-  study('Study', '/study', 1, Icons.grid_view_rounded),
-  office('Office Workspace', '/pdf-studio', 3, Icons.description_outlined),
-  shop('Shop', '/shop', 6, Icons.shopping_bag_outlined),
-  downloads('Downloads', '/downloads', 4, Icons.file_download_outlined);
+  home('Home', '/home', 0, Iconsax.home_2_copy),
+  study('Study', '/study', 1, Iconsax.element_3_copy),
+  office('Office Workspace', '/pdf-studio', 3, Iconsax.document_text_copy),
+  shop('Shop', '/shop', 6, Iconsax.bag_2_copy),
+  downloads('Downloads', '/downloads', 4, Iconsax.document_download_copy);
 
   const DockDestination(this.label, this.route, this.branchIndex, this.icon);
   final String label, route;
@@ -142,7 +143,7 @@ Future<void> showStudyMenu(BuildContext context) {
                             if (settings.sectionEnabled('notes')) ...[
                               _StudyRow(
                                 'Notes',
-                                Icons.menu_book_rounded,
+                                Iconsax.book_1_copy,
                                 Theme.of(context).colorScheme.primary,
                                 () => setState(() => expanded = !expanded),
                                 expanded: expanded,
@@ -163,7 +164,7 @@ Future<void> showStudyMenu(BuildContext context) {
                                     children: [
                                       _StudyRow(
                                         'Regular',
-                                        Icons.description_outlined,
+                                        Iconsax.document_text_copy,
                                         t.colorScheme.onSurfaceVariant,
                                         () {
                                           Navigator.pop(c);
@@ -174,7 +175,7 @@ Future<void> showStudyMenu(BuildContext context) {
                                       if (settings.sectionEnabled('special'))
                                         _StudyRow(
                                           'Special',
-                                          Icons.auto_stories_outlined,
+                                          Iconsax.book_1_copy,
                                           t.colorScheme.onSurfaceVariant,
                                           () {
                                             Navigator.pop(c);
@@ -190,7 +191,7 @@ Future<void> showStudyMenu(BuildContext context) {
                             if (settings.sectionEnabled('mcqs'))
                               _StudyRow(
                                 'MCQs',
-                                Icons.quiz_rounded,
+                                Iconsax.task_square_copy,
                                 HColors.mcqs,
                                 () {
                                   Navigator.pop(c);
@@ -200,7 +201,7 @@ Future<void> showStudyMenu(BuildContext context) {
                             if (settings.sectionEnabled('papers'))
                               _StudyRow(
                                 'PPS',
-                                Icons.assignment_rounded,
+                                Iconsax.clipboard_text_copy,
                                 HColors.special,
                                 () {
                                   Navigator.pop(c);
@@ -259,8 +260,8 @@ class _StudyRow extends StatelessWidget {
           if (!small)
             Icon(
               expanded == true
-                  ? Icons.expand_more_rounded
-                  : Icons.chevron_right_rounded,
+                  ? Iconsax.arrow_down_1_copy
+                  : Iconsax.arrow_right_3_copy,
               size: 18,
             ),
         ],

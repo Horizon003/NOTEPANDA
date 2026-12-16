@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -154,13 +155,13 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
           ],
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded),
+          icon: Icon(Iconsax.arrow_left_2_copy),
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/home'),
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.calendar_month_outlined),
+            icon: Icon(Iconsax.calendar_1_copy),
             onPressed: () => showDatePicker(
               context: context,
               initialDate: now,
@@ -264,7 +265,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       : selectedPeriod == 2
                       ? 'Custom Study Goal'
                       : 'Today’s Goal',
-                  Icons.gps_fixed_rounded,
+                  Iconsax.gps_copy,
                   action: 'Edit Goal',
                   onTap: () => _editGoals(progress),
                 ),
@@ -368,7 +369,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               children: [
                 sectionHeading(
                   'Today’s Tasks',
-                  Icons.check_box_outlined,
+                  Iconsax.tick_square_copy,
                   action: '+ Add Task',
                   onTap: () => _addTask(progress),
                 ),
@@ -455,7 +456,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             children: [
               Expanded(
                 child: _LinkCard(
-                  icon: Icons.emoji_events_rounded,
+                  icon: Iconsax.cup_copy,
                   title: 'Professional Rank',
                   value: 'View leaderboard',
                   onTap: () => context.push('/campus-rank'),
@@ -464,7 +465,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: _LinkCard(
-                  icon: Icons.local_fire_department_rounded,
+                  icon: Iconsax.flash_copy,
                   title: 'Study Streak',
                   value: '${progress.currentStreak} Days',
                   onTap: () => context.push('/study-streak'),
@@ -478,7 +479,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               children: [
                 sectionHeading(
                   'Reminders',
-                  Icons.notifications_outlined,
+                  Iconsax.notification_copy,
                   action: '+ Add Reminder',
                   onTap: () => _addReminder(progress),
                 ),
@@ -500,7 +501,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       color: theme.colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(15),
                       child: ListTile(
-                        leading: Icon(Icons.menu_book_outlined),
+                        leading: Icon(Iconsax.book_1_copy),
                         title: Text(reminder.title),
                         subtitle: Text(
                           '${reminder.repeat} · ${reminder.due?.hour.toString().padLeft(2, '0') ?? '--'}:${reminder.due?.minute.toString().padLeft(2, '0') ?? '--'}',
@@ -553,7 +554,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               children: [
                 sectionHeading(
                   'Weekly Progress',
-                  Icons.bar_chart_rounded,
+                  Iconsax.chart_2_copy,
                   action: 'See Details',
                   onTap: () => context.push('/study-streak'),
                 ),
@@ -617,7 +618,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
           panel(
             Column(
               children: [
-                sectionHeading('Insights', Icons.insights_outlined),
+                sectionHeading('Insights', Iconsax.chart_2_copy),
                 Wrap(
                   spacing: 15,
                   runSpacing: 8,
@@ -647,7 +648,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             Row(
               children: [
                 Icon(
-                  Icons.lightbulb_outline,
+                  Iconsax.lamp_copy,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 12),
@@ -772,7 +773,7 @@ class _LinkCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 Icon(
-                  Icons.chevron_right,
+                  Iconsax.arrow_right_3_copy,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ],

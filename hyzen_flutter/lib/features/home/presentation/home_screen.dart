@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../../core/widgets/reward_art.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/polish_ui.dart';
@@ -80,7 +81,7 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
-              const HomeDashboardTop(),
+              const HEntrance(child: HomeDashboardTop()),
               const SizedBox(height: 16),
               const HomeSearch(),
               const SizedBox(height: 12),
@@ -105,9 +106,9 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              const _PlanCards(),
+              const HEntrance(order: 2, child: _PlanCards()),
               const SizedBox(height: 14),
-              const _StudyStats(),
+              const HEntrance(order: 3, child: _StudyStats()),
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -186,8 +187,8 @@ class _PlanCards extends StatelessWidget {
                     ? const [Color(0xff473429), Color(0xff352c2c)]
                     : const [Color(0xff303b56), Color(0xff272c3b)])
               : library
-              ? [const Color(0xffffdeac), const Color(0xffffedd7)]
-              : [const Color(0xffc5dafa), const Color(0xffe6eefc)],
+              ? [const Color(0xffd9d1ff), const Color(0xffeee6fc)]
+              : [const Color(0xffc5e8df), const Color(0xffe7f5f1)],
         ),
         padding: const EdgeInsets.all(14),
         onTap: () => context.go(route),
@@ -294,7 +295,11 @@ class _HomeQuickActions extends ConsumerWidget {
                     ),
                     child: Column(
                       children: [
-                        HAssetIcon('action-${action.$1}', size: 30),
+                        Icon(switch (action.$1) {
+                          'notes' => Iconsax.note_text_copy,
+                          'scan' => Iconsax.scan_copy,
+                          _ => Iconsax.document_download_copy,
+                        }, size: 24),
                         const SizedBox(height: 4),
                         FittedBox(
                           fit: BoxFit.scaleDown,
@@ -361,7 +366,11 @@ class _StudyStats extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      HAssetIcon(e.$4, size: 30),
+                      Icon(switch (e.$4) {
+                        'icon-streak' => Iconsax.flash_copy,
+                        'icon-time' => Iconsax.timer_1_copy,
+                        _ => Iconsax.cup_copy,
+                      }, size: 24),
                       const SizedBox(height: 6),
                       Text(
                         e.$1,
@@ -493,14 +502,30 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 3,
                                 ),
-                                child: Text(
-                                  'My Points ${reward.points}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.brightness == Brightness.dark
-                                        ? theme.colorScheme.primary
-                                        : const Color(0xFF645989),
+                                child: TweenAnimationBuilder<int>(
+                                  tween: IntTween(begin: 0, end: reward.points),
+                                  duration: HMotion.duration(
+                                    context,
+                                    HMotion.slow,
+                                  ),
+                                  curve: HMotion.curve,
+                                  builder: (context, points, _) => Text(
+                                    'My Points $points',
+                                    semanticsLabel:
+                                        'My Points ${reward.points}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color:
+                                              theme.brightness ==
+                                                  Brightness.dark
+                                              ? theme.colorScheme.primary
+                                              : const Color(0xFF645989),
+                                        ),
                                   ),
                                 ),
                               ),

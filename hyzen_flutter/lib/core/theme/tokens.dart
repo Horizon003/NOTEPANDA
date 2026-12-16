@@ -23,9 +23,9 @@ class HColors {
   static const ink3 = Color(0xFF76767C);
 
   // Surfaces (light)
-  static const background = Color(0xFFFAFAFC);
+  static const background = Color(0xFFEEEFF5);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF1F1F4);
+  static const surfaceAlt = Color(0xFFE9E9F2);
   static const outline = Color(0xFFE7E7EB);
   static const outlineStrong = Color(0xFFC5C5CC);
 
@@ -47,12 +47,12 @@ class HColors {
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF171411);
-  static const darkSurface = Color(0xFF231F1B);
-  static const darkSurfaceAlt = Color(0xFF322B25);
-  static const darkInk = Color(0xFFF7EFE5);
-  static const darkInk2 = Color(0xFFC3B6A7);
-  static const darkPrimary = Color(0xFFE7D2BC);
+  static const darkBackground = Color(0xFF17161C);
+  static const darkSurface = Color(0xFF222129);
+  static const darkSurfaceAlt = Color(0xFF2D2B35);
+  static const darkInk = Color(0xFFF6F4FA);
+  static const darkInk2 = Color(0xFFCAC6D3);
+  static const darkPrimary = Color(0xFFE6DAFF);
 
   /// Restrained module accents – used on small icon badges only.
   static const notes = Color(0xFF487866);
@@ -137,7 +137,7 @@ Color adaptiveAccent(BuildContext context, Color color) {
 const hPageGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFF7F6FC), Color(0xFFFAF9FC), Color(0xFFF5F6FA)],
+  colors: [Color(0xFFEDEAF6), Color(0xFFF0EFF4), Color(0xFFE8ECF3)],
   stops: [0, .48, 1],
 );
 BoxDecoration pageDecoration(BuildContext context) =>

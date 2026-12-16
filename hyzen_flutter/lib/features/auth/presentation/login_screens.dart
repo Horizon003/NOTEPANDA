@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,7 +101,7 @@ class _PasswordFieldState extends State<PasswordField> {
         labelText: widget.label,
         helperText: widget.helper,
         helperMaxLines: 2,
-        prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
+        prefixIcon: const Icon(Iconsax.lock_copy, size: 19),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 18,
@@ -114,11 +115,7 @@ class _PasswordFieldState extends State<PasswordField> {
             minimumSize: const Size.square(48),
             padding: const EdgeInsets.all(12),
           ),
-          icon: Icon(
-            _obscure
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-          ),
+          icon: Icon(_obscure ? Iconsax.eye_copy : Iconsax.eye_slash_copy),
           onPressed: () => setState(() => _obscure = !_obscure),
         ),
       ),
@@ -313,10 +310,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 decoration: const InputDecoration(
                                   labelText: 'Email',
                                   hintText: 'you@example.com',
-                                  prefixIcon: Icon(
-                                    Icons.alternate_email_rounded,
-                                    size: 19,
-                                  ),
+                                  prefixIcon: Icon(Iconsax.sms_copy, size: 19),
                                   contentPadding: EdgeInsets.symmetric(
                                     horizontal: 16,
                                     vertical: 18,
@@ -343,7 +337,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 8),
                               HButton(
                                 label: 'Log in',
-                                icon: Icons.arrow_forward_rounded,
+                                icon: Iconsax.arrow_right_3_copy,
                                 loading: _busy,
                                 onPressed: _submit,
                               ),
@@ -390,7 +384,7 @@ class AuthBackButton extends StatelessWidget {
           tooltip: 'Back',
           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.arrow_back_rounded, size: 19),
+          icon: const Icon(Iconsax.arrow_left_2_copy, size: 19),
           onPressed: onPressed,
         ),
       ),
@@ -414,7 +408,7 @@ class _ErrorBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.error_outline_rounded, color: HColors.error),
+            const Icon(Iconsax.danger_copy, color: HColors.error),
             const SizedBox(width: HSpace.xs),
             Expanded(
               child: Text(
@@ -487,7 +481,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   const SizedBox(height: HSpace.xxl),
                   const Center(
                     child: IconBadge(
-                      icon: Icons.mark_email_read_rounded,
+                      icon: Iconsax.sms_tracking_copy,
                       color: HColors.primary,
                       size: 80,
                     ),
@@ -545,7 +539,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         decoration: const InputDecoration(
                           labelText: 'Email',
-                          prefixIcon: Icon(Icons.alternate_email_rounded),
+                          prefixIcon: Icon(Iconsax.sms_copy),
                         ),
                       ),
                     ),
@@ -639,7 +633,7 @@ class AccountChoiceScreen extends StatelessWidget {
                   HButton(
                     label: 'Already a user? Log in',
                     onPressed: onLogin,
-                    icon: Icons.arrow_forward_rounded,
+                    icon: Iconsax.arrow_right_3_copy,
                   ),
                   const SizedBox(height: 8),
                   HButton(

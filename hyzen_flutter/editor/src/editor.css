@@ -4,13 +4,13 @@
 :root {
   --scale: 1;
   --s: calc(var(--scale) * 1px);
-  --bg: #f8f8fb;
+  --bg: #efedf5;
   --paper: white;
   --tint: #ece5fb;
   --ink: #191820;
   --muted: #625e70;
   --line: #e2dfe9;
-  --workspace: #e7e7ed;
+  --workspace: #e8e8f1;
   --active: #191820;
   --reverse: white;
   --link: #574199;
@@ -135,6 +135,8 @@ button[aria-pressed='true'] {
 }
 .top {
   background: var(--paper);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--paper) 78%, #7ee1e7), var(--paper) 45%, color-mix(in srgb, var(--paper) 75%, #af89ff));
+  box-shadow: 0 3px 16px #211d390a;
   display: flex;
   align-items: center;
   min-height: 56px;
@@ -1410,3 +1412,43 @@ dialog.playback[open] {
     display: none;
   }
 }
+
+.zoom-label {
+  touch-action: none;
+  cursor: ew-resize;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-label.scrubbing {
+  color: var(--reverse);
+  background: var(--active);
+}
+@supports (backdrop-filter: blur(10px)) {
+  .editor-dock, .context {
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: var(--shadow), inset 0 0 0 1px #ffffff25;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.reduce) .slide-thumb:not(.lifted) {
+    transition: scale 180ms ease-out, box-shadow 180ms ease-out;
+  }
+  :root:not(.reduce) .slide-thumb[aria-current='true']:not(.lifted) {
+    box-shadow: 0 3px 10px #6843bc33;
+    scale: 1.035;
+  }
+  :root:not(.reduce) .category svg {
+    transition: transform 200ms cubic-bezier(.2,.8,.2,1);
+  }
+  :root:not(.reduce) .category.active svg {
+    transform: scale(1.09);
+  }
+  :root:not(.reduce) .save-state.saving {
+    animation: saving-pulse 800ms ease-in-out infinite alternate;
+  }
+  :root:not(.reduce) dialog[open]::backdrop {
+    animation: backdrop-in 180ms ease-out;
+  }
+}
+@keyframes saving-pulse { to { opacity: .72; } }
+@keyframes backdrop-in { from { opacity: 0; } }

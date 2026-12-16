@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/palettes.dart';
@@ -190,7 +191,7 @@ class HTopBar extends StatelessWidget implements PreferredSizeWidget {
                   padding: const EdgeInsets.only(left: 6),
                   child: IconButton(
                     tooltip: 'Back',
-                    icon: const Icon(Icons.arrow_back_rounded),
+                    icon: const Icon(Iconsax.arrow_left_2_copy),
                     onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                   ),
                 )
@@ -286,14 +287,14 @@ class ErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EmptyState(
-      icon: Icons.cloud_off_rounded,
+      icon: Iconsax.cloud_cross_copy,
       title: message,
       message: 'Check your connection and try again.',
       action: SizedBox(
         width: 160,
         child: HButton(
           label: 'Try again',
-          icon: Icons.refresh_rounded,
+          icon: Iconsax.refresh_copy,
           onPressed: onRetry,
         ),
       ),

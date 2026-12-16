@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../content/data/content_providers.dart';
@@ -49,7 +50,7 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
           subtitle: ad.subtitle,
           image: ad.imageUrl,
           route: ad.route,
-          icon: Icons.campaign_outlined,
+          icon: Iconsax.notification_bing_copy,
           admin: true,
         ),
       if (products != null)
@@ -57,7 +58,7 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
           _Promotion(
             title: product.name,
             subtitle: '${settings.currency} ${product.price}',
-            icon: Icons.shopping_bag_outlined,
+            icon: Iconsax.bag_2_copy,
             image: product.image,
             route: '/shop/p/${product.id}',
           ),
@@ -67,13 +68,13 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
           subtitle: settings.shopComingSoon
               ? 'Discover what is coming'
               : 'Tools for your study journey',
-          icon: Icons.shopping_bag_outlined,
+          icon: Iconsax.bag_2_copy,
           route: '/shop',
         ),
       const _Promotion(
         title: 'Your offline library',
         subtitle: 'Keep your notes within reach',
-        icon: Icons.download_done_rounded,
+        icon: Iconsax.archive_tick_copy,
         route: '/downloads',
       ),
     ];
@@ -190,7 +191,7 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
                           right: 14,
                           bottom: 14,
                           child: Icon(
-                            Icons.arrow_forward_rounded,
+                            Iconsax.arrow_right_3_copy,
                             color: overlay
                                 ? Colors.white
                                 : theme.colorScheme.onSurface,

@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'workspace_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +21,7 @@ import 'scan_filter_sheet.dart';
 
 Future<void> showCreatePdf(BuildContext context) async {
   final router = GoRouter.of(context);
-  final source = await showModalBottomSheet<String>(
+  final source = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
@@ -32,13 +34,13 @@ Future<void> showCreatePdf(BuildContext context) async {
             Text('Create PDF', style: Theme.of(c).textTheme.titleLarge),
             const SizedBox(height: 12),
             ListTile(
-              leading: const Icon(Icons.camera_alt_rounded),
+              leading: const Icon(Iconsax.camera_copy),
               title: const Text('Scan with camera'),
               subtitle: const Text('Capture and add pages'),
               onTap: () => Navigator.pop(c, 'camera'),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const Icon(Iconsax.gallery_edit_copy),
               title: const Text('From gallery images'),
               subtitle: const Text('Select photos, arrange and save'),
               onTap: () => Navigator.pop(c, 'gallery'),
@@ -310,7 +312,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
         _crop = false;
         _busy = false;
       });
-      final action = await showModalBottomSheet<String>(
+      final action = await showGlassSheet<String>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -325,7 +327,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
               children: [
                 ListTile(
                   leading: const Icon(
-                    Icons.check_circle_rounded,
+                    Iconsax.tick_circle_copy,
                     color: Colors.green,
                   ),
                   title: Text('Saved ${item.displayName}'),
@@ -334,17 +336,17 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.menu_book_rounded),
+                  leading: const Icon(Iconsax.book_1_copy),
                   title: const Text('Open PDF'),
                   onTap: () => Navigator.pop(sheet, 'open'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.ios_share_rounded),
+                  leading: const Icon(Iconsax.share_copy),
                   title: const Text('Share PDF'),
                   onTap: () => Navigator.pop(sheet, 'share'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.save_alt_rounded),
+                  leading: const Icon(Iconsax.document_download_copy),
                   title: const Text('Save a copy to device'),
                   onTap: () => Navigator.pop(sheet, 'locate'),
                 ),
@@ -530,29 +532,29 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
         children: [
           if (_android)
             OfficeSheetItem(
-              icon: Icons.cameraswitch_outlined,
+              icon: Iconsax.camera_copy,
               label: 'Retake page',
               onTap: () => Navigator.pop(sheet, 'retake'),
             ),
           if (i > 0)
             OfficeSheetItem(
-              icon: Icons.arrow_back_rounded,
+              icon: Iconsax.arrow_left_2_copy,
               label: 'Move page earlier',
               onTap: () => Navigator.pop(sheet, 'left'),
             ),
           if (i + 1 < _pages.length)
             OfficeSheetItem(
-              icon: Icons.arrow_forward_rounded,
+              icon: Iconsax.arrow_right_3_copy,
               label: 'Move page later',
               onTap: () => Navigator.pop(sheet, 'right'),
             ),
           OfficeSheetItem(
-            icon: Icons.rotate_right_rounded,
+            icon: Iconsax.rotate_right_copy,
             label: 'Rotate page',
             onTap: () => Navigator.pop(sheet, 'rotate'),
           ),
           OfficeSheetItem(
-            icon: Icons.delete_outline_rounded,
+            icon: Iconsax.trash_copy,
             label: 'Delete page ${i + 1}',
             destructive: true,
             onTap: () => Navigator.pop(sheet, 'delete'),
@@ -582,7 +584,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
     if (_busy || _pages.isEmpty) return;
     if (_crop && !await _applyCrop()) return;
     if (!mounted) return;
-    final name = await showModalBottomSheet<String>(
+    final name = await showGlassSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -816,7 +818,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                 padding: const EdgeInsets.only(bottom: 14),
                 child: ScanPill(
                   label: 'Auto detect',
-                  icon: Icons.grid_on_rounded,
+                  icon: Iconsax.grid_1_copy,
                   onTap: _busy || !_android ? null : _autoDetect,
                 ),
               ),
@@ -920,8 +922,8 @@ class _ScanPageImageState extends State<ScanPageImage> {
             s.data!,
             cacheWidth: 180,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined),
+            errorBuilder: (_, __, ___) => const Icon(Iconsax.gallery_copy),
           )
-        : const Icon(Icons.image_outlined),
+        : const Icon(Iconsax.gallery_copy),
   );
 }

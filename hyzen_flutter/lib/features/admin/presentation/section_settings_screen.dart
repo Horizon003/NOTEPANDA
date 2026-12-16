@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,7 +46,7 @@ class _SectionSettingsScreenState extends ConsumerState<SectionSettingsScreen> {
   Widget build(BuildContext context) {
     if (!ref.watch(isAdminProvider)) {
       return const Scaffold(
-        body: EmptyState(icon: Icons.lock_rounded, title: 'Admins only'),
+        body: EmptyState(icon: Iconsax.lock_copy, title: 'Admins only'),
       );
     }
     final settings = ref.watch(siteSettingsProvider);
@@ -63,7 +64,7 @@ class _SectionSettingsScreenState extends ConsumerState<SectionSettingsScreen> {
                 title: 'Choose what students see',
                 subtitle:
                     'These settings apply to the app and the connected website.',
-                icon: Icons.toggle_on_rounded,
+                icon: Iconsax.toggle_on_copy,
               ),
               const Gap(HSpace.lg),
               if (!loaded.hasValue && loaded.isLoading) const SkeletonList(),

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -306,7 +307,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                     );
                     if (picked != null && c.mounted) set(() => time = picked);
                   },
-                  icon: const Icon(Icons.schedule_rounded, size: 18),
+                  icon: const Icon(Iconsax.clock_copy, size: 18),
                   label: Text(time.format(c)),
                 ),
                 DropdownButtonFormField<int>(
@@ -343,7 +344,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                         tooltip: 'Choose ${v.toRadixString(16)}',
                         onPressed: () => set(() => color = v),
                         icon: Icon(
-                          color == v ? Icons.check_circle : Icons.circle,
+                          color == v ? Iconsax.tick_circle_copy : Icons.circle,
                           color: Color(v),
                         ),
                       ),
@@ -418,7 +419,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
           title: const Text('Study calendar'),
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const Icon(Iconsax.arrow_left_2_copy),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go('/home'),
           ),
@@ -459,7 +460,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                 ),
                 TextButton.icon(
                   onPressed: () => edit(),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(Iconsax.add_copy, size: 18),
                   label: const Text('Add event'),
                 ),
               ],
@@ -478,8 +479,8 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                   onTap: () => edit(e),
                   leading: Icon(
                     e.kind == 'Exam'
-                        ? Icons.school_outlined
-                        : Icons.event_note_rounded,
+                        ? Iconsax.teacher_copy
+                        : Iconsax.calendar_tick_copy,
                     color: Color(e.color),
                   ),
                   title: Text(
@@ -492,7 +493,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                   trailing: IconButton(
                     tooltip: 'Delete event',
                     onPressed: () => ref.read(calendarProvider).remove(e.id),
-                    icon: const Icon(Icons.delete_outline_rounded),
+                    icon: const Icon(Iconsax.trash_copy),
                   ),
                 ),
               ),

@@ -1,4 +1,5 @@
 // ignore_for_file: prefer_interpolation_to_compose_strings
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../../core/widgets/workspace_icons.dart';
 import '../../core/widgets/surfaces.dart';
@@ -32,7 +33,7 @@ class HomeStudyTracker extends ConsumerWidget {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.timer_outlined, size: 21),
+                  Icon(Iconsax.timer_1_copy, size: 21),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -44,7 +45,7 @@ class HomeStudyTracker extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  Icon(Icons.arrow_outward_rounded, size: 18),
+                  Icon(Iconsax.export_3_copy, size: 18),
                 ],
               ),
               const SizedBox(height: 10),
@@ -135,7 +136,7 @@ class StudyProgressScreen extends ConsumerWidget {
           title: const Text('Study progress'),
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const Icon(Iconsax.arrow_left_2_copy),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go('/home'),
           ),
@@ -221,7 +222,7 @@ class StudyProgressScreen extends ConsumerWidget {
                       ? board?.status ?? 'Checking overall ranking…'
                       : '#${rank.rank} · ${rank.minutes} study min · ${rank.points} rank points',
                 ),
-                trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
+                trailing: const Icon(Iconsax.arrow_right_3_copy, size: 18),
               ),
             ),
             section(
@@ -333,7 +334,7 @@ class StudyProgressScreen extends ConsumerWidget {
                       trailing: IconButton(
                         tooltip: 'Delete',
                         onPressed: () => p.deleteTask(task.id),
-                        icon: const Icon(Icons.close_rounded, size: 18),
+                        icon: const Icon(Iconsax.close_circle_copy, size: 18),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -342,16 +343,13 @@ class StudyProgressScreen extends ConsumerWidget {
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => showStudyForm(context, p),
-                        icon: const Icon(Icons.add, size: 18),
+                        icon: const Icon(Iconsax.add_copy, size: 18),
                         label: const Text('Add task'),
                       ),
                       TextButton.icon(
                         onPressed: () =>
                             showStudyForm(context, p, reminder: true),
-                        icon: const Icon(
-                          Icons.notifications_none_rounded,
-                          size: 18,
-                        ),
+                        icon: const Icon(Iconsax.notification_copy, size: 18),
                         label: const Text('Reminder'),
                       ),
                     ],

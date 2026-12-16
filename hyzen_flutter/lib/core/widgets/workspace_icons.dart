@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'display_preferences.dart';
 
@@ -50,26 +51,22 @@ class WorkspaceIcon extends StatelessWidget {
 }
 
 WorkspaceGlyph? glyphForIcon(IconData icon) {
-  if ([
-    Icons.picture_as_pdf_rounded,
-    Icons.picture_as_pdf_outlined,
-    Icons.picture_as_pdf,
-  ].contains(icon)) {
+  if (icon == Iconsax.document_1_copy) {
     return WorkspaceGlyph.pdf;
   }
-  if ([Icons.article_rounded, Icons.description_outlined].contains(icon)) {
+  if ([Iconsax.note_text_copy, Iconsax.document_text_copy].contains(icon)) {
     return WorkspaceGlyph.word;
   }
-  if (icon == Icons.slideshow_rounded) {
+  if (icon == Iconsax.monitor_copy) {
     return WorkspaceGlyph.slides;
   }
-  if ([Icons.menu_book_rounded, Icons.auto_stories_rounded].contains(icon)) {
+  if ([Iconsax.book_1_copy, Iconsax.book_1_copy].contains(icon)) {
     return WorkspaceGlyph.books;
   }
-  if (icon == Icons.quiz_rounded) {
+  if (icon == Iconsax.task_square_copy) {
     return WorkspaceGlyph.mcqs;
   }
-  if (icon == Icons.history_edu_rounded) {
+  if (icon == Iconsax.teacher_copy) {
     return WorkspaceGlyph.papers;
   }
   return null;
@@ -101,33 +98,32 @@ class ControlIcon extends StatelessWidget {
   final double size;
   final Color? color;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox.square(
-      dimension: size * UiDensity.of(context),
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          Positioned(
-            left: -(glyph.index % 4) * size * UiDensity.of(context),
-            top: -(glyph.index ~/ 4) * size * UiDensity.of(context),
-            width: size * 4 * UiDensity.of(context),
-            height: size * 4 * UiDensity.of(context),
-            child: Image.asset(
-              'assets/reference/refined-controls.png',
-              color: color,
-              colorBlendMode: BlendMode.srcIn,
-              fit: BoxFit.fill,
-              cacheWidth: 1024,
-            ),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => Icon(
+    switch (glyph) {
+      ControlGlyph.rotate => Iconsax.rotate_right_copy,
+      ControlGlyph.delete => Iconsax.trash_copy,
+      ControlGlyph.back => Iconsax.arrow_left_2_copy,
+      ControlGlyph.share => Iconsax.share_copy,
+      ControlGlyph.download => Iconsax.document_download_copy,
+      ControlGlyph.more => Iconsax.more_copy,
+      ControlGlyph.timer => Iconsax.timer_1_copy,
+      ControlGlyph.goal => Iconsax.flag_copy,
+      ControlGlyph.reminder => Iconsax.notification_copy,
+      ControlGlyph.streak => Iconsax.flash_copy,
+      ControlGlyph.chart => Iconsax.chart_2_copy,
+      ControlGlyph.pause => Iconsax.pause_copy,
+      ControlGlyph.play => Iconsax.play_copy,
+      ControlGlyph.notes => Iconsax.note_text_copy,
+      ControlGlyph.calendar => Iconsax.calendar_1_copy,
+      ControlGlyph.trophy => Iconsax.cup_copy,
+    },
+    color: color,
+    size: size * UiDensity.of(context),
   );
 }
 
 ControlGlyph? controlGlyphForIcon(IconData icon) => switch (icon) {
-  Icons.rotate_right_rounded => ControlGlyph.rotate,
-  Icons.delete_outline_rounded => ControlGlyph.delete,
+  Iconsax.rotate_right_copy => ControlGlyph.rotate,
+  Iconsax.trash_copy => ControlGlyph.delete,
   _ => null,
 };

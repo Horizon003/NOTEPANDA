@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
@@ -146,7 +147,7 @@ class _PushCenterState extends ConsumerState<PushCenter> {
         actions: [
           IconButton(
             onPressed: busy ? null : load,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Iconsax.refresh_copy),
           ),
         ],
       ),
@@ -243,7 +244,7 @@ class _PushCenterState extends ConsumerState<PushCenter> {
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: busy ? null : send,
-            icon: const Icon(Icons.send_outlined),
+            icon: const Icon(Iconsax.send_2_copy),
             label: Text(busy ? 'Sending…' : 'Preview and send'),
           ),
           if (error != null) SelectableText(error!),
@@ -256,7 +257,7 @@ class _PushCenterState extends ConsumerState<PushCenter> {
               subtitle: Text('${item['state']} · ${item['created_at']}'),
               trailing: IconButton(
                 tooltip: 'Check provider status',
-                icon: const Icon(Icons.info_outline),
+                icon: const Icon(Iconsax.info_circle_copy),
                 onPressed: () async {
                   try {
                     final status = await PushApi.call(

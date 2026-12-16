@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,7 +71,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         if (all.length > 1)
           PopupMenuButton<_Sort>(
             tooltip: 'Sort',
-            icon: const Icon(Icons.sort_rounded),
+            icon: const Icon(Iconsax.sort_copy),
             initialValue: _sort,
             onSelected: (s) => setState(() => _sort = s),
             itemBuilder: (_) => const [
@@ -126,7 +127,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               ],
               if (empty) ...[
                 EmptyState(
-                  icon: Icons.cloud_download_outlined,
+                  icon: Iconsax.cloud_change_copy,
                   title: 'No downloads yet',
                   message: 'Open any file and tap “Save offline”.',
                   action: HButton(
@@ -137,10 +138,10 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               ],
               if (list.isEmpty && opened.isEmpty && !empty)
                 EmptyState(
-                  icon: Icons.cloud_download_outlined,
+                  icon: Iconsax.cloud_change_copy,
                   title: 'No matches',
                   action: TextButton.icon(
-                    icon: const Icon(Icons.restart_alt_rounded),
+                    icon: const Icon(Iconsax.refresh_left_square_copy),
                     label: const Text('Reset search and filters'),
                     onPressed: () => setState(() {
                       _q = '';
@@ -160,7 +161,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 const Gap(HSpace.sm),
                 for (final item in opened)
                   ResourceTile(
-                    icon: Icons.picture_as_pdf_outlined,
+                    icon: Iconsax.document_1_copy,
                     color: t.colorScheme.primary,
                     title: item.title,
                     subtitle:
@@ -177,7 +178,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     },
                     trailing: IconButton(
                       tooltip: 'Delete imported file',
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Iconsax.trash_copy),
                       onPressed: () async {
                         if (await confirmDialog(
                           context,
@@ -211,7 +212,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       await ref.read(downloadsProvider.notifier).removeAll();
                     }
                   },
-                  icon: const Icon(Icons.delete_sweep_rounded),
+                  icon: const Icon(Iconsax.trash_copy),
                   label: Text(
                     'Delete all local copies',
                     style: t.textTheme.labelLarge?.copyWith(
@@ -240,7 +241,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.history_rounded),
+                  icon: const Icon(Iconsax.clock_copy),
                   label: const Text('Clear reader history'),
                 ),
             ],
@@ -312,7 +313,7 @@ class _DownloadRow extends ConsumerWidget {
           : resume,
       trailing: PopupMenuButton<String>(
         tooltip: 'Download options',
-        icon: const Icon(Icons.more_vert_rounded),
+        icon: const Icon(Iconsax.more_circle_copy),
         itemBuilder: (_) => [
           if (downloading)
             const PopupMenuItem(value: 'pause', child: Text('Pause')),

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,26 +14,26 @@ class SectionsButton extends ConsumerWidget {
   ) => FloatingActionButton.small(
     heroTag: null,
     tooltip: 'Sections',
-    child: const Icon(Icons.chevron_left_rounded),
+    child: const Icon(Iconsax.arrow_left_2_copy),
     onPressed: () {
       final router = GoRouter.of(context);
       final settings = ref.read(siteSettingsProvider);
       final entries = <(String, IconData, String, String?)>[
-        ('Home', Icons.home_rounded, '/home', null),
-        ('Study', Icons.school_rounded, '/study', null),
-        ('Search', Icons.search_rounded, '/search', null),
-        ('Notes', Icons.menu_book_rounded, '/study/notes', 'notes'),
-        ('MCQs', Icons.quiz_rounded, '/study/mcqs', 'mcqs'),
-        ('Books', Icons.auto_stories_rounded, '/study/special', 'special'),
-        ('Past papers', Icons.assignment_rounded, '/study/papers', 'papers'),
-        ('Lectures', Icons.play_circle_rounded, '/lectures', 'lectures'),
-        ('Office Workspace', Icons.picture_as_pdf_rounded, '/pdf-studio', null),
-        ('Downloads', Icons.download_done_rounded, '/downloads', null),
-        ('Shop', Icons.shopping_bag_rounded, '/shop', 'shop'),
-        ('Profile', Icons.person_rounded, '/profile', null),
+        ('Home', Iconsax.home_2_copy, '/home', null),
+        ('Study', Iconsax.teacher_copy, '/study', null),
+        ('Search', Iconsax.search_normal_1_copy, '/search', null),
+        ('Notes', Iconsax.book_1_copy, '/study/notes', 'notes'),
+        ('MCQs', Iconsax.task_square_copy, '/study/mcqs', 'mcqs'),
+        ('Books', Iconsax.book_1_copy, '/study/special', 'special'),
+        ('Past papers', Iconsax.clipboard_text_copy, '/study/papers', 'papers'),
+        ('Lectures', Iconsax.play_circle_copy, '/lectures', 'lectures'),
+        ('Office Workspace', Iconsax.document_1_copy, '/pdf-studio', null),
+        ('Downloads', Iconsax.archive_tick_copy, '/downloads', null),
+        ('Shop', Iconsax.bag_2_copy, '/shop', 'shop'),
+        ('Profile', Iconsax.user_copy, '/profile', null),
         if (ref.read(isAdminProvider))
-          ('Admin', Icons.dashboard_rounded, '/admin', null),
-        ('Settings', Icons.settings_rounded, '/settings', null),
+          ('Admin', Iconsax.element_3_copy, '/admin', null),
+        ('Settings', Iconsax.setting_2_copy, '/settings', null),
       ].where((d) => d.$4 == null || settings.sectionEnabled(d.$4!)).toList();
       showGeneralDialog<void>(
         context: context,
@@ -63,7 +64,7 @@ class SectionsButton extends ConsumerWidget {
                         title: const Text('Sections'),
                         trailing: IconButton(
                           tooltip: 'Close',
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const Icon(Iconsax.close_circle_copy),
                           onPressed: () => Navigator.pop(c),
                         ),
                       ),
@@ -96,7 +97,7 @@ class SectionsButton extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               trailing: const Icon(
-                                Icons.chevron_right_rounded,
+                                Iconsax.arrow_right_3_copy,
                                 size: 18,
                               ),
                               onTap: () {

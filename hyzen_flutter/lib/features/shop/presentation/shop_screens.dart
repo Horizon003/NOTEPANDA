@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +28,7 @@ class _CartButton extends ConsumerWidget {
       icon: Badge(
         isLabelVisible: n > 0,
         label: Text('$n'),
-        child: const Icon(Icons.shopping_bag_outlined),
+        child: const Icon(Iconsax.bag_2_copy),
       ),
     );
   }
@@ -171,14 +172,14 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         else if (list.isEmpty)
           SliverToBoxAdapter(
             child: EmptyState(
-              icon: Icons.inventory_2_outlined,
+              icon: Iconsax.box_copy,
               title: products.isEmpty
                   ? 'No products yet'
                   : 'No matching products',
               action: products.isEmpty
                   ? null
                   : TextButton.icon(
-                      icon: const Icon(Icons.restart_alt_rounded),
+                      icon: const Icon(Iconsax.refresh_left_square_copy),
                       label: const Text('Reset search and filters'),
                       onPressed: () => setState(() {
                         _searchGeneration++;
@@ -268,7 +269,7 @@ class _ProductCard extends ConsumerWidget {
                 p.image,
                 width: double.infinity,
                 radius: (radius - 4).clamp(0, 40).toDouble(),
-                icon: Icons.medication_rounded,
+                icon: Iconsax.health_copy,
               ),
             ),
             const Gap(8),
@@ -340,7 +341,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
       return const Scaffold(
         appBar: HTopBar(title: 'Product'),
         body: EmptyState(
-          icon: Icons.inventory_2_outlined,
+          icon: Iconsax.box_copy,
           title: 'Product not available',
         ),
       );
@@ -464,7 +465,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                         onPressed: _qty > 1
                             ? () => setState(() => _qty--)
                             : null,
-                        icon: const Icon(Icons.remove_rounded),
+                        icon: const Icon(Iconsax.minus_copy),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -474,7 +475,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                         onPressed: _qty < avail
                             ? () => setState(() => _qty++)
                             : null,
-                        icon: const Icon(Icons.add_rounded),
+                        icon: const Icon(Iconsax.add_copy),
                       ),
                     ],
                   ),
@@ -495,7 +496,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
             label: avail <= 0
                 ? 'Out of stock'
                 : 'Add to cart \u00b7 ${money(p.price * _qty)}',
-            icon: Icons.add_shopping_cart_rounded,
+            icon: Iconsax.shopping_cart_copy,
             onPressed: avail <= 0
                 ? null
                 : () {
@@ -551,7 +552,7 @@ class CartScreen extends ConsumerWidget {
             children: [
               if (cart.isEmpty)
                 EmptyState(
-                  icon: Icons.shopping_bag_outlined,
+                  icon: Iconsax.bag_2_copy,
                   title: 'Your cart is empty',
                   action: HButton(
                     label: 'Browse shop',
@@ -586,20 +587,20 @@ class CartScreen extends ConsumerWidget {
                           onPressed: () => ref
                               .read(cartProvider.notifier)
                               .setQty(i, i.qty - 1),
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
+                          icon: const Icon(Iconsax.minus_cirlce_copy),
                         ),
                         Text('${i.qty}', style: t.textTheme.titleMedium),
                         IconButton(
                           onPressed: () => ref
                               .read(cartProvider.notifier)
                               .setQty(i, i.qty + 1),
-                          icon: const Icon(Icons.add_circle_outline_rounded),
+                          icon: const Icon(Iconsax.add_circle_copy),
                         ),
                         IconButton(
                           tooltip: 'Remove',
                           onPressed: () =>
                               ref.read(cartProvider.notifier).remove(i),
-                          icon: const Icon(Icons.delete_outline_rounded),
+                          icon: const Icon(Iconsax.trash_copy),
                         ),
                       ],
                     ),
@@ -623,7 +624,7 @@ class CartScreen extends ConsumerWidget {
                 const Gap(HSpace.md),
                 HButton(
                   label: 'Checkout',
-                  icon: Icons.lock_rounded,
+                  icon: Iconsax.lock_copy,
                   onPressed: () => context.push('/checkout'),
                 ),
               ],
@@ -1012,13 +1013,13 @@ class MyOrdersScreen extends ConsumerWidget {
             children: [
               if (orders.isEmpty)
                 const EmptyState(
-                  icon: Icons.receipt_long_outlined,
+                  icon: Iconsax.receipt_item_copy,
                   title: 'No orders yet',
                   message: 'Orders you place will appear here.',
                 ),
               for (final o in orders)
                 ResourceTile(
-                  icon: Icons.receipt_long_rounded,
+                  icon: Iconsax.receipt_item_copy,
                   color: HColors.info,
                   eyebrow: '${o['status']} \u00b7 ${o['payment']}',
                   title: '${o['orderNumber']}',

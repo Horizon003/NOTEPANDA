@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import '../../study_progress/document_study_scope.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -466,7 +468,7 @@ class _StudioAnnotationScreenState
             SoftPillItem(
               icon: PandaIcon(moreSelected ? _tool.icon : PandaMark.more),
               shortLabel: moreSelected ? _tool.label : 'More',
-              onTap: () => showModalBottomSheet<void>(
+              onTap: () => showGlassSheet<void>(
                 context: context,
                 showDragHandle: true,
                 isScrollControlled: true,
@@ -698,7 +700,16 @@ class _StudioAnnotationScreenState
                                 Image.memory(image.bytes, fit: BoxFit.fill),
                                 CustomPaint(
                                   painter: _MarksPainter(
-                                    _marks,
+                                    _selected == null
+                                        ? _marks
+                                        : [
+                                            for (final (index, mark)
+                                                in _marks.indexed)
+                                              if (index == _selected)
+                                                {...mark, 'stroke': _stroke}
+                                              else
+                                                mark,
+                                          ],
                                     _pending,
                                     _tool,
                                     _color,
@@ -726,7 +737,7 @@ class _StudioAnnotationScreenState
                           _page--;
                           _showPage();
                         },
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Icon(Iconsax.arrow_left_2_copy),
                 ),
                 Expanded(
                   child: Text(
@@ -743,7 +754,7 @@ class _StudioAnnotationScreenState
                           _page++;
                           _showPage();
                         },
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Icon(Iconsax.arrow_right_3_copy),
                 ),
               ],
             ),

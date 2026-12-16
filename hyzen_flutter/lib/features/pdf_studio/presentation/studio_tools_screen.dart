@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -285,7 +287,7 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
           expectedPages: expectedPages,
         );
     if (!mounted) return;
-    final destination = await showModalBottomSheet<String>(
+    final destination = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -295,22 +297,22 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
           shrinkWrap: true,
           children: [
             ListTile(
-              leading: const Icon(Icons.check_circle_rounded),
+              leading: const Icon(Iconsax.tick_circle_copy),
               title: Text('Saved: ${item.displayName}'),
               subtitle: const Text('Copy saved to Workspace'),
             ),
             ListTile(
-              leading: const Icon(Icons.save_alt_rounded),
+              leading: const Icon(Iconsax.document_download_copy),
               title: const Text('Save As on device'),
               onTap: () => Navigator.pop(c, 'device'),
             ),
             ListTile(
-              leading: const Icon(Icons.ios_share_rounded),
+              leading: const Icon(Iconsax.share_copy),
               title: const Text('Share file'),
               onTap: () => Navigator.pop(c, 'share'),
             ),
             ListTile(
-              leading: const Icon(Icons.menu_book_rounded),
+              leading: const Icon(Iconsax.book_1_copy),
               title: const Text('Open file'),
               onTap: () => Navigator.pop(c, 'open'),
             ),

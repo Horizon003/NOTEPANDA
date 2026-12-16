@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'dart:typed_data';
 import '../../../core/widgets/workspace_icons.dart';
 import '../../../core/widgets/panda_icon.dart';
@@ -18,8 +19,8 @@ import '../data/studio_file_item.dart';
 /// Neutral document surfaces matching the home and study hierarchy.
 class OfficeColors {
   OfficeColors._();
-  static const blue = Color(0xFF737373);
-  static const navy = Color(0xFF333333);
+  static const blue = Color(0xFF5E4BA3);
+  static const navy = Color(0xFF302A49);
   static bool dark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
   static Color canvas(BuildContext c) =>
       Theme.of(c).colorScheme.surfaceContainer;
@@ -405,7 +406,7 @@ class _OfficeFileThumbnailState extends State<OfficeFileThumbnail> {
 
 /// Rounded bottom sheet chrome shared by the Office sheets.
 Future<T?> showOfficeSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(
+    showGlassSheet<T>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,

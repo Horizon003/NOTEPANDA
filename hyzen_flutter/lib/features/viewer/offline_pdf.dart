@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import '../study_progress/document_study_scope.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -146,7 +148,7 @@ class _OfflinePdfState extends State<OfflinePdf> {
 
   Future<void> _showPages() async {
     if (!_ready) return;
-    await showModalBottomSheet<void>(
+    await showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -180,7 +182,7 @@ class _OfflinePdfState extends State<OfflinePdf> {
                           Expanded(
                             child: widget.path.isEmpty
                                 ? const Icon(
-                                    Icons.description_outlined,
+                                    Iconsax.document_text_copy,
                                     size: 40,
                                   )
                                 : StudioPageThumbnail(
@@ -406,7 +408,7 @@ class _OfflinePdfState extends State<OfflinePdf> {
                     onPressed: searcher.matches.isEmpty
                         ? null
                         : () => searcher.goToPrevMatch(),
-                    icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                    icon: const Icon(Iconsax.arrow_up_2_copy),
                   ),
                 if (_searchOpen)
                   IconButton(
@@ -414,7 +416,7 @@ class _OfflinePdfState extends State<OfflinePdf> {
                     onPressed: searcher.matches.isEmpty
                         ? null
                         : () => searcher.goToNextMatch(),
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                    icon: const Icon(Iconsax.arrow_down_1_copy),
                   ),
                 IconButton(
                   tooltip: _searchOpen ? 'Close search' : 'Search PDF',
@@ -426,7 +428,9 @@ class _OfflinePdfState extends State<OfflinePdf> {
                     }
                   }),
                   icon: Icon(
-                    _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+                    _searchOpen
+                        ? Iconsax.close_circle_copy
+                        : Iconsax.search_normal_1_copy,
                   ),
                 ),
               ],

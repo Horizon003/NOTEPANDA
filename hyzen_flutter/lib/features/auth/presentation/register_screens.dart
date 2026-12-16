@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -211,7 +212,7 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.add_a_photo_outlined),
+                        : const Icon(Iconsax.camera_copy),
                     label: const Text('Use gallery photo (optional)'),
                   ),
                 ],
@@ -229,7 +230,7 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
                   : null,
               decoration: InputDecoration(
                 labelText: 'Full name',
-                prefixIcon: const Icon(Icons.person_outline_rounded),
+                prefixIcon: const Icon(Iconsax.user_copy),
                 errorText: _errors['fullName'],
               ),
             ),
@@ -287,7 +288,7 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
             const SizedBox(height: HSpace.lg),
             PickerField(
               label: 'City',
-              icon: Icons.location_city_rounded,
+              icon: Iconsax.buildings_copy,
               value: d.city,
               errorText: _errors['city'],
               onTap: _pickCity,
@@ -328,7 +329,7 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
             const SizedBox(height: HSpace.xxl),
             HButton(
               label: 'Continue',
-              icon: Icons.arrow_forward_rounded,
+              icon: Iconsax.arrow_right_3_copy,
               onPressed: _next,
             ),
             const SizedBox(height: HSpace.sm),
@@ -447,7 +448,7 @@ class _RegisterAcademicState extends ConsumerState<RegisterAcademicScreen> {
                   : null,
               decoration: InputDecoration(
                 labelText: 'College / University name',
-                prefixIcon: const Icon(Icons.school_outlined),
+                prefixIcon: const Icon(Iconsax.teacher_copy),
                 errorText: _errors['institutionName'],
               ),
             ),
@@ -487,7 +488,7 @@ class _RegisterAcademicState extends ConsumerState<RegisterAcademicScreen> {
                         const SizedBox(height: HSpace.lg),
                         PickerField(
                           label: 'Affiliated university',
-                          icon: Icons.account_balance_outlined,
+                          icon: Iconsax.bank_copy,
                           value: _uniLabel(d.universityId),
                           errorText: _errors['universityId'],
                           onTap: _pickUni,
@@ -520,14 +521,14 @@ class _RegisterAcademicState extends ConsumerState<RegisterAcademicScreen> {
               textInputAction: TextInputAction.done,
               decoration: const InputDecoration(
                 labelText: 'Roll number (optional)',
-                prefixIcon: Icon(Icons.badge_outlined),
+                prefixIcon: Icon(Iconsax.user_tag_copy),
                 helperText: 'You can leave this blank.',
               ),
             ),
             const SizedBox(height: HSpace.xxl),
             HButton(
               label: 'Continue',
-              icon: Icons.arrow_forward_rounded,
+              icon: Iconsax.arrow_right_3_copy,
               onPressed: _next,
             ),
           ],
@@ -635,10 +636,7 @@ class _RegisterCredentialsState
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        color: HColors.error,
-                      ),
+                      const Icon(Iconsax.danger_copy, color: HColors.error),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -665,7 +663,7 @@ class _RegisterCredentialsState
                 onSubmitted: (_) => _pwFocus.requestFocus(),
                 decoration: InputDecoration(
                   labelText: 'Email address',
-                  prefixIcon: const Icon(Icons.alternate_email_rounded),
+                  prefixIcon: const Icon(Iconsax.sms_copy),
                   errorText: _errors['email'],
                 ),
               ),
@@ -824,18 +822,18 @@ class RegisterSuccessScreen extends ConsumerWidget {
                       child: Column(
                         children: [
                           row(
-                            Icons.workspace_premium_outlined,
+                            Iconsax.medal_star_copy,
                             'Professional year',
                             ReferenceData.yearLabel(p.professionalYear),
                           ),
                           row(
-                            Icons.school_outlined,
+                            Iconsax.teacher_copy,
                             'Institution',
                             p.institutionName,
                           ),
                           if (p.affiliationDisplay != null)
                             row(
-                              Icons.account_balance_outlined,
+                              Iconsax.bank_copy,
                               'Affiliated university',
                               p.affiliationDisplay!,
                             ),
@@ -845,7 +843,7 @@ class RegisterSuccessScreen extends ConsumerWidget {
                   const SizedBox(height: HSpace.xxl),
                   HButton(
                     label: 'Start learning',
-                    icon: Icons.arrow_forward_rounded,
+                    icon: Iconsax.arrow_right_3_copy,
                     onPressed: () {
                       ref.read(registrationProvider.notifier).reset();
                       context.go('/home');

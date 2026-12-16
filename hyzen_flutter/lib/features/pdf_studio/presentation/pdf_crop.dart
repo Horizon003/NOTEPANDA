@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../data/studio_pdf_engine.dart';
@@ -22,7 +23,7 @@ Future<Rect?> cropStudioPage(BuildContext context, StudioPage page) async {
                     IconButton(
                       tooltip: 'Cancel crop',
                       onPressed: () => Navigator.pop(dialog),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(Iconsax.close_circle_copy),
                     ),
                     Expanded(
                       child: Text(

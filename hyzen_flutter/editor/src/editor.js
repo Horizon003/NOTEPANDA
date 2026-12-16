@@ -125,6 +125,7 @@ export class Session {
   }
   status(text) {
     this.stateLabel.textContent = text
+    this.stateLabel.classList.toggle('saving', text === 'Saving…')
     this.stateLabel.classList.toggle('danger', text === 'Retry save')
     this.nameButton.setAttribute('aria-label', this.title + ' · ' + text + '. Rename file')
   }
@@ -259,6 +260,8 @@ export class Session {
     this.viewBar = el('div', 'view-bar', app)
     this.positionLabel = button('Go to page', () => this.goToPage(), '', 'position', false)
     this.zoomLabel = button('Reset zoom', () => this.setZoom(1), '', 'zoom-label', false)
+    this.zoomLabel.setAttribute('aria-description', 'Drag horizontally to adjust zoom. Tap to reset.')
+    this.enableZoomScrub()
     this.viewBar.append(
       this.positionLabel,
       button('Zoom out', () => this.setZoom(this.zoom / 1.22), 'minus'),
@@ -324,6 +327,44 @@ export class Session {
     if (!result) return
     if (this.word) this.viewport.scrollTop = (Number(result) - 1) * this.objectOffset * this.zoom
     else this.selectSlide(Number(result) - 1)
+  }
+
+  enableZoomScrub() {
+    const label = this.zoomLabel
+    let start = null
+    let scrubbed = false
+    label.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return
+      start = { id: event.pointerId, x: event.clientX, zoom: this.zoom }
+      scrubbed = false
+      label.setPointerCapture(event.pointerId)
+    }
+    label.onpointermove = (event) => {
+      if (start?.id !== event.pointerId) return
+      const delta = event.clientX - start.x
+      if (!scrubbed && Math.abs(delta) < 5) return
+      scrubbed = true
+      label.classList.add('scrubbing')
+      this.setZoom(start.zoom * Math.pow(2, delta / 72))
+    }
+    // Android can suppress the click after a quick touch scrub. Handle a
+    // stationary touch here as well as keyboard and mouse clicks below.
+    label.onpointerup = (event) => {
+      if (start?.id === event.pointerId && event.pointerType === 'touch' && !scrubbed) {
+        this.setZoom(1)
+        scrubbed = true
+      }
+    }
+    label.onlostpointercapture = (event) => {
+      if (start?.id !== event.pointerId) return
+      start = null
+      label.classList.remove('scrubbing')
+    }
+    // A drag can produce a synthetic click on release. Preserve keyboard reset.
+    label.addEventListener('click', (event) => {
+      if (scrubbed && event.detail) event.stopImmediatePropagation()
+      scrubbed = false
+    }, true)
   }
 
   fitView() {

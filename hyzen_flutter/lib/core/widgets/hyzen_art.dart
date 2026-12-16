@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 
@@ -59,7 +60,9 @@ class HyzenArt extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(9),
                   child: Icon(
-                    studying ? Icons.menu_book_rounded : Icons.download_rounded,
+                    studying
+                        ? Iconsax.book_1_copy
+                        : Iconsax.document_download_copy,
                     size: 24,
                     color: t.colorScheme.onSurface,
                   ),
@@ -176,7 +179,7 @@ class HyzenBanner extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward_rounded, size: 18),
+                        const Icon(Iconsax.arrow_right_3_copy, size: 18),
                       ],
                     ),
                   ),

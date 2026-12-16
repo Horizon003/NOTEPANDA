@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,7 +71,7 @@ Future<List<StudioFileItem>> pickWorkspaceInputs(
   bool multiple = false,
   String? title,
 }) async {
-  final phone = await showModalBottomSheet<bool>(
+  final phone = await showGlassSheet<bool>(
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
@@ -144,7 +145,7 @@ Future<List<StudioFileItem>> pickWorkspaceInputs(
         .read(pdfStudioHistoryProvider)
         .where((f) => kind.accepts(f.internalFilePath))
         .toList();
-    final result = await showModalBottomSheet<List<StudioFileItem>>(
+    final result = await showGlassSheet<List<StudioFileItem>>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,

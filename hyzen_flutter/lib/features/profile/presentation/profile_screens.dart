@@ -1,3 +1,6 @@
+import '../../study_progress/study_tracker.dart';
+import '../../../core/widgets/surfaces.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/reward_art.dart';
 import 'dart:async';
@@ -53,101 +56,123 @@ Future<void> logout(BuildContext context, WidgetRef ref) async {
 }
 
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key, this.onClose, this.onNavigate});
-  final VoidCallback? onClose;
-  final ValueChanged<String>? onNavigate;
-
+  const ProfileScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).valueOrNull;
     final p = ref.watch(profileProvider).valueOrNull;
-    final admin = ref.watch(isAdminProvider);
-    final name = _accountName(p, user?.displayName, admin);
-    void go(String path) {
-      if (onNavigate != null) {
-        onNavigate!(path);
-      } else {
-        context.open(path);
-      }
-    }
-
+    final name = _accountName(p, user?.displayName, ref.watch(isAdminProvider));
+    final rewards = ref.watch(rewardProvider);
+    final stats = ref.watch(studyTrackerProvider);
     return AccountPage(
-      title: 'Account',
-      close: true,
-      onBack: onClose ?? () => _accountBack(context),
+      title: 'Profile',
+      onBack: () => _accountBack(context),
+      action: IconButton.filledTonal(
+        tooltip: 'Settings',
+        onPressed: () => context.open('/settings'),
+        icon: const Icon(Iconsax.setting_2_copy),
+      ),
       onRefresh: () async {
         ref.invalidate(profileProvider);
         await ref.read(profileProvider.future);
       },
       children: [
-        AccountProfileCard(
-          badges: ref.watch(rewardProvider).badges.isEmpty
-              ? null
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final day in ref.watch(rewardProvider).badges.take(3))
-                      RewardArt(10 + rewardMilestones.indexOf(day), size: 18),
-                  ],
+        HEntrance(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: AccountStyle.isDark(context)
+                    ? const [Color(0xff382f54), Color(0xff262333)]
+                    : const [
+                        Color(0xffdcd4ff),
+                        Color(0xfff7e5f4),
+                        Color(0xffe2ecff),
+                      ],
+              ),
+              boxShadow: HShadow.lifted,
+            ),
+            child: Column(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(width: 3, color: Colors.white70),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: AccountAvatar(
+                      photoUrl: ProfileAvatar.resolveUrl(
+                        p?.photoUrl,
+                        user?.photoURL,
+                      ),
+                      fallback: name,
+                      radius: 43,
+                    ),
+                  ),
                 ),
-          name: name,
-          subtitle: p?.rollNumber?.isNotEmpty == true
-              ? 'Account info · ${p!.rollNumber}'
-              : 'Account info',
-          photoUrl: ProfileAvatar.resolveUrl(p?.photoUrl, user?.photoURL),
-          onTap: () => go('/profile/info'),
-        ),
-        const SizedBox(height: 22),
-        SettingsCard(
-          raised: true,
-          children: [
-            SettingsRow(title: 'Settings', onTap: () => go('/settings')),
-          ],
-        ),
-        const SizedBox(height: 20),
-        SettingsCard(
-          raised: true,
-          children: [
-            SettingsRow(title: 'My orders', onTap: () => go('/orders')),
-            SettingsRow(title: 'Downloads', onTap: () => go('/downloads')),
-          ],
-        ),
-        if (admin) ...[
-          const SizedBox(height: 20),
-          SettingsCard(
-            raised: true,
-            children: [
-              SettingsRow(title: 'Admin dashboard', onTap: () => go('/admin')),
-            ],
+                const SizedBox(height: 14),
+                Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                if (p != null)
+                  Text(
+                    ReferenceData.yearLabel(p.professionalYear),
+                    textAlign: TextAlign.center,
+                  ),
+                if (rewards.badges.isNotEmpty)
+                  Wrap(
+                    children: [
+                      for (final day in rewards.badges.take(5))
+                        RewardArt(10 + rewardMilestones.indexOf(day), size: 28),
+                    ],
+                  ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  icon: const Icon(Iconsax.edit_2_copy, size: 18),
+                  label: const Text('Edit profile'),
+                  onPressed: () => context.open('/profile/edit'),
+                ),
+              ],
+            ),
           ),
-        ],
-        const SizedBox(height: 20),
+        ),
+        const AccountSectionHeader('Study activity'),
         SettingsCard(
-          raised: true,
           children: [
-            SettingsRow(title: 'Contact us', onTap: () => go('/contact')),
             SettingsRow(
-              title: 'About',
-              value: ref.watch(appVersionProvider).valueOrNull,
-              onTap: () => go('/about'),
+              title: 'This week',
+              value:
+                  '${stats.weekSeconds ~/ 3600}h ${stats.weekSeconds ~/ 60 % 60}m',
+              onTap: () => context.push('/study-progress'),
+            ),
+            SettingsRow(
+              title: 'Streak',
+              value: rewards.streak == 1 ? '1 day' : '${rewards.streak} days',
+              onTap: () => context.push('/study-streak'),
             ),
           ],
         ),
-        const SizedBox(height: 22),
-        RoundedPrimaryButton(
-          label: 'Edit profile',
-          onPressed: () => go('/profile/edit'),
-        ),
-        const SizedBox(height: 22),
-        // Keep the existing admin-managed promotions and shop/offline links.
-        const ProfilePromotions(),
-        const SizedBox(height: 22),
-        DestructiveActionButton(
-          label: 'Log out',
-          onPressed: () async {
-            // The dialog and route change use the sheet's still-mounted context.
-            await logout(context, ref);
-          },
+        const AccountSectionHeader('My details'),
+        SettingsCard(
+          children: [
+            SettingsRow(
+              title: 'Account info',
+              value: p?.rollNumber,
+              onTap: () => context.open('/profile/info'),
+            ),
+            if (p != null)
+              SettingsRow(
+                title: 'Institution',
+                value: p.institutionName,
+                onTap: () => context.open('/profile/edit'),
+              ),
+          ],
         ),
       ],
     );
@@ -441,7 +466,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       return const Scaffold(
         appBar: HTopBar(title: 'Edit profile'),
         body: EmptyState(
-          icon: Icons.person_off_rounded,
+          icon: Iconsax.profile_delete_copy,
           title: 'Profile unavailable',
         ),
       );
@@ -520,7 +545,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.add_a_photo_outlined),
+                            : const Icon(Iconsax.camera_copy),
                         label: const Text('Change profile photo'),
                       ),
                     ],
@@ -556,7 +581,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       PickerField(
                         label: 'City',
                         value: _city,
-                        icon: Icons.location_city_rounded,
+                        icon: Iconsax.buildings_copy,
                         onTap: () async {
                           final v = await showSearchablePicker<String>(
                             context: context,
@@ -803,12 +828,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: 'Search settings',
-            prefixIcon: const Icon(Icons.search_rounded),
+            prefixIcon: const Icon(Iconsax.search_normal_1_copy),
             suffixIcon: _search.text.isEmpty
                 ? null
                 : IconButton(
                     tooltip: 'Clear search',
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(Iconsax.close_circle_copy),
                     onPressed: () => setState(_search.clear),
                   ),
           ),
@@ -940,6 +965,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ],
+        if (_matches('orders downloads contact admin dashboard')) ...[
+          const AccountSectionHeader('Account & support'),
+          SettingsCard(
+            children: [
+              SettingsRow(
+                title: 'My orders',
+                onTap: () => context.push('/orders'),
+              ),
+              SettingsRow(
+                title: 'Downloads',
+                onTap: () => context.open('/downloads'),
+              ),
+              if (ref.watch(isAdminProvider))
+                SettingsRow(
+                  title: 'Admin dashboard',
+                  onTap: () => context.push('/admin'),
+                ),
+              SettingsRow(
+                title: 'Contact us',
+                onTap: () => context.push('/contact'),
+              ),
+            ],
+          ),
+        ],
+        if (_search.text.trim().isEmpty) const ProfilePromotions(),
         if (_matches('about version')) ...[
           const SizedBox(height: 22),
           SettingsCard(

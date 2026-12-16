@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
@@ -17,7 +19,7 @@ Future<T?> showSearchablePicker<T>({
   T? selected,
   String hint = 'Search',
 }) {
-  return showModalBottomSheet<T>(
+  return showGlassSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -87,7 +89,7 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: widget.hint,
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const Icon(Iconsax.search_normal_1_copy),
                 ),
                 onChanged: (v) => setState(() => _q = v),
               ),
@@ -114,7 +116,7 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
                               : Text(o.subtitle!, style: t.textTheme.bodySmall),
                           trailing: sel
                               ? Icon(
-                                  Icons.check_circle_rounded,
+                                  Iconsax.tick_circle_copy,
                                   color: t.colorScheme.primary,
                                 )
                               : null,
@@ -159,7 +161,7 @@ class PickerField extends StatelessWidget {
             labelText: label,
             errorText: errorText,
             prefixIcon: icon == null ? null : Icon(icon),
-            suffixIcon: const Icon(Icons.expand_more_rounded),
+            suffixIcon: const Icon(Iconsax.arrow_down_1_copy),
           ),
           child: Text(
             value ?? '',

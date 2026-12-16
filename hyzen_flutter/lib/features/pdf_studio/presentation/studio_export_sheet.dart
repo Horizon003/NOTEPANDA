@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -46,35 +48,23 @@ Future<void> showStudioExportSheet(
   final options = <(_Format, IconData, String)>[
     (
       _Format.original,
-      Icons.file_present,
+      Iconsax.document_copy,
       pdf ? 'Original PDF' : 'Original file',
     ),
     if (pdf) ...[
       if (marks) ...[
-        (
-          _Format.layered,
-          Icons.layers_outlined,
-          'PDF with editable annotations',
-        ),
-        (_Format.flat, Icons.draw_rounded, 'Flattened PDF copy'),
+        (_Format.layered, Iconsax.layer_copy, 'PDF with editable annotations'),
+        (_Format.flat, Iconsax.pen_tool_copy, 'Flattened PDF copy'),
       ],
-      (_Format.protected, Icons.lock_outline, 'Password-protected PDF'),
+      (_Format.protected, Iconsax.lock_copy, 'Password-protected PDF'),
       (_Format.compressed, Icons.compress_rounded, 'Smaller PDF'),
-      (
-        _Format.ocrPdf,
-        Icons.document_scanner_outlined,
-        'Make scanned PDF searchable · OCR',
-      ),
-      (
-        _Format.ocrText,
-        Icons.text_fields_rounded,
-        'Recognize scanned text · OCR',
-      ),
-      (_Format.text, Icons.text_snippet_outlined, 'Extract text · TXT'),
-      (_Format.md, Icons.notes_rounded, 'Extract text · Markdown'),
-      (_Format.docx, Icons.description_outlined, 'Text document · DOCX'),
-      (_Format.png, Icons.image_outlined, 'PNG pages · ZIP'),
-      (_Format.jpg, Icons.photo_library_outlined, 'JPG pages · ZIP'),
+      (_Format.ocrPdf, Iconsax.scan_copy, 'Make scanned PDF searchable · OCR'),
+      (_Format.ocrText, Iconsax.text_copy, 'Recognize scanned text · OCR'),
+      (_Format.text, Iconsax.document_normal_copy, 'Extract text · TXT'),
+      (_Format.md, Iconsax.note_copy, 'Extract text · Markdown'),
+      (_Format.docx, Iconsax.document_text_copy, 'Text document · DOCX'),
+      (_Format.png, Iconsax.gallery_copy, 'PNG pages · ZIP'),
+      (_Format.jpg, Iconsax.gallery_edit_copy, 'JPG pages · ZIP'),
     ],
   ];
   options.retainWhere(
@@ -89,7 +79,7 @@ Future<void> showStudioExportSheet(
       }.contains(entry.$1),
     },
   );
-  final format = await showModalBottomSheet<_Format>(
+  final format = await showGlassSheet<_Format>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -138,7 +128,7 @@ Future<void> showStudioExportSheet(
     if (chosen == null || !context.mounted) return;
     preset = chosen;
   }
-  final destination = await showModalBottomSheet<_Destination>(
+  final destination = await showGlassSheet<_Destination>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -156,9 +146,13 @@ Future<void> showStudioExportSheet(
                   ),
           ),
           for (final choice in [
-            (_Destination.studio, Icons.folder_outlined, 'Office Workspace'),
-            (_Destination.device, Icons.save_alt, 'Save As on device'),
-            (_Destination.share, Icons.share, 'Share with an app'),
+            (_Destination.studio, Iconsax.folder_copy, 'Office Workspace'),
+            (
+              _Destination.device,
+              Iconsax.document_download_copy,
+              'Save As on device',
+            ),
+            (_Destination.share, Iconsax.share_copy, 'Share with an app'),
           ])
             ListTile(
               leading: Icon(choice.$2),

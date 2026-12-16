@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../notifications/notifications_screen.dart';
@@ -12,8 +13,6 @@ import '../../core/widgets/main_dock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/widgets/profile_avatar.dart';
-import '../profile/presentation/profile_screens.dart';
-import '../profile/presentation/widgets/account_widgets.dart';
 import '../../app/safe_nav.dart';
 
 /// Authenticated shell: Material navigation with Android back handling.
@@ -85,11 +84,9 @@ class AppShell extends ConsumerWidget {
       },
       child: Scaffold(
         extendBody: true,
-        // Keep StatefulNavigationShell in one stable element. Wrapping it in
-        // an AnimatedSwitcher re-parents its internal GlobalKeys during tab
-        // changes; the shell's own route transitions and MainDock animations
-        // provide the lightweight motion without risking that framework crash.
-        body: UpdateGate(child: navigationShell),
+        body: UpdateGate(
+          child: _TabMotion(index: idx, child: navigationShell),
+        ),
         bottomNavigationBar: reader || account
             ? null
             : MainDock(
@@ -238,7 +235,7 @@ class _Bar extends StatelessWidget implements PreferredSizeWidget {
             if (showMenu)
               IconButton(
                 tooltip: 'Admin menu',
-                icon: const Icon(Icons.menu_rounded),
+                icon: const Icon(Iconsax.menu_1_copy),
                 onPressed: () => Scaffold.of(context).openDrawer(),
               )
             // The root Home page can appear poppable when another tab has a
@@ -257,7 +254,7 @@ class _Bar extends StatelessWidget implements PreferredSizeWidget {
                 Navigator.of(context).canPop())
               IconButton(
                 tooltip: 'Back',
-                icon: const Icon(Icons.arrow_back_rounded),
+                icon: const Icon(Iconsax.arrow_left_2_copy),
                 onPressed: () => context.pop(),
               )
             else
@@ -385,7 +382,7 @@ class OfflineHint extends StatelessWidget {
     child: Row(
       children: [
         Icon(
-          Icons.cloud_off_rounded,
+          Iconsax.cloud_cross_copy,
           size: 16,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
@@ -399,30 +396,50 @@ class OfflineHint extends StatelessWidget {
   );
 }
 
-/// Account sheet behind the top-right avatar (Q03 / Q15): Profile, Settings,
-/// Downloads, Orders and Notifications without adding bottom tabs.
-Future<void> showAccountMenu(BuildContext context) {
-  final router = GoRouter.of(context);
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    isScrollControlled: true,
-    useSafeArea: true,
-    clipBehavior: Clip.antiAlias,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-    ),
-    builder: (sheetContext) => FractionallySizedBox(
-      heightFactor: .96,
-      child: AccountTheme(
-        child: ProfileScreen(
-          onClose: () => Navigator.pop(sheetContext),
-          onNavigate: (path) {
-            Navigator.pop(sheetContext);
-            openRoute(router, path);
-          },
-        ),
-      ),
-    ),
+void showAccountMenu(BuildContext context) => context.open('/profile');
+
+/// Reuse the shell's navigator elements so tab histories and scroll offsets
+/// survive rapid changes. Animate only the newly visible branch.
+class _TabMotion extends StatefulWidget {
+  const _TabMotion({required this.index, required this.child});
+  final int index;
+  final Widget child;
+  @override
+  State<_TabMotion> createState() => _TabMotionState();
+}
+
+class _TabMotionState extends State<_TabMotion>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: HMotion.medium,
   );
+  @override
+  void didUpdateWidget(_TabMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index != oldWidget.index) _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (_, child) {
+        final t = reduced ? 1.0 : HMotion.curve.transform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, 10 * (1 - t)),
+          child: Opacity(opacity: .72 + .28 * t, child: child),
+        );
+      },
+    );
+  }
 }

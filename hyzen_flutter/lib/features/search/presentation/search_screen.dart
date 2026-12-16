@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../downloads/data/downloads_controller.dart';
 import '../data/search_scope.dart';
 import 'home_search.dart';
@@ -64,13 +65,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   IconData _icon(HitType t) => switch (t) {
-    HitType.subject => Icons.science_rounded,
-    HitType.section => Icons.folder_copy_rounded,
-    HitType.topic => Icons.topic_rounded,
-    HitType.file => Icons.picture_as_pdf_rounded,
-    HitType.lecture => Icons.play_circle_rounded,
-    HitType.product => Icons.shopping_bag_rounded,
-    HitType.blog => Icons.article_rounded,
+    HitType.subject => Iconsax.glass_copy,
+    HitType.section => Iconsax.folder_add_copy,
+    HitType.topic => Iconsax.folder_2_copy,
+    HitType.file => Iconsax.document_1_copy,
+    HitType.lecture => Iconsax.play_circle_copy,
+    HitType.product => Iconsax.bag_2_copy,
+    HitType.blog => Iconsax.note_text_copy,
   };
 
   @override
@@ -226,7 +227,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.tune_rounded, size: 18),
+                                  const Icon(Iconsax.setting_4_copy, size: 18),
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
@@ -297,7 +298,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         else if (hits.isEmpty)
           SliverToBoxAdapter(
             child: EmptyState(
-              icon: Icons.search_off_rounded,
+              icon: Iconsax.search_status_copy,
               title: 'No results',
               message: _scope == SearchScope.all && _only == null
                   ? 'Try fewer or different words.'
@@ -305,7 +306,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               action: _scope == SearchScope.all && _only == null
                   ? null
                   : TextButton.icon(
-                      icon: const Icon(Icons.manage_search_rounded),
+                      icon: const Icon(Iconsax.search_normal_1_copy),
                       label: const Text('Search all resources'),
                       onPressed: () => setState(() {
                         _scope = SearchScope.all;

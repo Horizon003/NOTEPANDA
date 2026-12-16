@@ -1,3 +1,5 @@
+import '../../../core/widgets/surfaces.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/workspace_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,10 +27,10 @@ Color kindColor(LibraryKind k) => switch (k) {
 };
 
 IconData kindIcon(LibraryKind k) => switch (k) {
-  LibraryKind.notes => Icons.menu_book_rounded,
-  LibraryKind.mcqs => Icons.quiz_rounded,
-  LibraryKind.papers => Icons.history_edu_rounded,
-  LibraryKind.special => Icons.auto_stories_rounded,
+  LibraryKind.notes => Iconsax.book_1_copy,
+  LibraryKind.mcqs => Iconsax.task_square_copy,
+  LibraryKind.papers => Iconsax.teacher_copy,
+  LibraryKind.special => Iconsax.book_1_copy,
 };
 
 /// Study tab: all libraries (only enabled sections, CONFIRMED sectionEnabled).
@@ -87,16 +89,20 @@ class StudyHubScreen extends ConsumerWidget {
                   ),
                   TextButton.icon(
                     onPressed: () => context.open('/profile/edit'),
-                    icon: const Icon(Icons.tune_rounded, size: 14),
+                    icon: const Icon(Iconsax.setting_4_copy, size: 14),
                     label: const Text('Change year'),
                   ),
                 ],
               ),
               const Gap(8),
-              for (final k in kinds) _LibraryCard(kind: k),
+              for (final (index, k) in kinds.indexed)
+                HEntrance(
+                  order: index,
+                  child: _LibraryCard(kind: k),
+                ),
               if (lectures)
                 ResourceTile(
-                  icon: Icons.play_circle_rounded,
+                  icon: Iconsax.play_circle_copy,
                   color: HColors.lectures,
                   eyebrow: 'Video',
                   title: 'Lectures',
@@ -105,7 +111,7 @@ class StudyHubScreen extends ConsumerWidget {
                 ),
               if (kinds.isEmpty && !lectures)
                 const EmptyState(
-                  icon: Icons.lock_clock_rounded,
+                  icon: Iconsax.lock_circle_copy,
                   title: 'Libraries are closed',
                   message: 'The admin has temporarily hidden all libraries.',
                 ),
@@ -179,7 +185,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
       body = const SliverFillRemaining(
         hasScrollBody: false,
         child: EmptyState(
-          icon: Icons.lock_clock_rounded,
+          icon: Iconsax.lock_circle_copy,
           title: 'Temporarily unavailable',
           message: 'This library has been hidden by the admin.',
         ),
@@ -245,7 +251,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
             if (r.notFound)
               const SliverToBoxAdapter(
                 child: EmptyState(
-                  icon: Icons.search_off_rounded,
+                  icon: Iconsax.search_status_copy,
                   title: 'Not found',
                   message: 'This item was moved or unpublished.',
                 ),
@@ -253,7 +259,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
             else if (items.isEmpty)
               SliverToBoxAdapter(
                 child: EmptyState(
-                  icon: Icons.inbox_rounded,
+                  icon: Iconsax.direct_inbox_copy,
                   title: q.isEmpty ? 'Nothing published yet' : 'No matches',
                   message: q.isEmpty
                       ? 'Check back soon \u2014 new material is added regularly.'
@@ -293,7 +299,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (y) => _Item(
                 y.label,
                 (c, col) => ResourceTile(
-                  icon: Icons.workspace_premium_rounded,
+                  icon: Iconsax.medal_star_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -322,7 +328,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (s) => _Item(
                 s.label,
                 (c, col) => ResourceTile(
-                  icon: Icons.calendar_month_rounded,
+                  icon: Iconsax.calendar_1_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -354,7 +360,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (su) => _Item(
                 su.label,
                 (c, col) => ResourceTile(
-                  icon: Icons.science_rounded,
+                  icon: Iconsax.glass_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -383,7 +389,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (sec) => _Item(
                 sec.title,
                 (c, col) => ResourceTile(
-                  icon: Icons.folder_copy_rounded,
+                  icon: Iconsax.folder_add_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -416,7 +422,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (tp) => _Item(
                 tp.title,
                 (c, col) => ResourceTile(
-                  icon: Icons.topic_rounded,
+                  icon: Iconsax.folder_2_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -506,13 +512,13 @@ class FileTile extends ConsumerWidget {
       badge = const StatusPill(
         label: 'Saved offline',
         color: HColors.success,
-        icon: Icons.download_done_rounded,
+        icon: Iconsax.archive_tick_copy,
       );
     } else if (rec?.status == DownloadStatus.downloading) {
       badge = const StatusPill(
         label: 'Downloading\u2026',
         color: HColors.info,
-        icon: Icons.downloading_rounded,
+        icon: Iconsax.import_2_copy,
       );
     }
     return ResourceTile(
@@ -522,7 +528,7 @@ class FileTile extends ConsumerWidget {
       subtitle: !compact && file.trail.isNotEmpty ? file.trail.last : null,
       badge: compact ? null : badge,
       compact: compact,
-      trailing: Icon(Icons.open_in_full_rounded, size: 20, color: color),
+      trailing: Icon(Iconsax.maximize_copy, size: 20, color: color),
       onTap: () => context.push('/viewer', extra: file),
     );
   }
@@ -580,11 +586,11 @@ class LecturesScreen extends ConsumerWidget {
             for (final l in su.lectures) {
               rows.add(
                 ResourceTile(
-                  icon: Icons.play_circle_fill_rounded,
+                  icon: Iconsax.play_circle_copy,
                   color: HColors.lectures,
                   title: l.title,
                   subtitle: se.label,
-                  trailing: const Icon(Icons.play_arrow_rounded, size: 20),
+                  trailing: const Icon(Iconsax.play_copy, size: 20),
                   onTap: () => l.uri == null
                       ? showHSnack(context, 'Link missing', error: true)
                       : context.push(
@@ -604,13 +610,13 @@ class LecturesScreen extends ConsumerWidget {
             const HeroPanel(
               eyebrow: 'Video',
               title: 'Lectures',
-              icon: Icons.play_circle_rounded,
+              icon: Iconsax.play_circle_copy,
               color: HColors.lectures,
             ),
             ...rows.isEmpty
                 ? [
                     const EmptyState(
-                      icon: Icons.video_library_outlined,
+                      icon: Iconsax.video_play_copy,
                       title: 'No lectures yet',
                     ),
                   ]

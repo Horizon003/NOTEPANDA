@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,37 +12,33 @@ import '../shell/app_shell.dart';
 import 'data/admin_repository.dart';
 
 const adminGroups = <String, List<(String, IconData, String)>>{
-  'Overview': [('Statistics', Icons.insights_rounded, 'stats')],
+  'Overview': [('Statistics', Iconsax.chart_2_copy, 'stats')],
   'Content': [
-    ('Notes', Icons.menu_book_outlined, 'content/notes'),
-    ('Special Books & Notes', Icons.auto_stories_outlined, 'content/special'),
-    ('Lectures', Icons.play_circle_outlined, 'manage/lectures'),
-    ('MCQs', Icons.quiz_outlined, 'content/mcqs'),
-    ('Past Papers', Icons.history_edu_outlined, 'content/papers'),
-    ('Bulk Import', Icons.upload_file_rounded, 'import'),
-    ('Data Manager', Icons.storage_rounded, 'manage/data'),
+    ('Notes', Iconsax.book_1_copy, 'content/notes'),
+    ('Special Books & Notes', Iconsax.book_1_copy, 'content/special'),
+    ('Lectures', Iconsax.play_circle_copy, 'manage/lectures'),
+    ('MCQs', Iconsax.task_square_copy, 'content/mcqs'),
+    ('Past Papers', Iconsax.teacher_copy, 'content/papers'),
+    ('Bulk Import', Iconsax.document_upload_copy, 'import'),
+    ('Data Manager', Iconsax.driver_copy, 'manage/data'),
   ],
   'Store': [
-    ('Products', Icons.inventory_2_outlined, 'manage/products'),
-    ('Orders', Icons.receipt_long_outlined, 'manage/orders'),
-    ('Catalog', Icons.grid_view_rounded, 'manage/catalog'),
-    ('Delivery', Icons.local_shipping_outlined, 'manage/delivery'),
+    ('Products', Iconsax.box_copy, 'manage/products'),
+    ('Orders', Iconsax.receipt_item_copy, 'manage/orders'),
+    ('Catalog', Iconsax.element_3_copy, 'manage/catalog'),
+    ('Delivery', Iconsax.truck_copy, 'manage/delivery'),
   ],
-  'Inbox': [('Messages', Icons.forum_outlined, 'manage/messages')],
+  'Inbox': [('Messages', Iconsax.message_copy, 'manage/messages')],
   'Platform': [
-    ('Theme studio', Icons.palette_outlined, 'manage/theme'),
-    ('Announcement', Icons.campaign_outlined, 'manage/announcement'),
-    (
-      'Full-screen notifications',
-      Icons.notifications_active_outlined,
-      'manage/notice',
-    ),
-    ('About & Blog', Icons.people_outline_rounded, 'manage/about'),
-    ('Blog posts', Icons.article_outlined, 'manage/blogs'),
-    ('Section visibility', Icons.toggle_on_outlined, 'sections'),
-    ('Settings', Icons.tune_rounded, 'manage/settings'),
+    ('Theme studio', Iconsax.color_swatch_copy, 'manage/theme'),
+    ('Announcement', Iconsax.notification_bing_copy, 'manage/announcement'),
+    ('Full-screen notifications', Iconsax.notification_copy, 'manage/notice'),
+    ('About & Blog', Iconsax.people_copy, 'manage/about'),
+    ('Blog posts', Iconsax.note_text_copy, 'manage/blogs'),
+    ('Section visibility', Iconsax.toggle_on_copy, 'sections'),
+    ('Settings', Iconsax.setting_4_copy, 'manage/settings'),
   ],
-  'Services': [('Connection', Icons.cloud_outlined, 'manage/connection')],
+  'Services': [('Connection', Iconsax.cloud_copy, 'manage/connection')],
 };
 
 class AdminScreen extends ConsumerStatefulWidget {
@@ -79,7 +76,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
     if (!ref.watch(isAdminProvider)) {
       return const Scaffold(
         body: EmptyState(
-          icon: Icons.lock_outline_rounded,
+          icon: Iconsax.lock_copy,
           title: 'Administrator access required',
         ),
       );
@@ -112,13 +109,13 @@ class _AdminState extends ConsumerState<AdminScreen> {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.dashboard_outlined),
+                leading: const Icon(Iconsax.element_3_copy),
                 title: const Text('Dashboard'),
                 selected: true,
                 onTap: () => Navigator.of(context).pop(),
               ),
               ListTile(
-                leading: const Icon(Icons.campaign_outlined),
+                leading: const Icon(Iconsax.notification_bing_copy),
                 title: const Text('Push Notification Center'),
                 onTap: () => context.push('/admin/push'),
               ),
@@ -146,7 +143,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
               ],
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.phone_android_rounded),
+                leading: const Icon(Iconsax.mobile_copy),
                 title: const Text('Student view'),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -154,7 +151,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.logout_rounded),
+                leading: const Icon(Iconsax.logout_copy),
                 title: const Text('Log out'),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -170,7 +167,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
         IconButton(
           tooltip: 'Student view',
           onPressed: () => context.go('/home'),
-          icon: const Icon(Icons.phone_android_rounded),
+          icon: const Icon(Iconsax.mobile_copy),
         ),
       ],
       onRefresh: sync,
@@ -192,7 +189,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                   children: [
                     const StatusPill(
                       label: 'Secure admin',
-                      icon: Icons.verified_user_rounded,
+                      icon: Iconsax.security_safe_copy,
                       color: HColors.success,
                     ),
                     const Gap(12),
@@ -209,7 +206,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                           child: _AdminMetric(
                             '${orders.length}',
                             'Orders',
-                            Icons.shopping_bag_outlined,
+                            Iconsax.bag_2_copy,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -217,7 +214,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                           child: _AdminMetric(
                             '${messages.where((m) => m['read'] != true).length}',
                             'Unread messages',
-                            Icons.forum_outlined,
+                            Iconsax.message_copy,
                           ),
                         ),
                       ],
@@ -237,7 +234,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                   IconButton(
                     tooltip: 'Refresh inbox',
                     onPressed: busy ? null : sync,
-                    icon: const Icon(Icons.sync_rounded),
+                    icon: const Icon(Iconsax.refresh_copy),
                   ),
                 ],
               ),
@@ -266,28 +263,24 @@ class _AdminState extends ConsumerState<AdminScreen> {
                     for (final action in <(String, IconData, String)>[
                       (
                         'Manage content',
-                        Icons.description_outlined,
+                        Iconsax.document_text_copy,
                         'content/notes',
                       ),
-                      ('Import content', Icons.cloud_upload_outlined, 'import'),
-                      (
-                        'Section visibility',
-                        Icons.visibility_outlined,
-                        'sections',
-                      ),
+                      ('Import content', Iconsax.cloud_add_copy, 'import'),
+                      ('Section visibility', Iconsax.eye_copy, 'sections'),
                       (
                         'Products & shop',
-                        Icons.shopping_bag_outlined,
+                        Iconsax.bag_2_copy,
                         'manage/products',
                       ),
                       (
                         'Announcements',
-                        Icons.campaign_outlined,
+                        Iconsax.notification_bing_copy,
                         'manage/announcement',
                       ),
                       (
                         'Theme settings',
-                        Icons.palette_outlined,
+                        Iconsax.color_swatch_copy,
                         'manage/theme',
                       ),
                     ])
@@ -345,7 +338,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                         ListTile(
                           title: Text(item.$1),
                           leading: Icon(item.$2, size: 21),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: const Icon(Iconsax.arrow_right_3_copy),
                           onTap: () => context.push('/admin/${item.$3}'),
                         ),
                     ],
@@ -355,7 +348,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
               HButton(
                 label: 'Log out',
                 outlined: true,
-                icon: Icons.logout_rounded,
+                icon: Iconsax.logout_copy,
                 onPressed: () => logout(context, ref),
               ),
               const Gap(20),

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/panda_icon.dart';
@@ -152,7 +153,7 @@ class PageGrid extends StatelessWidget {
                               if (onSelect != null)
                                 Icon(
                                   selected.contains(i)
-                                      ? Icons.check_circle_rounded
+                                      ? Iconsax.tick_circle_copy
                                       : Icons.radio_button_unchecked_rounded,
                                   color: selected.contains(i)
                                       ? scheme.primary

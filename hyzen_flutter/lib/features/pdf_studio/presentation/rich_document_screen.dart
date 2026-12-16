@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'workspace_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -174,7 +175,7 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
                 ),
               ActionChip(
                 label: const Text('Image'),
-                avatar: const Icon(Icons.image_outlined),
+                avatar: const Icon(Iconsax.gallery_copy),
                 onPressed: _busy ? null : _image,
               ),
             ],
@@ -191,12 +192,12 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
           children: [
             FilledButton.icon(
               onPressed: _busy ? null : () => _save('pdf'),
-              icon: const Icon(Icons.picture_as_pdf),
+              icon: const Icon(Iconsax.document_1_copy),
               label: const Text('Save PDF'),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _save('docx'),
-              icon: const Icon(Icons.description_outlined),
+              icon: const Icon(Iconsax.document_text_copy),
               label: const Text('Save Word document'),
             ),
           ],
@@ -233,7 +234,7 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
                                 _blocks.remove(block);
                                 block.text.dispose();
                               }),
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const Icon(Iconsax.close_circle_copy),
                       ),
                       const Icon(Icons.drag_handle),
                     ],
@@ -247,14 +248,14 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
                           isSelected: block.bold,
                           onPressed: () =>
                               setState(() => block.bold = !block.bold),
-                          icon: const Icon(Icons.format_bold),
+                          icon: const Icon(Iconsax.text_bold_copy),
                         ),
                         IconButton(
                           tooltip: 'Italic',
                           isSelected: block.italic,
                           onPressed: () =>
                               setState(() => block.italic = !block.italic),
-                          icon: const Icon(Icons.format_italic),
+                          icon: const Icon(Iconsax.text_italic_copy),
                         ),
                         IconButton(
                           tooltip: 'Underline',
@@ -262,12 +263,12 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
                           onPressed: () => setState(
                             () => block.underline = !block.underline,
                           ),
-                          icon: const Icon(Icons.format_underline),
+                          icon: const Icon(Iconsax.text_underline_copy),
                         ),
                         for (final align in [
-                          ('left', Icons.format_align_left),
-                          ('center', Icons.format_align_center),
-                          ('right', Icons.format_align_right),
+                          ('left', Iconsax.textalign_left_copy),
+                          ('center', Iconsax.textalign_center_copy),
+                          ('right', Iconsax.textalign_right_copy),
                         ])
                           IconButton(
                             tooltip: 'Align ${align.$1}',
@@ -310,7 +311,7 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
                     ),
                   ] else
                     ListTile(
-                      leading: const Icon(Icons.image_outlined),
+                      leading: const Icon(Iconsax.gallery_copy),
                       title: Text(
                         block.text.text,
                         maxLines: 1,

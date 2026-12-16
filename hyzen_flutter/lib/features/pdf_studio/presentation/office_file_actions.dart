@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -428,34 +429,34 @@ Future<void> showOfficeFileMore(
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       children: [
         OfficeSheetItem(
-          icon: Icons.cloud_download_outlined,
+          icon: Iconsax.cloud_change_copy,
           label: 'Copy to device',
           onTap: () => Navigator.pop(sheet, 'device'),
         ),
         OfficeSheetItem(
-          icon: Icons.cloud_upload_rounded,
+          icon: Iconsax.cloud_add_copy,
           label: file.isProject ? 'Share project file' : 'Share',
           onTap: () => Navigator.pop(sheet, 'share'),
         ),
         const OfficeSheetDivider(),
         if (pdf) ...[
           OfficeSheetItem(
-            icon: Icons.picture_as_pdf_outlined,
+            icon: Iconsax.document_1_copy,
             label: 'Export PDF',
             onTap: () => Navigator.pop(sheet, 'export'),
           ),
           OfficeSheetItem(
-            icon: Icons.library_add_outlined,
+            icon: Iconsax.add_square_copy,
             label: 'Combine files',
             onTap: () => Navigator.pop(sheet, 'merge'),
           ),
           OfficeSheetItem(
-            icon: Icons.output_rounded,
+            icon: Iconsax.export_3_copy,
             label: 'Extract pages',
             onTap: () => Navigator.pop(sheet, 'extract'),
           ),
           OfficeSheetItem(
-            icon: Icons.lock_outline_rounded,
+            icon: Iconsax.lock_copy,
             label: 'Set password',
             onTap: () => Navigator.pop(sheet, 'password'),
           ),
@@ -467,18 +468,18 @@ Future<void> showOfficeFileMore(
           const OfficeSheetDivider(),
         ] else if (!file.isProject)
           OfficeSheetItem(
-            icon: Icons.ios_share_rounded,
+            icon: Iconsax.share_copy,
             label: 'Export file',
             onTap: () => Navigator.pop(sheet, 'export'),
           ),
         if (file.isEditableOffice)
           OfficeSheetItem(
-            icon: Icons.edit_document,
+            icon: Iconsax.receipt_edit_copy,
             label: 'Edit a copy',
             onTap: () => Navigator.pop(sheet, 'editOffice'),
           ),
         OfficeSheetItem(
-          icon: Icons.chrome_reader_mode_outlined,
+          icon: Iconsax.book_square_copy,
           label: file.isProject
               ? 'Edit project'
               : file.internalFilePath.endsWith('.zip')
@@ -488,35 +489,35 @@ Future<void> showOfficeFileMore(
         ),
         if (pdf) ...[
           OfficeSheetItem(
-            icon: Icons.draw_outlined,
+            icon: Iconsax.pen_tool_copy,
             label: 'Fill & Sign',
             onTap: () => Navigator.pop(sheet, 'sign'),
           ),
           OfficeSheetItem(
-            icon: Icons.edit_document,
+            icon: Iconsax.receipt_edit_copy,
             label: 'Modify scan',
             onTap: () => Navigator.pop(sheet, 'organize'),
           ),
         ],
         OfficeSheetItem(
-          icon: Icons.copy_outlined,
+          icon: Iconsax.copy_copy,
           label: 'Duplicate',
           onTap: () => Navigator.pop(sheet, 'duplicate'),
         ),
         OfficeSheetItem(
-          icon: Icons.edit_rounded,
+          icon: Iconsax.edit_2_copy,
           label: 'Rename',
           onTap: () => Navigator.pop(sheet, 'rename'),
         ),
         OfficeSheetItem(
           icon: file.isStarred
-              ? Icons.star_rounded
+              ? Iconsax.star_copy
               : Icons.drive_file_move_outline,
           label: file.isStarred ? 'Remove from Starred' : 'Move to Starred',
           onTap: () => Navigator.pop(sheet, 'star'),
         ),
         OfficeSheetItem(
-          icon: Icons.delete_outline_rounded,
+          icon: Iconsax.trash_copy,
           label: 'Delete',
           destructive: true,
           onTap: () => Navigator.pop(sheet, 'delete'),
@@ -580,33 +581,33 @@ Future<void> showOfficeToolsSheet(BuildContext context) async {
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       children: [
         OfficeSheetItem(
-          icon: Icons.document_scanner_outlined,
+          icon: Iconsax.scan_copy,
           label: 'Scan document',
           onTap: () => Navigator.pop(sheet, 'scan'),
         ),
         OfficeSheetItem(
-          icon: Icons.photo_library_outlined,
+          icon: Iconsax.gallery_edit_copy,
           label: 'Images to PDF',
           onTap: () => Navigator.pop(sheet, 'gallery'),
         ),
         OfficeSheetItem(
-          icon: Icons.folder_open_outlined,
+          icon: Iconsax.folder_open_copy,
           label: 'Open a file',
           onTap: () => Navigator.pop(sheet, 'open'),
         ),
         OfficeSheetItem(
-          icon: Icons.edit_note_rounded,
+          icon: Iconsax.edit_2_copy,
           label: 'Write a document',
           onTap: () => Navigator.pop(sheet, 'write'),
         ),
         const OfficeSheetDivider(),
         OfficeSheetItem(
-          icon: Icons.library_add_outlined,
+          icon: Iconsax.add_square_copy,
           label: 'Combine files',
           onTap: () => Navigator.pop(sheet, 'merge'),
         ),
         OfficeSheetItem(
-          icon: Icons.output_rounded,
+          icon: Iconsax.export_3_copy,
           label: 'Extract pages',
           onTap: () => Navigator.pop(sheet, 'extract'),
         ),
@@ -616,7 +617,7 @@ Future<void> showOfficeToolsSheet(BuildContext context) async {
           onTap: () => Navigator.pop(sheet, 'split'),
         ),
         OfficeSheetItem(
-          icon: Icons.view_module_outlined,
+          icon: Iconsax.element_3_copy,
           label: 'Organize pages',
           onTap: () => Navigator.pop(sheet, 'organize'),
         ),

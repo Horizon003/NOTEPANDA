@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,12 +44,12 @@ class ReaderAction {
 Future<void> showReaderActions(
   BuildContext context,
   List<ReaderAction> actions,
-) => showModalBottomSheet<void>(
+) => showGlassSheet<void>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
   showDragHandle: true,
-  backgroundColor: const Color(0xFFF0EBFA),
+  backgroundColor: Theme.of(context).colorScheme.surface,
   builder: (c) => SafeArea(
     child: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .85),
@@ -122,6 +123,87 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
     }
   }
 
+  Widget _header(BuildContext context) {
+    final theme = Theme.of(context);
+    final back = _ReaderButton(
+      label: 'Close preview',
+      glyph: ControlGlyph.back,
+      onTap: _back,
+      showCircle: true,
+    );
+    final actions = DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        color: theme.colorScheme.surface.withValues(alpha: .82),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ReaderButton(
+            label: 'Share',
+            glyph: ControlGlyph.share,
+            onTap: widget.onShare,
+          ),
+          _ReaderButton(
+            label: widget.downloadLabel,
+            glyph: widget.downloadVerified ? null : ControlGlyph.download,
+            icon: widget.downloadVerified ? Icons.check_rounded : null,
+            onTap: widget.onDownload,
+          ),
+          _ReaderButton(
+            label: 'File options',
+            glyph: ControlGlyph.more,
+            onTap: () => showReaderActions(context, widget.actions),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final narrow =
+              box.maxWidth < 195 + MediaQuery.textScalerOf(context).scale(115);
+          final title = Tooltip(
+            message: widget.title,
+            child: Text(
+              widget.title,
+              maxLines: narrow ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          );
+          if (narrow) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [back, actions],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                  child: title,
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              back,
+              const SizedBox(width: 8),
+              Expanded(child: title),
+              const SizedBox(width: 8),
+              actions,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -170,109 +252,66 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
                   child: RepaintBoundary(child: widget.child),
                 ),
               ),
-              if (_visible)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xE6F0EBFA), Color(0xE6FFF4E9)],
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
-                              ),
-                              child: Row(
-                                children: [
-                                  _ReaderButton(
-                                    label: 'Close preview',
-                                    glyph: ControlGlyph.back,
-                                    onTap: _back,
-                                    showCircle: true,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      widget.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                            color: Colors.black,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  ignoring: !_visible,
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, -1.05),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                    child: !_visible
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(24),
+                              child: BackdropFilter(
+                                filter: ui.ImageFilter.blur(
+                                  sigmaX: 9,
+                                  sigmaY: 9,
+                                ),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant,
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  SizedBox(
-                                    height: 48,
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        Positioned(
-                                          left: 2,
-                                          right: 2,
-                                          child: Container(
-                                            height: 34,
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xDDE6E7EA),
-                                              borderRadius:
-                                                  BorderRadius.circular(24),
-                                            ),
-                                          ),
+                                    borderRadius: BorderRadius.circular(24),
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        theme.colorScheme.surface.withValues(
+                                          alpha: .96,
                                         ),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            _ReaderButton(
-                                              label: 'Share',
-                                              glyph: ControlGlyph.share,
-                                              onTap: widget.onShare,
-                                            ),
-                                            _ReaderButton(
-                                              label: widget.downloadLabel,
-                                              glyph: widget.downloadVerified
-                                                  ? null
-                                                  : ControlGlyph.download,
-                                              icon: widget.downloadVerified
-                                                  ? Icons.check_rounded
-                                                  : null,
-                                              onTap: widget.onDownload,
-                                            ),
-                                            _ReaderButton(
-                                              label: 'File options',
-                                              glyph: ControlGlyph.more,
-                                              onTap: () => showReaderActions(
-                                                context,
-                                                widget.actions,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                        theme.colorScheme.primaryContainer
+                                            .withValues(alpha: .91),
                                       ],
                                     ),
                                   ),
-                                ],
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _header(context),
+                                      if (widget.banner != null) widget.banner!,
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                            if (widget.banner != null) widget.banner!,
-                          ],
-                        ),
-                      ),
-                    ),
+                          ),
                   ),
                 ),
+              ),
             ],
           ),
         ),
@@ -306,11 +345,11 @@ class _ReaderButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Center(
             child: Container(
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: showCircle
-                    ? const Color(0xDDE6E7EA)
+                    ? Theme.of(context).colorScheme.surfaceContainerHigh
                     : Colors.transparent,
                 shape: BoxShape.circle,
               ),
@@ -321,9 +360,15 @@ class _ReaderButton extends StatelessWidget {
                       ? ControlIcon(
                           glyph!,
                           size: 22,
-                          color: const Color(0xFF25242A),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Theme.of(context).colorScheme.onSurface
+                              : const Color(0xFF25242A),
                         )
-                      : Icon(icon, size: 18, color: Colors.black),
+                      : Icon(
+                          icon,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                 ),
               ),
             ),
