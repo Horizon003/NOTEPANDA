@@ -16,6 +16,24 @@ async function audit() {
   }
   const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
   const client = await auth.getClient();
+  if (process.env.BACKUP_RANKS === 'true') {
+    // The REST representation retains Firestore value types and update times.
+    // This read-only query returns a consistent projection snapshot.
+    const { data } = await client.request({
+      url: 'https://firestore.googleapis.com/v1/' + project +
+        '/databases/(default)/documents:runQuery',
+      method: 'POST',
+      data: {
+        newTransaction: { readOnly: {} },
+        structuredQuery: { from: [{ collectionId: 'professionalRanks' }] },
+      },
+    });
+    const rows = data.flatMap(result => result.document ? [result.document] : []);
+    fs.writeFileSync('backend/build/firebase-rollout/professionalRanks.json',
+      JSON.stringify({ projectId, readTime: data.at(-1).readTime, documents: rows }),
+      { mode: 0o600 });
+    console.log('Ranking documents in encrypted backup:', rows.length);
+  }
   const previous = fs.readFileSync('backend/build/firebase-rollout/previous.rules', 'utf8');
   const fragment = fs.readFileSync('hyzen_flutter/docs/account-points.rules.fragment', 'utf8');
   console.log('Current rules contain exact account-points fragment:', previous.includes(fragment.trim()));

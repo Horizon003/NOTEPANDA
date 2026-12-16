@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       backup_certificate:
-        description: Optional public PEM certificate for encrypting an audit rules backup
+        description: Optional public PEM certificate to encrypt rules and ranking backups
         type: string
         required: false
       audit:
@@ -132,6 +132,7 @@ jobs:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Inspect production without writing account data
         env:
+          BACKUP_RANKS: ${{ inputs.backup_certificate != '' && 'true' || 'false' }}
           NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
         run: |
           node backend/tools/prepare-firebase-rules.cjs
@@ -143,7 +144,7 @@ jobs:
           PUBLIC_CERTIFICATE: ${{ inputs.backup_certificate }}
         run: |
           printf '%s\n' "$PUBLIC_CERTIFICATE" > "$RUNNER_TEMP/backup.crt"
-          tar -C backend/build/firebase-rollout -czf - previous.rules previous-release.json |
+          tar -C backend/build/firebase-rollout -czf - previous.rules previous-release.json professionalRanks.json |
             openssl cms -encrypt -binary -aes-256-cbc -outform DER -out firestore-rules.cms "$RUNNER_TEMP/backup.crt"
       - uses: actions/upload-artifact@v4
         if: inputs.backup_certificate != ''
