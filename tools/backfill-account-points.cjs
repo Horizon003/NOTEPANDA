@@ -4,8 +4,9 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 
 async function backfill(db, apply = false) {
-  const stats = { inspected: 0, privateOrInvalid: 0, changed: 0 };
+  const stats = { inspected: 0, privateOrInvalid: 0, changed: 0, removed: 0 };
   const members = db.collection('campusMemberships');
+  const ranks = db.collection('professionalRanks');
   let cursor;
   do {
     let query = members.orderBy(FieldPath.documentId()).limit(100);
@@ -15,13 +16,15 @@ async function backfill(db, apply = false) {
       stats.inspected++;
       const outcome = await db.runTransaction(async tx => {
         const m = (await tx.get(member.ref)).data();
+        const uid = member.id;
+        const target = ranks.doc(uid);
         if (!m || m.firebaseRankConsent !== true || m.optOut !== false ||
             typeof m.alias !== 'string' || !m.alias.trim() || m.alias.length > 40) {
-          return 'privateOrInvalid';
+          if (!(await tx.get(target)).exists) return 'privateOrInvalid';
+          if (apply) tx.delete(target);
+          return 'removed';
         }
-        const uid = member.id;
         const state = db.collection('studyUsers').doc(uid).collection('state');
-        const target = db.collection('professionalRanks').doc(uid);
         const [wallet, activity, ledger, current] = await tx.getAll(
           state.doc('wallet'), state.doc('activity'), state.doc('rank_overall'), target
         );
@@ -30,17 +33,40 @@ async function backfill(db, apply = false) {
         if (![balance, ms].every(v => Number.isSafeInteger(v) && v >= 0)) {
           return 'privateOrInvalid';
         }
+        const totalPoints = balance + Math.floor(ms / 36000);
+        if (!Number.isSafeInteger(totalPoints)) return 'privateOrInvalid';
         const row = { uid, alias: m.alias, rankScope: 'overall', academicYear: 0,
-          optOut: false, totalPoints: balance + Math.floor(ms / 36000) };
+          optOut: false, totalPoints };
         for (const name of ['weekKey', 'weekPoints', 'weekMinutes', 'monthKey',
           'monthPoints', 'monthMinutes', 'totalMinutes', 'sourceVersion']) {
-          row[name] = ledger.get(name) ?? 0;
+          const value = ledger.get(name) ?? 0;
+          if (!Number.isSafeInteger(value) || value < 0) return 'privateOrInvalid';
+          row[name] = value;
         }
-        if (Object.keys(row).every(k => current.get(k) === row[k])) return;
+        const existing = current.data() ?? {};
+        if (Object.keys(existing).length === Object.keys(row).length &&
+            Object.keys(row).every(k => existing[k] === row[k])) return;
         if (apply) tx.set(target, row);
         return 'changed';
       });
       if (outcome) stats[outcome]++;
+    }
+    cursor = page.docs.length === 100 && page.docs.at(-1);
+  } while (cursor);
+  // Membership enumeration alone misses public rows whose membership was deleted.
+  cursor = null;
+  do {
+    let query = ranks.orderBy(FieldPath.documentId()).limit(100);
+    if (cursor) query = query.startAfter(cursor);
+    const page = await query.get();
+    for (const rank of page.docs) {
+      const removed = await db.runTransaction(async tx => {
+        const [member, current] = await tx.getAll(members.doc(rank.id), rank.ref);
+        if (member.exists || !current.exists) return false;
+        if (apply) tx.delete(rank.ref);
+        return true;
+      });
+      if (removed) stats.removed++;
     }
     cursor = page.docs.length === 100 && page.docs.at(-1);
   } while (cursor);

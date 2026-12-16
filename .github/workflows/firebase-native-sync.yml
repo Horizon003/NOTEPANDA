@@ -5,6 +5,10 @@ on:
     paths: ['backend/**', '.github/workflows/firebase-native-sync.yml']
   workflow_dispatch:
     inputs:
+      audit:
+        description: Inspect current production rules and run the account migration dry run
+        type: boolean
+        default: false
       deploy:
         description: Deploy tested merge into the existing Firebase project (Spark)
         type: boolean
@@ -89,3 +93,25 @@ jobs:
           name: firebase-active-release-${{ github.sha }}
           path: backend/build/firebase-rollout/deployed-release.json
           if-no-files-found: error
+
+  audit:
+    if: github.event_name == 'workflow_dispatch' && inputs.audit && !inputs.deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+        working-directory: backend/functions
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Inspect production without writing account data
+        env:
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          node backend/tools/prepare-firebase-rules.cjs
+          node backend/tools/audit-ranking.cjs
+          node tools/backfill-account-points.cjs pharmawhisper-debd2
