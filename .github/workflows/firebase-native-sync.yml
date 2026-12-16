@@ -20,7 +20,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: firebase-native-production
+  group: ${{ (inputs.audit || inputs.deploy) && 'firebase-native-production' || format('firebase-native-verify-{0}', github.run_id) }}
   cancel-in-progress: false
 jobs:
   verify:
