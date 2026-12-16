@@ -8,18 +8,26 @@ The timer uses a local Android chronometer and the existing notification permiss
 
 The all-time public score matches confirmed daily and badge points plus one point per 36 seconds of verified study time. Weekly and monthly scores retain the existing focused-minute scoring. Only members who have explicitly selected a public alias participate. Displaying the board requires membership. The real-time listener expands in pages of 30 as learners open more results. The client falls back to the legacy validated ledger on older servers.
 
-The production rules and data have not been changed. Use the project owner's existing Firebase deployment workflow.
+Use the project owner’s Firebase deployment workflow. The optional audit input reads the current release, ranking index states and reconciliation counts using the existing Actions identity. Leave deploy disabled for the audit.
 
 1. Compare production rules with the existing study rules in staging. Replace only the projectedRank function with the two functions from [account-points.rules.fragment](account-points.rules.fragment). The fragment depends on the existing statePath, memberPath, rankPath, emptyRank and rankEligible helpers. Retain unrelated rules and the existing professionalRanks indexes.
 2. Test on staging before rollout. The strict rule requires the new client for public score writes whenever the old ledger and account total differ. Coordinate the client upgrade before enabling the rule. Older clients may fail public study writes after rollout.
 3. Check the two-user emulator test with Auth on port 9099 and Firestore on port 8080. Set FIRESTORE_TEST_PORT with a Dart define for another local port. The test uses the demo-hyzen-native project and the existing emulator rules fixture.
-4. To reconcile existing consenting accounts, run tools/backfill-account-points.cjs with Node and firebase-admin 13 in an isolated operator environment using Application Default Credentials. Review the dry-run totals. Use the apply option only on the intended project after backup. The script reads each membership transactionally, skips private and unconsented accounts, and writes only changed public rank rows. It can be run again. Keep admin credentials out of the app.
+4. To reconcile existing consenting accounts, run tools/backfill-account-points.cjs with Node and firebase-admin 13 in an isolated operator environment using Application Default Credentials. Review the dry-run totals. Use the apply option only on the intended project after backup. The script reads each membership transactionally, replaces changed public rows using the public field allowlist and removes stale ranking documents for private, invalid-alias and missing memberships. The removed count includes orphaned ranking documents. Wallets, activity, ledgers and memberships are read-only. It can be run again. Keep admin credentials out of the app.
 
 ```sh
 flutter test --platform chrome --dart-define=HYZEN_FIREBASE_EMULATOR_TEST=true test/firebase_native_live_test.dart
 node ../tools/backfill-account-points.cjs PROJECT_ID
 node ../tools/backfill-account-points.cjs PROJECT_ID --apply
 ```
+
+## Production cutover and rollback
+
+Record the current Firestore release and keep its source and immutable ruleset ID in restricted operator storage. Before applying the backfill, save a typed backup of professionalRanks with document IDs, fields and update times in the same restricted storage. Do not upload account data to repository artifacts. Record the migration window and dry-run counts. Review the source wallet and activity write protections in the active release before treating these values as authoritative.
+
+Test a consenting legacy client whose wallet makes its account score differ from its study ledger. Exercise a claim, heartbeat, opt-out and rejoin on the merged rules. The strict projection cannot roll out while those supported clients still require the legacy projection. Keep the existing rules active through the client rollout. Recheck compatibility and dry-run counts immediately before cutover.
+
+After apply, dry-run again and investigate remaining changes against concurrent legitimate activity. To roll back, restore the saved ruleset after checking the active release still matches the cutover release. Reconcile public rows transactionally using current consent, the active score definition and current source data. Use the backup to identify affected rows and verify historical values. Never bulk-restore opted-out rows, extra private fields or stale balances. Leave rows changed since cutover for individual reconciliation.
 
 ## Video scope
 
