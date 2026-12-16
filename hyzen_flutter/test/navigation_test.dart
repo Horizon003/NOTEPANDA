@@ -1413,6 +1413,14 @@ void main() {
           Theme.of(context).brightness,
           mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
         );
+        if (path == '/profile') {
+          expect(find.text('Focus this week'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.byType(SettingsCard),
+            160,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         final cards = find.descendant(
           of: find.byType(SettingsCard).first,
           matching: find.byType(Material),
@@ -1955,10 +1963,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
     );
-    expect(
-      find.text('Thrilled to join\nyour learning\njourney!'),
-      findsOneWidget,
-    );
+    expect(find.text('Study at your\nown pace.'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -2070,7 +2075,9 @@ void main() {
           await open(tester, path);
           expect(
             find.byType(HyzenBanner),
-            (path == '/study/notes' || path == '/pdf-studio')
+            (path == '/study' ||
+                    path == '/study/notes' ||
+                    path == '/pdf-studio')
                 ? findsNothing
                 : findsOneWidget,
           );

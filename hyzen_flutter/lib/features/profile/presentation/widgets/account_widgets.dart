@@ -333,12 +333,12 @@ class AccountAvatar extends StatelessWidget {
       radius: radius,
       foregroundImage: image,
       onForegroundImageError: image == null ? null : (_, __) {},
-      backgroundColor: AccountStyle.avatarOf(context),
+      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       child: Text(
         fallback.isEmpty ? 'H' : fallback[0].toUpperCase(),
         style: TextStyle(
-          fontSize: 16,
-          color: AccountStyle.secondaryOf(context),
+          fontSize: radius * .64,
+          color: Theme.of(context).colorScheme.onPrimaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),

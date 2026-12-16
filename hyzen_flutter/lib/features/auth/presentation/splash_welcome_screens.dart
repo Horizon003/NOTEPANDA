@@ -72,7 +72,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: t.colorScheme.surface,
       body: SafeArea(
         child: Column(
           children: [
@@ -81,7 +81,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('NotePanda', style: t.textTheme.labelMedium),
+                    child: Text('NotePanda', style: t.textTheme.titleLarge),
                   ),
                   TextButton(
                     onPressed: () => context.push('/login'),
@@ -101,7 +101,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     return SingleChildScrollView(
                       child: Column(
                         children: [
-                          SizedBox(
+                          AnimatedContainer(
+                            duration: HMotion.duration(context, HMotion.medium),
+                            margin: const EdgeInsets.symmetric(horizontal: 18),
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(32),
+                              color: Color.alphaBlend(
+                                [
+                                  HColors.lavender,
+                                  HColors.sage,
+                                  HColors.blue,
+                                ][i].withValues(
+                                  alpha: t.brightness == Brightness.dark
+                                      ? .15
+                                      : .31,
+                                ),
+                                t.colorScheme.surface,
+                              ),
+                            ),
                             height: artHeight,
                             width: double.infinity,
                             child: i == 0
@@ -131,8 +149,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
+                            decoration: BoxDecoration(
+                              color: t.colorScheme.surface,
                               borderRadius: BorderRadius.vertical(
                                 top: Radius.circular(36),
                               ),
@@ -141,7 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               children: [
                                 Text(
                                   i == 0
-                                      ? 'Thrilled to join\nyour learning\njourney!'
+                                      ? 'Study at your\nown pace.'
                                       : i == 1
                                       ? 'Your pharmacy\nlibrary, together.'
                                       : 'Take your notes.\nStudy anywhere.',
@@ -155,13 +173,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 const SizedBox(height: 16),
                                 Text(
                                   i == 0
-                                      ? 'Learn, practise and grow with NotePanda.\nYour pharmacy journey starts here.'
+                                      ? 'Open a file to track your focus time and build a daily study habit.'
                                       : i == 1
                                       ? 'Notes, MCQs, lectures and past papers,\norganised around your professional year.'
                                       : 'Save your study material once.\nRead it again, even when you are offline.',
                                   textAlign: TextAlign.center,
                                   style: t.textTheme.bodyMedium?.copyWith(
-                                    color: HColors.ink2,
+                                    color: t.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -179,12 +197,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 0; i < 3; i++)
-                  Container(
+                  AnimatedContainer(
+                    duration: HMotion.duration(context, HMotion.medium),
+                    curve: HMotion.curve,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     height: 4,
                     width: i == _index ? 18 : 4,
                     decoration: BoxDecoration(
-                      color: i == _index ? HColors.ink : HColors.outlineStrong,
+                      color: i == _index
+                          ? t.colorScheme.primary
+                          : t.colorScheme.outlineVariant,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

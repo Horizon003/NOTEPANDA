@@ -82,20 +82,22 @@ class AppShell extends ConsumerWidget {
           await SystemNavigator.pop();
         }
       },
-      child: Scaffold(
-        extendBody: true,
-        body: UpdateGate(
-          child: _TabMotion(index: idx, child: navigationShell),
-        ),
-        bottomNavigationBar: reader || account
-            ? null
-            : MainDock(
-                path: path,
-                onSelected: (destination) => navigationShell.goBranch(
-                  destination.branchIndex,
-                  initialLocation: idx == destination.branchIndex,
+      child: HEntrance(
+        child: Scaffold(
+          extendBody: true,
+          body: UpdateGate(
+            child: _TabMotion(index: idx, child: navigationShell),
+          ),
+          bottomNavigationBar: reader || account
+              ? null
+              : MainDock(
+                  path: path,
+                  onSelected: (destination) => navigationShell.goBranch(
+                    destination.branchIndex,
+                    initialLocation: idx == destination.branchIndex,
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

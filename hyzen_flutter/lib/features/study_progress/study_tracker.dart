@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_interpolation_to_compose_strings
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -235,6 +236,36 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   String? _session;
   final Set<Object> _documents = {};
   DateTime? _closeAt;
+  int? _qualifyAt;
+  bool _qualified = false;
+  int _fileSeconds = 0;
+  static const _liveChannel = MethodChannel('com.hyzen.pharmd/study');
+  Future<void> _live(bool show) async {
+    if (!scheduleDevice ||
+        (show && prefs.getBool('pref_live_timer') == false)) {
+      return;
+    }
+    try {
+      await _liveChannel.invokeMethod<void>(
+        show ? 'show' : 'hide',
+        _fileSeconds,
+      );
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+
+  void _beginReading() {
+    if (_qualified) {
+      start();
+      return;
+    }
+    _qualifyAt ??= _elapsedMs() + 10000;
+    _manageTicker();
+  }
+
   bool _foreground = true;
   bool get awaitingClose => _closeAt != null;
   bool get hasOpenDocument => _documents.isNotEmpty;
@@ -261,15 +292,23 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
 
   void documentOpened(Object owner) {
     if (_disposed) return;
-    _documents.add(owner);
+    if (!_documents.add(owner) || _documents.length > 1) return;
     if (_closeAt != null && !clock().isBefore(_closeAt!)) stop();
     _closeAt = null;
-    if (_foreground) start();
+    if (_foreground) _beginReading();
   }
 
   void documentClosed(Object owner) {
     if (_disposed || !_documents.remove(owner) || _documents.isNotEmpty) return;
-    pause(); // The grace period never earns study time or points.
+    _qualifyAt = null;
+    pause();
+    _qualified = false;
+    _fileSeconds = 0;
+    if (!hasSession) {
+      _manageTicker();
+      return;
+    }
+    // The grace period never earns study time or points.
     _closeAt = clock().add(const Duration(seconds: 30));
     _manageTicker();
     notifyListeners();
@@ -431,6 +470,7 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   /// Only tick while studying or awaiting a due in-app reminder.
   void _manageTicker() {
     final needed =
+        _qualifyAt != null ||
         running ||
         _closeAt != null ||
         _tasks.any(
@@ -450,6 +490,14 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _tick() {
+    if (_qualifyAt != null &&
+        _foreground &&
+        hasOpenDocument &&
+        _elapsedMs() >= _qualifyAt!) {
+      _qualifyAt = null;
+      _qualified = true;
+      start();
+    }
     if (_closeAt != null && !clock().isBefore(_closeAt!)) {
       _closeAt = null;
       stop();
@@ -459,6 +507,8 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
       final wallDelta = now.difference(_lastTick!).inMilliseconds;
       if (delta < 0 || delta > 30000 || (wallDelta - delta).abs() > 2000) {
         running = false;
+        _sync?.changed();
+        unawaited(_live(false));
         _lastTick = null;
         _manageTicker();
         _save();
@@ -469,6 +519,11 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
         _events.addAll(splitSession(_session!, _lastTick!, end));
         _lastTick = end;
         _lastMs += used;
+        if (_qualified) {
+          final before = _fileSeconds;
+          _fileSeconds += used ~/ 1000;
+          if (before ~/ 30 != _fileSeconds ~/ 30) unawaited(_live(true));
+        }
         _recompute();
         refreshEngagementReminders();
         if (++_elapsedTicks % 5 == 0) _save();
@@ -572,6 +627,7 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
     if (running) return;
     _session ??= studyId();
     running = true;
+    if (_qualified) unawaited(_live(true));
     _sync?.changed();
     _lastTick = clock();
     _lastMs = _elapsedMs();
@@ -585,6 +641,7 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
     if (!running) return;
     _tick();
     running = false;
+    if (_qualified) unawaited(_live(false));
     _sync?.changed();
     _lastTick = null;
     _manageTicker();
@@ -786,10 +843,17 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Android sends inactive when the notification shade covers the reader.
+    // Hidden, paused and detached still end credit immediately.
+    if (state == AppLifecycleState.inactive && _qualified) return;
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) pause();
+    if (!_foreground) {
+      _qualifyAt = null;
+      pause();
+      _manageTicker();
+    }
     if (state == AppLifecycleState.resumed) {
-      if (_documents.isNotEmpty) start();
+      if (_documents.isNotEmpty) _beginReading();
       _checkReminders();
       refreshEngagementReminders(force: true);
     }

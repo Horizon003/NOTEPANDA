@@ -1,3 +1,4 @@
+import '../../study_progress/document_study_scope.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -401,7 +402,10 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              WebViewWidget(controller: _web),
+              DocumentStudyScope(
+                ready: _loaded && !_leaving,
+                child: WebViewWidget(controller: _web),
+              ),
               if (!_loaded)
                 ColoredBox(
                   color: Theme.of(context).colorScheme.surface,

@@ -34,6 +34,29 @@ enum WorkspaceAction {
   const WorkspaceAction(this.label, this.icon);
   final String label;
   final PandaMark icon;
+  IconData get symbol => switch (this) {
+    WorkspaceAction.word => Iconsax.document_text_copy,
+    WorkspaceAction.slides => Iconsax.presention_chart_copy,
+    WorkspaceAction.open => Iconsax.folder_open_copy,
+    WorkspaceAction.split => Iconsax.scissor_copy,
+    WorkspaceAction.merge => Iconsax.layer_copy,
+    WorkspaceAction.organize => Iconsax.category_2_copy,
+    WorkspaceAction.reorder => Iconsax.arrange_square_copy,
+    WorkspaceAction.rotate => Iconsax.rotate_right_copy,
+    WorkspaceAction.extract => Iconsax.document_forward_copy,
+    WorkspaceAction.delete => Iconsax.trash_copy,
+    WorkspaceAction.crop => Iconsax.crop_copy,
+    WorkspaceAction.annotate => Iconsax.pen_tool_2_copy,
+    WorkspaceAction.highlight => Iconsax.brush_2_copy,
+    WorkspaceAction.addText => Iconsax.text_copy,
+    WorkspaceAction.compress => Iconsax.arrow_swap_horizontal_copy,
+    WorkspaceAction.protect => Iconsax.shield_tick_copy,
+    WorkspaceAction.images => Iconsax.gallery_import_copy,
+    WorkspaceAction.toImages => Iconsax.gallery_export_copy,
+    WorkspaceAction.ocr => Iconsax.scan_copy,
+    WorkspaceAction.convert => Iconsax.convert_copy,
+    WorkspaceAction.gallery => Iconsax.gallery_add_copy,
+  };
   bool get isCreation => this == word || this == slides;
 }
 
@@ -402,17 +425,31 @@ class _PanelContents extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  leading: PandaIcon(
-                    action.icon,
-                    size: files ? 30 : 23,
-                    color: files
-                        ? adaptiveAccent(
-                            context,
-                            action == WorkspaceAction.word
-                                ? HColors.papers
-                                : HColors.lectures,
-                          )
-                        : c.onSurface,
+                  leading: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color.alphaBlend(
+                        [
+                          HColors.lavender,
+                          HColors.blue,
+                          HColors.sage,
+                          HColors.apricot,
+                        ][index % 4].withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? .19
+                              : .34,
+                        ),
+                        c.surface,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(9),
+                      child: Icon(
+                        action.symbol,
+                        size: files ? 24 : 20,
+                        color: c.onSurface,
+                      ),
+                    ),
                   ),
                   title: Text(action.label, style: theme.textTheme.titleMedium),
                   trailing: files

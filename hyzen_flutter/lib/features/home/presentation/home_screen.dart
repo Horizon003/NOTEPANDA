@@ -326,7 +326,7 @@ class _StudyStats extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(studyTrackerProvider);
     final streak = ref.watch(rewardProvider).streak;
-    final board = ref.watch(campusBoardProvider('week')).valueOrNull;
+    final board = ref.watch(campusBoardProvider('semester')).valueOrNull;
     final entries = [
       (
         "$streak ${streak == 1 ? "day" : "days"}",
@@ -342,7 +342,7 @@ class _StudyStats extends ConsumerWidget {
       ),
       (
         board?.mine?.rank == null ? '—' : '#${board!.mine!.rank}',
-        'Weekly rank',
+        'Overall rank',
         '/campus-rank',
         'icon-rank',
       ),

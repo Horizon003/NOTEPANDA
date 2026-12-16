@@ -47,12 +47,12 @@ class HColors {
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF17161C);
-  static const darkSurface = Color(0xFF222129);
-  static const darkSurfaceAlt = Color(0xFF2D2B35);
-  static const darkInk = Color(0xFFF6F4FA);
-  static const darkInk2 = Color(0xFFCAC6D3);
-  static const darkPrimary = Color(0xFFE6DAFF);
+  static const darkBackground = Color(0xFF0F131D);
+  static const darkSurface = Color(0xFF1B2230);
+  static const darkSurfaceAlt = Color(0xFF252E40);
+  static const darkInk = Color(0xFFF4F6FF);
+  static const darkInk2 = Color(0xFFC1CBDE);
+  static const darkPrimary = Color(0xFFC4BCFF);
 
   /// Restrained module accents – used on small icon badges only.
   static const notes = Color(0xFF487866);
@@ -159,4 +159,18 @@ const hLessonGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
   colors: [Color(0xFFFCD9EA), Color(0xFFF8C5DF)],
+);
+
+/// Preserve the module hue without putting light text on a pastel background.
+Color studyTint(BuildContext context, Color tint) {
+  final scheme = Theme.of(context).colorScheme;
+  return scheme.brightness == Brightness.light
+      ? tint
+      : Color.alphaBlend(tint.withValues(alpha: .105), scheme.surface);
+}
+
+const darkStudyGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xff353259), Color(0xff203748)],
 );

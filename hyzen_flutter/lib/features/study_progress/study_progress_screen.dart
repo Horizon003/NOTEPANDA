@@ -21,7 +21,7 @@ class HomeStudyTracker extends ConsumerWidget {
     final progress = ref.watch(studyTrackerProvider);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: dark ? const Color(0xFF202023) : Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -61,7 +61,7 @@ class HomeStudyTracker extends ConsumerWidget {
                 value: (progress.todaySeconds / (progress.dailyGoal * 60))
                     .clamp(0.0, 1.0)
                     .toDouble(),
-                color: const Color(0xFF656565),
+                color: Theme.of(context).colorScheme.primary,
                 backgroundColor: dark ? Colors.white12 : Colors.black12,
                 minHeight: 5,
                 borderRadius: BorderRadius.circular(9),
@@ -94,7 +94,7 @@ class StudyProgressScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(studyTrackerProvider),
         reward = ref.watch(rewardProvider);
-    final board = ref.watch(campusBoardProvider('week')).valueOrNull;
+    final board = ref.watch(campusBoardProvider('semester')).valueOrNull;
     final rank = board?.mine;
     Widget bar(int seconds, int minutes) => LinearProgressIndicator(
       value: (seconds / (minutes * 60)).clamp(0.0, 1.0),
@@ -110,7 +110,7 @@ class StudyProgressScreen extends ConsumerWidget {
     ) => Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: color,
+        color: studyTint(context, color),
         borderRadius: BorderRadius.circular(22),
       ),
       child: ExpansionTile(
@@ -147,7 +147,9 @@ class StudyProgressScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: hFocusGradient,
+                gradient: Theme.of(context).brightness == Brightness.dark
+                    ? darkStudyGradient
+                    : hFocusGradient,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(
@@ -194,13 +196,13 @@ class StudyProgressScreen extends ConsumerWidget {
                   bar(p.todaySeconds, p.dailyGoal),
                   const SizedBox(height: 8),
                   const Text(
-                    'Only visible, open-file reading counts. Closing the file ends your session after 30 seconds.',
+                    'Tracking starts after 10 seconds of reading. Close the file to pause. Your session ends after 30 seconds.',
                     style: TextStyle(fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     p.cloudStatus,
-                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   if (p.saveError != null) Text(p.saveError!),
                 ],
@@ -209,7 +211,7 @@ class StudyProgressScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Card(
               margin: const EdgeInsets.only(bottom: 12),
-              color: const Color(0xffffedcf),
+              color: studyTint(context, const Color(0xffffedcf)),
               child: ListTile(
                 onTap: () => context.push('/campus-rank'),
                 leading: const RewardArt(11, size: 40),
@@ -356,7 +358,7 @@ class StudyProgressScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              Colors.white.withValues(alpha: .85),
+              Theme.of(context).colorScheme.surface,
             ),
           ],
         ),

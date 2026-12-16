@@ -436,7 +436,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
             const SizedBox(height: 16),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .8),
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: CalendarDatePicker(

@@ -177,6 +177,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    return AnimatedSwitcher(
+      duration: HMotion.duration(context, HMotion.medium),
+      switchInCurve: HMotion.curve,
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(.04, 0),
+            end: Offset.zero,
+          ).animate(a),
+          child: child,
+        ),
+      ),
+      child: _screen(context, t),
+    );
+  }
+
+  Widget _screen(BuildContext context, ThemeData t) {
     if (!_showForm) {
       return AccountChoiceScreen(
         onLogin: () => setState(() => _showForm = true),
@@ -220,128 +238,119 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ],
                     ),
                     const SizedBox(height: 20),
-                    Container(
-                      key: const ValueKey('login-panda-hero'),
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xfff5dfc9), Color(0xffe9e2f6)],
-                        ),
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: LayoutBuilder(
-                        builder: (context, c) => Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                    HEntrance(
+                      child: Padding(
+                        key: const ValueKey('login-panda-hero'),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Your study space',
-                                    style: t.textTheme.labelLarge,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Welcome back',
-                                    style: t.textTheme.headlineMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Your notes, focus and progress.\nAll in one familiar place.',
-                                  ),
-                                ],
+                            const RefinementArt(
+                              RefinementGlyph.panda,
+                              size: 94,
+                            ),
+                            Text(
+                              'Welcome back',
+                              style: t.textTheme.displaySmall?.copyWith(
+                                letterSpacing: -1,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            RefinementArt(
-                              RefinementGlyph.panda,
-                              size: c.maxWidth < 290 ? 86 : 120,
+                            const SizedBox(height: 6),
+                            Text(
+                              'Pick up where you left off.',
+                              style: t.textTheme.bodyLarge?.copyWith(
+                                color: t.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Container(
-                      key: const ValueKey('login-form-panel'),
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .85),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xffe5e0df)),
-                      ),
-                      child: Form(
-                        key: _form,
-                        child: AutofillGroup(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'Log in to your account',
-                                style: t.textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: 20),
-                              if (_error != null) ...[
-                                _ErrorBanner(message: _error!),
-                                const SizedBox(height: 16),
-                              ],
-                              TextFormField(
-                                controller: _email,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                autofillHints: const [
-                                  AutofillHints.email,
-                                  AutofillHints.username,
+                    HEntrance(
+                      order: 2,
+                      child: Container(
+                        key: const ValueKey('login-form-panel'),
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: t.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: HShadow.lifted,
+                        ),
+                        child: Form(
+                          key: _form,
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Log in to your account',
+                                  style: t.textTheme.titleLarge,
+                                ),
+                                const SizedBox(height: 20),
+                                if (_error != null) ...[
+                                  _ErrorBanner(message: _error!),
+                                  const SizedBox(height: 16),
                                 ],
-                                autocorrect: false,
-                                validator: Validators.email,
-                                autovalidateMode:
-                                    AutovalidateMode.onUserInteraction,
-                                onFieldSubmitted: (_) =>
-                                    _pwFocus.requestFocus(),
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Email',
-                                  hintText: 'you@example.com',
-                                  prefixIcon: Icon(Iconsax.sms_copy, size: 19),
-                                  contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 18,
+                                TextFormField(
+                                  controller: _email,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textInputAction: TextInputAction.next,
+                                  autofillHints: const [
+                                    AutofillHints.email,
+                                    AutofillHints.username,
+                                  ],
+                                  autocorrect: false,
+                                  validator: Validators.email,
+                                  autovalidateMode:
+                                      AutovalidateMode.onUserInteraction,
+                                  onFieldSubmitted: (_) =>
+                                      _pwFocus.requestFocus(),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    height: 1.4,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Email',
+                                    hintText: 'you@example.com',
+                                    prefixIcon: Icon(
+                                      Iconsax.sms_copy,
+                                      size: 19,
+                                    ),
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 18,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 18),
-                              PasswordField(
-                                controller: _pw,
-                                focusNode: _pwFocus,
-                                validator: Validators.loginPassword,
-                                onSubmitted: (_) => _submit(),
-                              ),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton(
-                                  onPressed: () => context.push(
-                                    '/forgot-password',
-                                    extra: _email.text.trim(),
-                                  ),
-                                  child: const Text('Forgot password?'),
+                                const SizedBox(height: 18),
+                                PasswordField(
+                                  controller: _pw,
+                                  focusNode: _pwFocus,
+                                  validator: Validators.loginPassword,
+                                  onSubmitted: (_) => _submit(),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              HButton(
-                                label: 'Log in',
-                                icon: Iconsax.arrow_right_3_copy,
-                                loading: _busy,
-                                onPressed: _submit,
-                              ),
-                            ],
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => context.push(
+                                      '/forgot-password',
+                                      extra: _email.text.trim(),
+                                    ),
+                                    child: const Text('Forgot password?'),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                HButton(
+                                  label: 'Log in',
+                                  icon: Iconsax.arrow_right_3_copy,
+                                  loading: _busy,
+                                  onPressed: _submit,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -378,7 +387,7 @@ class AuthBackButton extends StatelessWidget {
     dimension: 48,
     child: Center(
       child: Material(
-        color: Colors.white.withValues(alpha: .8),
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         child: IconButton(
           tooltip: 'Back',
@@ -582,54 +591,50 @@ class AccountChoiceScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xffffe8d0), Color(0xffe9e5f6)],
+                  HEntrance(
+                    child: Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(34),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors:
+                              Theme.of(context).brightness == Brightness.dark
+                              ? const [Color(0xff343859), Color(0xff24364b)]
+                              : const [Color(0xffdbd4ff), Color(0xffd1ede9)],
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(30),
+                      child: Column(
+                        children: [
+                          Text(
+                            'NotePanda',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          const RefinementArt(RefinementGlyph.panda, size: 208),
+                        ],
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'NotePanda',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Center(
-                          child: RefinementArt(
-                            RefinementGlyph.panda,
-                            size: 190,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'A little focus.\nA brighter future.',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Build a study rhythm that feels like yours.',
-                        ),
-                      ],
+                  ),
+                  const SizedBox(height: 28),
+                  HEntrance(
+                    order: 1,
+                    child: Text(
+                      'Your study space',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.displaySmall?.copyWith(letterSpacing: -.9),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Keep your notes, study time and progress together.',
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    'Make yourself at home',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Keep learning with your notes, resources and progress.',
-                  ),
-                  const SizedBox(height: 20),
                   HButton(
                     label: 'Already a user? Log in',
                     onPressed: onLogin,

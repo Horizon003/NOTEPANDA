@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private val study by lazy { StudyActivityNotice(this) }
     private var externalFiles: HyzenExternalFiles? = null
     private var studioPdfEngine: StudioPdfEngine? = null
     private var documentScanner: HyzenDocumentScanner? = null
@@ -36,6 +37,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        study.hide()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/study")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "show" -> study.show((call.arguments as? Number)?.toLong() ?: 0)
+                    "hide" -> study.hide()
+                    else -> return@setMethodCallHandler result.notImplemented()
+                }
+                result.success(null)
+            }
         sessionChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/session")
         HyzenUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
         externalFiles = HyzenExternalFiles(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -279,7 +290,13 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+    override fun onStop() {
+        study.hide()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        study.hide()
         externalFiles?.close()
         studioPdfEngine?.close()
         documentScanner?.close()

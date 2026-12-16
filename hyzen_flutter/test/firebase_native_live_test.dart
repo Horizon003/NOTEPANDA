@@ -26,7 +26,10 @@ void main() {
         ),
       );
       await FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9099);
-      FirebaseFirestore.instance.useFirestoreEmulator('127.0.0.1', 8080);
+      FirebaseFirestore.instance.useFirestoreEmulator(
+        '127.0.0.1',
+        const int.fromEnvironment('FIRESTORE_TEST_PORT', defaultValue: 8080),
+      );
       final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
       final store = FirebaseStudyStore(FirebaseFirestore.instance, user.uid);
       final snapshots = <Map<String, dynamic>>[];
@@ -137,6 +140,17 @@ void main() {
           'alias': 'Reader',
           'optOut': false,
         });
+        final allTime = await store.call('readCampusBoard', {
+          'period': 'semester',
+        });
+        expect(allTime['mine']['score'], 100);
+        expect(allTime['entries'].single['score'], 100);
+        await expectLater(
+          FirebaseFirestore.instance
+              .doc('professionalRanks/${user.uid}')
+              .update({'totalPoints': 999999}),
+          throwsA(isA<FirebaseException>()),
+        );
         final pendingBoard = await store.call('readCampusBoard', {
           'period': 'week',
         });
@@ -151,6 +165,39 @@ void main() {
         );
         await subscription.cancel();
         // Auth emulator accepts unsigned test tokens; this cannot sign into production.
+        await FirebaseAuth.instance.signOut();
+        final second = (await FirebaseAuth.instance.signInAnonymously()).user!;
+        final peer = FirebaseStudyStore(FirebaseFirestore.instance, second.uid);
+        await peer.call('setRankPrivacy', {
+          'alias': 'New reader',
+          'optOut': false,
+        });
+        final firstPage = await peer.call('readCampusBoard', {
+          'period': 'semester',
+        });
+        expect(firstPage['entries'].length, 2);
+        expect(firstPage['mine']['score'], 0);
+        final updates = <int>[];
+        final live = peer.watch('rank:semester:30').listen((_) {
+          updates.add(1);
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        final before = updates.length;
+        final peerState = await peer.call('rewardState', {});
+        await peer.call('claimReward', {
+          'kind': 'daily',
+          'day': peerState['today'],
+        });
+        final page = await peer.call('readCampusBoard', {'period': 'semester'});
+        expect(page['mine']['score'], 100);
+        expect(page['entries'].length, 2);
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        expect(updates.length, greaterThan(before));
+        await live.cancel();
+        await peer.call('setRankPrivacy', {
+          'alias': 'New reader',
+          'optOut': true,
+        });
         await FirebaseAuth.instance.signOut();
         final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         String encode(Object data) =>

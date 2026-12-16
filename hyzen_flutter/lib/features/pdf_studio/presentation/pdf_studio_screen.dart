@@ -312,10 +312,10 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
           ),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 48 + MediaQuery.textScalerOf(context).scale(16),
+              height: 32 + MediaQuery.textScalerOf(context).scale(16),
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
                   for (final f in _StudioFilter.values)
                     if (f != _StudioFilter.projects ||
@@ -452,7 +452,12 @@ class _FileRow extends ConsumerWidget {
       dimension: 48,
       child: IconButton(
         tooltip: 'Document actions',
-        icon: Icon(Iconsax.more_circle_copy, color: ink),
+        style: IconButton.styleFrom(
+          side: BorderSide.none,
+          backgroundColor: Colors.transparent,
+          minimumSize: const Size.square(48),
+        ),
+        icon: Icon(Iconsax.more_copy, size: 20, color: ink),
         onPressed: () => showOfficeFileMore(context, ref, file),
       ),
     );
@@ -575,38 +580,43 @@ class _FilterPill extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: AnimatedContainer(
-      duration: HMotion.duration(context),
-      decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
-        color: selected
-            ? OfficeColors.ink(context)
-            : OfficeColors.sheet(context),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        shape: StadiumBorder(
-          side: BorderSide(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: AnimatedContainer(
+          duration: HMotion.duration(context),
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
             color: selected
                 ? OfficeColors.ink(context)
-                : OfficeColors.divider(context),
+                : OfficeColors.sheet(context),
           ),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Material(
+            color: Colors.transparent,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: selected
+                    ? OfficeColors.ink(context)
+                    : OfficeColors.divider(context),
+              ),
+            ),
             child: Center(
-              child: AnimatedDefaultTextStyle(
-                duration: HMotion.duration(context),
-                style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                  color: selected
-                      ? OfficeColors.page(context)
-                      : OfficeColors.ink(context),
-                  fontWeight: FontWeight.w600,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  child: AnimatedDefaultTextStyle(
+                    duration: HMotion.duration(context),
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      color: selected
+                          ? OfficeColors.page(context)
+                          : OfficeColors.ink(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                    child: Text(label),
+                  ),
                 ),
-                child: Text(label),
               ),
             ),
           ),

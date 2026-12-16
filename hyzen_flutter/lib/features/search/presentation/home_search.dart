@@ -53,10 +53,13 @@ class SearchScopePills extends StatelessWidget {
           label: Text(scope.label),
           selected: scope == value,
           onSelected: (_) => onChanged(scope),
-          selectedColor: HColors.ink,
+          showCheckmark: false,
+          padding: EdgeInsets.zero,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 11),
+          selectedColor: Theme.of(context).colorScheme.primary,
           labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: scope == value
-                ? Colors.white
+                ? Theme.of(context).colorScheme.onPrimary
                 : Theme.of(context).colorScheme.onSurface,
           ),
           checkmarkColor: Colors.white,

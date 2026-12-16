@@ -1,3 +1,5 @@
+import '../../study_progress/study_notifications.dart';
+import 'dart:math' as math;
 import '../../study_progress/study_tracker.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -64,6 +66,48 @@ class ProfileScreen extends ConsumerWidget {
     final name = _accountName(p, user?.displayName, ref.watch(isAdminProvider));
     final rewards = ref.watch(rewardProvider);
     final stats = ref.watch(studyTrackerProvider);
+    final t = Theme.of(context), c = t.colorScheme;
+    final now = stats.clock(), days = stats.days;
+    final week = List.generate(
+      7,
+      (i) =>
+          days[studyDayKey(
+            DateTime(now.year, now.month, now.day - now.weekday + 1 + i),
+          )] ??
+          0,
+    );
+    final peak = week.fold<int>(1, math.max);
+    final dark = t.brightness == Brightness.dark;
+    final metrics = [
+      (
+        Iconsax.medal_star_copy,
+        'My points',
+        rewards.points,
+        '',
+        '/campus-rank',
+      ),
+      (
+        Iconsax.flash_copy,
+        'Streak',
+        rewards.streak,
+        rewards.streak == 1 ? ' day' : ' days',
+        '/study-streak',
+      ),
+      (
+        Iconsax.clock_copy,
+        'Today',
+        stats.todaySeconds ~/ 60,
+        ' min',
+        '/study-progress',
+      ),
+      (
+        Iconsax.task_square_copy,
+        'Tasks done',
+        stats.completedTasks,
+        '',
+        '/study-goals',
+      ),
+    ];
     return AccountPage(
       title: 'Profile',
       onBack: () => _accountBack(context),
@@ -78,85 +122,268 @@ class ProfileScreen extends ConsumerWidget {
       },
       children: [
         HEntrance(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(30),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: AccountStyle.isDark(context)
-                    ? const [Color(0xff382f54), Color(0xff262333)]
-                    : const [
-                        Color(0xffdcd4ff),
-                        Color(0xfff7e5f4),
-                        Color(0xffe2ecff),
-                      ],
-              ),
-              boxShadow: HShadow.lifted,
-            ),
+          child: Material(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(26),
+            clipBehavior: Clip.antiAlias,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(width: 3, color: Colors.white70),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: AccountAvatar(
-                      photoUrl: ProfileAvatar.resolveUrl(
-                        p?.photoUrl,
-                        user?.photoURL,
+                Stack(
+                  children: [
+                    Container(
+                      height: 104,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: dark
+                              ? const [
+                                  Color(0xff35395f),
+                                  Color(0xff64538c),
+                                  Color(0xff854f7a),
+                                ]
+                              : const [
+                                  Color(0xffbfbaf7),
+                                  Color(0xffdfd3fb),
+                                  Color(0xffffd8ee),
+                                ],
+                        ),
                       ),
-                      fallback: name,
-                      radius: 43,
+                      child: const CustomPaint(
+                        painter: _Petals(),
+                        size: Size.infinite,
+                      ),
                     ),
-                  ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 60, 14, 0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: AccountAvatar(
+                                photoUrl: ProfileAvatar.resolveUrl(
+                                  p?.photoUrl,
+                                  user?.photoURL,
+                                ),
+                                fallback: name,
+                                radius: 39,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomRight,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                icon: const Icon(Iconsax.edit_2_copy, size: 16),
+                                label: const Text('Edit profile'),
+                                onPressed: () => context.open('/profile/edit'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  name,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                if (p != null)
-                  Text(
-                    ReferenceData.yearLabel(p.professionalYear),
-                    textAlign: TextAlign.center,
-                  ),
-                if (rewards.badges.isNotEmpty)
-                  Wrap(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final day in rewards.badges.take(5))
-                        RewardArt(10 + rewardMilestones.indexOf(day), size: 28),
+                      Text(name, style: t.textTheme.headlineMedium),
+                      if (p != null)
+                        Text(
+                          ReferenceData.yearLabel(p.professionalYear),
+                          style: t.textTheme.bodyMedium?.copyWith(
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                      if (rewards.badges.isNotEmpty)
+                        Wrap(
+                          children: [
+                            for (final day in rewards.badges.take(5))
+                              RewardArt(
+                                10 + rewardMilestones.indexOf(day),
+                                size: 28,
+                              ),
+                          ],
+                        ),
                     ],
                   ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  icon: const Icon(Iconsax.edit_2_copy, size: 18),
-                  label: const Text('Edit profile'),
-                  onPressed: () => context.open('/profile/edit'),
                 ),
               ],
             ),
           ),
         ),
-        const AccountSectionHeader('Study activity'),
-        SettingsCard(
-          children: [
-            SettingsRow(
-              title: 'This week',
-              value:
-                  '${stats.weekSeconds ~/ 3600}h ${stats.weekSeconds ~/ 60 % 60}m',
-              onTap: () => context.push('/study-progress'),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, b) {
+            final count =
+                (b.maxWidth / MediaQuery.textScalerOf(context).scale(144))
+                    .floor()
+                    .clamp(1, 4);
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final (i, m) in metrics.indexed)
+                  SizedBox(
+                    width: (b.maxWidth - 10 * (count - 1)) / count,
+                    child: HEntrance(
+                      order: i + 1,
+                      child: HCard(
+                        radius: 19,
+                        color: c.surface,
+                        onTap: () => context.push(m.$5),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  m.$1,
+                                  size: 18,
+                                  color: dark
+                                      ? c.primary
+                                      : const Color(0xff6954ac),
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    m.$2,
+                                    style: t.textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TweenAnimationBuilder<int>(
+                              tween: IntTween(begin: 0, end: m.$3),
+                              duration: HMotion.duration(context, HMotion.slow),
+                              builder: (_, v, _) => Text(
+                                '$v${m.$4}',
+                                style: t.textTheme.headlineSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        HEntrance(
+          order: 4,
+          child: HCard(
+            color: c.surface,
+            radius: 22,
+            padding: const EdgeInsets.all(16),
+            onTap: () => context.push('/study-progress'),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Focus this week',
+                        style: t.textTheme.titleLarge,
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        '${stats.weekSeconds ~/ 3600}h ${stats.weekSeconds ~/ 60 % 60}m',
+                        style: t.textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    for (final (i, day) in [
+                      'Mon',
+                      'Tue',
+                      'Wed',
+                      'Thu',
+                      'Fri',
+                      'Sat',
+                      'Sun',
+                    ].indexed)
+                      Expanded(
+                        child: Semantics(
+                          label: '$day, ${week[i] ~/ 60} minutes',
+                          excludeSemantics: true,
+                          child: Column(
+                            children: [
+                              Container(
+                                height: 76,
+                                width: 22,
+                                alignment: Alignment.bottomCenter,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: c.surfaceContainer,
+                                ),
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween(begin: 0, end: week[i] / peak),
+                                  duration: HMotion.duration(
+                                    context,
+                                    const Duration(milliseconds: 520),
+                                  ),
+                                  curve: HMotion.curve,
+                                  builder: (_, v, _) => Container(
+                                    height: 76 * v,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0xfff9bde5),
+                                          Color(0xff9982ed),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  day,
+                                  style: t.textTheme.bodySmall?.copyWith(
+                                    color: i == now.weekday - 1
+                                        ? c.onSurface
+                                        : c.onSurfaceVariant,
+                                    fontWeight: i == now.weekday - 1
+                                        ? FontWeight.bold
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
-            SettingsRow(
-              title: 'Streak',
-              value: rewards.streak == 1 ? '1 day' : '${rewards.streak} days',
-              onTap: () => context.push('/study-streak'),
-            ),
-          ],
+          ),
         ),
         const AccountSectionHeader('My details'),
         SettingsCard(
@@ -881,7 +1108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ],
-        if (_matches('notifications announcements')) ...[
+        if (_matches('notifications announcements live study timer')) ...[
           const AccountSectionHeader('Notifications'),
           SettingsCard(
             children: [
@@ -895,6 +1122,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .set(v),
                 ),
               ),
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                SettingsRow(
+                  title: 'Live study timer',
+                  trailing: AccountToggle(
+                    label: 'Live study timer',
+                    value: ref.watch(boolPrefProvider('pref_live_timer')),
+                    onChanged: (value) async {
+                      if (value &&
+                          !await StudyNotificationScheduler.instance
+                              .requestPermission()) {
+                        if (context.mounted) {
+                          showHSnack(
+                            context,
+                            'Allow notifications in Android settings for the live timer.',
+                          );
+                        }
+                        return;
+                      }
+                      if (context.mounted) {
+                        ref
+                            .read(boolPrefProvider('pref_live_timer').notifier)
+                            .set(value);
+                      }
+                    },
+                  ),
+                ),
               SettingsRow(
                 title: 'Notification inbox',
                 onTap: () => context.push('/notifications'),
@@ -1010,4 +1263,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
   }
+}
+
+class _Petals extends CustomPainter {
+  const _Petals();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.translate(size.width * .77, size.height * .51);
+    final rect = Rect.fromLTWH(-24, -94, 48, 99);
+    final brush = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0x986f54ce), Color(0x60c89bf7), Color(0x87fff4ff)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(rect);
+    for (int i = 0; i < 10; i++) {
+      canvas.rotate(math.pi / 5);
+      canvas.drawOval(rect, brush);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Petals oldDelegate) => false;
 }

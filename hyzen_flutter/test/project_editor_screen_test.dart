@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:hyzen_pharmd/app/providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hyzen_pharmd/core/storage/local_store.dart';
 import 'package:hyzen_pharmd/features/pdf_studio/data/pdf_studio_repository.dart';
 import 'package:hyzen_pharmd/features/pdf_studio/data/studio_file_item.dart';
@@ -164,7 +166,15 @@ void main() {
     Hive.init(folder.path);
     await Hive.openBox<String>(Boxes.pdfStudioHistory);
     WebViewPlatform.instance = platform = _WebPlatform();
-    providers = ProviderContainer();
+    SharedPreferences.setMockInitialValues({});
+    providers = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(
+          await SharedPreferences.getInstance(),
+        ),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+      ],
+    );
   });
   tearDown(() async {
     providers.dispose();

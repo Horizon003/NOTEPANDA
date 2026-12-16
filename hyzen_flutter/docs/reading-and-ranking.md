@@ -1,0 +1,26 @@
+# Reading sessions and account points
+
+A ready document must remain visible in the foreground for ten seconds. The first ten seconds receive no credit. At ten seconds the Android timer starts at zero. Closing a file pauses credit immediately. Returning within the existing 30-second grace period retains the session and starts a new qualification period. After an Android pause the same qualified document resumes with its previous elapsed time. The notification shade can temporarily make an activity inactive while it remains visible.
+
+The timer uses a local Android chronometer and the existing notification permission. In Settings, Notifications, Live study timer, turn the switch on to request permission if needed. The app requests promoted ongoing presentation on API 36+. Android and the device manufacturer determine eligibility and placement. No file title or contents are included in the notification. A refresh every 30 seconds renews the 75-second expiry on Android 8 and later.
+
+## Ranking rollout
+
+The all-time public score matches confirmed daily and badge points plus one point per 36 seconds of verified study time. Weekly and monthly scores retain the existing focused-minute scoring. Only members who have explicitly selected a public alias participate. Displaying the board requires membership. The real-time listener expands in pages of 30 as learners open more results. The client falls back to the legacy validated ledger on older servers.
+
+The production rules and data have not been changed. Use the project owner's existing Firebase deployment workflow.
+
+1. Compare production rules with the existing study rules in staging. Replace only the projectedRank function with the two functions from [account-points.rules.fragment](account-points.rules.fragment). The fragment depends on the existing statePath, memberPath, rankPath, emptyRank and rankEligible helpers. Retain unrelated rules and the existing professionalRanks indexes.
+2. Test on staging before rollout. The strict rule requires the new client for public score writes whenever the old ledger and account total differ. Coordinate the client upgrade before enabling the rule. Older clients may fail public study writes after rollout.
+3. Check the two-user emulator test with Auth on port 9099 and Firestore on port 8080. Set FIRESTORE_TEST_PORT with a Dart define for another local port. The test uses the demo-hyzen-native project and the existing emulator rules fixture.
+4. To reconcile existing consenting accounts, run tools/backfill-account-points.cjs with Node and firebase-admin 13 in an isolated operator environment using Application Default Credentials. Review the dry-run totals. Use the apply option only on the intended project after backup. The script reads each membership transactionally, skips private and unconsented accounts, and writes only changed public rank rows. It can be run again. Keep admin credentials out of the app.
+
+```sh
+flutter test --platform chrome --dart-define=HYZEN_FIREBASE_EMULATOR_TEST=true test/firebase_native_live_test.dart
+node ../tools/backfill-account-points.cjs PROJECT_ID
+node ../tools/backfill-account-points.cjs PROJECT_ID --apply
+```
+
+## Video scope
+
+The walkthrough combines Flutter widget recordings, seeded test profiles and rankings, sample scan pages and the bundled offline editors in Chromium. Login and signed-in sections use separate test fixtures. Camera capture, device notifications, successful live authentication, production points, Android WebView rendering, native sharing and device frame pacing require separate device checks. It covers the main flows and selected editor tools.

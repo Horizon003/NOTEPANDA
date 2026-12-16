@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'reward_controller.dart';
 import 'dart:async';
@@ -51,6 +52,7 @@ class CampusBoard {
     this.next,
     this.generation,
     this.cached = false,
+    this.accountTotals = false,
     this.academicYear,
     this.setupRequired = false,
     this.verificationRequired = false,
@@ -67,7 +69,7 @@ class CampusBoard {
   final DateTime? updatedAt;
   final int? next;
   final String? generation;
-  final bool cached;
+  final bool cached, accountTotals;
   final int? academicYear;
 }
 
@@ -84,11 +86,7 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       _timer = Timer.periodic(const Duration(seconds: 15), (_) {
         if (_foreground) unawaited(load());
       });
-      if (cloud?.supportsRealtime == true) {
-        _live = cloud!.watch('rank:$period').listen((_) {
-          if (_foreground) unawaited(load());
-        }, onError: (Object _) {});
-      }
+      _watchLoaded(30);
       unawaited(load());
     }
   }
@@ -98,7 +96,17 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
   Timer? _timer;
   StreamSubscription<Map<String, dynamic>>? _live;
   bool _foreground = true;
-  bool loading = false;
+  bool loading = false, _pending = false;
+  int _watched = 0;
+  void _watchLoaded(int size) {
+    if (cloud?.supportsRealtime != true || _watched == size) return;
+    _watched = size;
+    unawaited(_live?.cancel());
+    _live = cloud!.watch('rank:$period:$size').listen((_) {
+      if (mounted && _foreground) unawaited(load());
+    }, onError: (Object _) {});
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
@@ -120,6 +128,7 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
         next: data['next'],
         generation: data['generation'],
         cached: cached,
+        accountTotals: data['accountTotals'] == true,
         academicYear: (data['academicYear'] as num?)?.toInt(),
         setupRequired: data['setupRequired'] == true,
         verificationRequired: data['verificationRequired'] == true,
@@ -128,12 +137,17 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
         statusCode: data['statusCode'] as String? ?? 'ready',
       );
   Future<void> load({bool more = false}) async {
-    if (loading || cloud == null) return;
+    if (cloud == null) return;
+    if (loading) {
+      _pending = true;
+      return;
+    }
     loading = true;
     final prior = state.valueOrNull;
     try {
       var data = await cloud!.call('readCampusBoard', {
         'period': period,
+        if (!more) 'limit': _watched,
         if (more) 'after': prior?.next,
         if (more) 'generation': prior?.generation,
       });
@@ -151,7 +165,10 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
         }
         data['entries'] = rows.values.toList();
       }
-      state = AsyncData(decode(data));
+      final board = decode(data);
+      state = AsyncData(board);
+      final pages = (board.entries.length + 29) ~/ 30;
+      _watchLoaded(pages > 1 ? pages * 30 : 30);
       await prefs.setString(key, jsonEncode(data));
     } catch (_) {
       if (!mounted) return;
@@ -184,6 +201,10 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       }
     } finally {
       loading = false;
+      if (_pending && mounted && _foreground) {
+        _pending = false;
+        unawaited(load());
+      }
     }
   }
 
@@ -232,7 +253,7 @@ class CampusRankScreen extends ConsumerStatefulWidget {
 }
 
 class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
-  var period = 'week';
+  var period = 'semester';
   bool _prompted = false, _dialogOpen = false;
 
   Future<void> _privacy() async {
@@ -268,7 +289,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                 child: BackdropFilter(
                   filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                   child: Material(
-                    color: Colors.white.withValues(alpha: .92),
+                    color: Theme.of(context).colorScheme.surface,
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(22),
                       child: Column(
@@ -449,9 +470,11 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
               HCard(
                 radius: 28,
                 shadow: false,
-                gradient: const LinearGradient(
-                  colors: [Color(0xffffdfb7), Color(0xfff2e7fc)],
-                ),
+                gradient: Theme.of(context).brightness == Brightness.dark
+                    ? darkStudyGradient
+                    : const LinearGradient(
+                        colors: [Color(0xffffdfb7), Color(0xfff2e7fc)],
+                      ),
                 padding: const EdgeInsets.all(18),
                 child: Row(
                   children: [
@@ -544,7 +567,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                         ),
                       ],
                     ),
-                    color: const Color(0xfff1edf8),
+                    color: studyTint(context, const Color(0xfff1edf8)),
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -568,7 +591,9 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Overall learners',
+                        board.accountTotals
+                            ? 'All-time points'
+                            : 'Overall learners',
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
@@ -650,7 +675,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                         color:
                             entry.uid ==
                                 ref.read(authStateProvider).valueOrNull?.uid
-                            ? const Color(0xffffedda)
+                            ? studyTint(context, const Color(0xffffedda))
                             : null,
                       ),
                     ),
@@ -670,7 +695,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                   title: const Text('How your score grows'),
                   children: const [
                     Text(
-                      'One rank point per focused study minute, up to 360 a day. Completed sessions and consistent study days earn bonuses. Week and month totals follow Pakistan time. Public visibility is always your choice.',
+                      'All-time account points include daily claims, badges and confirmed study time. Weekly and monthly ranks use focused minutes and study bonuses, with a limit of 360 minutes a day. Older servers use study scoring for all periods. Only public profiles appear.',
                     ),
                   ],
                 ),
