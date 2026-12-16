@@ -86,19 +86,22 @@ void main() {
     final controller = CampusController(
       cloud, await SharedPreferences.getInstance(), 'pages', 'semester',
     );
-    addTearDown(controller.dispose);
-    await tester.pump();
-    expect(controller.state.requireValue.entries.length, 30);
-    cloud.learners.insert(0, cloud.learners.removeAt(40));
-    await controller.load(more: true);
-    expect(controller.state.requireValue.entries.first.uid, 'learner40');
-    expect(controller.state.requireValue.entries.length, 60);
-    cloud.learners.removeAt(0);
-    cloud.changes.add({});
-    await tester.pump();
-    expect(cloud.requests.last, 60);
-    expect(controller.state.requireValue.entries.last.uid, 'learner60');
-    expect(controller.state.requireValue.entries.last.rank, 60);
+    try {
+      await tester.pump();
+      expect(controller.state.requireValue.entries.length, 30);
+      cloud.learners.insert(0, cloud.learners.removeAt(40));
+      await controller.load(more: true);
+      expect(controller.state.requireValue.entries.first.uid, 'learner40');
+      expect(controller.state.requireValue.entries.length, 60);
+      cloud.learners.removeAt(0);
+      cloud.changes.add({});
+      await tester.pump();
+      expect(cloud.requests.last, 60);
+      expect(controller.state.requireValue.entries.last.uid, 'learner60');
+      expect(controller.state.requireValue.entries.last.rank, 60);
+    } finally {
+      controller.dispose();
+    }
   });
   for (final narrow in [false, true]) {
     testWidgets(
