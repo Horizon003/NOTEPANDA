@@ -136,3 +136,30 @@ test('ranking preferences are a compact public/private choice and cannot forge s
  await assertFails(updateDoc(ref,{firebaseRankConsent:false}));
  await assertFails(updateDoc(ref,{academicYear:5}));
 });
+test('legacy and account projections require exact verified values and respect opt-out', async () => {
+  for (const score of [0, 100]) {
+    const uid = 'projection-' + score;
+    const client = env.authenticatedContext(uid).firestore();
+    const today = day(Date.now());
+    await assertSucceeds(setDoc(doc(client, 'studyUsers', uid, 'state', 'wallet'), {
+      points: 100, lastDay: today, streak: 1, best: 1, days: [today], badges: [],
+      action: 'daily', milestone: 0, updatedAt: serverTimestamp(),
+    }));
+    const member = doc(client, 'campusMemberships', uid);
+    const rank = doc(client, 'professionalRanks', uid);
+    const join = writeBatch(client);
+    join.set(member, {alias: 'Reader', optOut: false, firebaseRankConsent: true,
+      privacyUpdatedAt: serverTimestamp()});
+    join.set(rank, {uid, alias: 'Reader', optOut: false, rankScope: 'overall',
+      academicYear: 0, weekKey: 0, weekPoints: 0, weekMinutes: 0, monthKey: 0,
+      monthPoints: 0, monthMinutes: 0, totalPoints: score, totalMinutes: 0, sourceVersion: 0});
+    await assertSucceeds(join.commit());
+    await assertFails(updateDoc(rank, {totalPoints: 101}));
+    await assertFails(updateDoc(rank, {totalPoints: 99}));
+    await assertFails(updateDoc(rank, {email: 'private@example.com'}));
+    const hide = writeBatch(client);
+    hide.update(member, {optOut: true, privacyUpdatedAt: serverTimestamp()});
+    hide.delete(rank);
+    await assertSucceeds(hide.commit());
+  }
+});

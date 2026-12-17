@@ -9,6 +9,10 @@ on:
         description: Optional public PEM certificate to encrypt rules and ranking backups
         type: string
         required: false
+      reviewed_rules_sha256:
+        description: Reconcile account points after deploying to this reviewed release (requires backup certificate)
+        type: string
+        required: false
       audit:
         description: Inspect current production rules and run the account migration dry run
         type: boolean
@@ -52,17 +56,6 @@ jobs:
         run: |
           (cd hyzen_flutter && flutter analyze --no-pub && flutter test --no-pub)
           backend/functions/node_modules/.bin/firebase emulators:exec --config backend/firebase-native.json --project demo-account-backfill --only firestore 'node --test backend/tests/account-backfill.test.cjs'
-      - name: Stage account projection in the disposable emulator fixture
-        run: |
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          fixture = Path('backend/firestore.firebase-study.rules')
-          rules = fixture.read_text()
-          candidate = Path('hyzen_flutter/docs/account-points.rules.fragment').read_text()
-          legacy = candidate[candidate.index('    function projectedRank'):].replace('b.totalPoints == accountPoints(uid)', 'b.totalPoints == ledger.totalPoints')
-          assert rules.count(legacy) == 1, 'Review the changed emulator fixture'
-          fixture.write_text(rules.replace(legacy, candidate))
-          PYTHON
       - name: Actual Flutter Firebase SDK and admin import/export round trip
         env:
           CHROME_EXECUTABLE: /usr/bin/google-chrome
@@ -95,12 +88,38 @@ jobs:
           java-version: '21'
       - run: npm ci --ignore-scripts
         working-directory: backend/functions
-      - name: Fetch and preserve current production rules; prepare additive merge
+      - name: Prepare the reviewed production merge
+        env:
+          EXPECTED_RULES_SHA256: ${{ inputs.reviewed_rules_sha256 }}
         run: node backend/tools/prepare-firebase-rules.cjs
-      - uses: actions/upload-artifact@v4
+      - name: Back up the existing release
+        if: inputs.reviewed_rules_sha256 == ''
+        uses: actions/upload-artifact@v4
         with:
           name: firebase-previous-and-proposed-rules-${{ github.sha }}
           path: backend/build/firebase-rollout/
+          if-no-files-found: error
+      - name: Recheck the ranking migration and capture the current public rows
+        if: inputs.reviewed_rules_sha256 != ''
+        env:
+          BACKUP_RANKS: 'true'
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          node backend/tools/audit-ranking.cjs
+          node tools/backfill-account-points.cjs pharmawhisper-debd2
+      - name: Encrypt the current rules and release pointer for the operator
+        if: inputs.reviewed_rules_sha256 != ''
+        env:
+          PUBLIC_CERTIFICATE: ${{ inputs.backup_certificate }}
+        run: |
+          printf '%s\n' "$PUBLIC_CERTIFICATE" > "$RUNNER_TEMP/backup.crt"
+          tar -C backend/build/firebase-rollout -czf - previous.rules previous-release.json professionalRanks.json |
+            openssl cms -encrypt -binary -aes-256-cbc -outform DER -out firestore-rules.cms "$RUNNER_TEMP/backup.crt"
+      - uses: actions/upload-artifact@v4
+        if: inputs.reviewed_rules_sha256 != ''
+        with:
+          name: encrypted-firestore-rules
+          path: firestore-rules.cms
           if-no-files-found: error
       - name: Security tests against the actual production merge
         env:
@@ -115,6 +134,14 @@ jobs:
           name: firebase-active-release-${{ github.sha }}
           path: backend/build/firebase-rollout/deployed-release.json
           if-no-files-found: error
+
+      - name: Reconcile consenting accounts and verify convergence
+        if: inputs.reviewed_rules_sha256 != ''
+        env:
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          node tools/backfill-account-points.cjs pharmawhisper-debd2 --apply
+          node tools/backfill-account-points.cjs pharmawhisper-debd2 --verify
 
   audit:
     if: github.event_name == 'workflow_dispatch' && inputs.audit && !inputs.deploy

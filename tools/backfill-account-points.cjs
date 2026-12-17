@@ -79,6 +79,11 @@ if (require.main === module) {
   if (!projectId) throw Error('Specify the Firebase project ID');
   const apply = process.argv.includes('--apply');
   const db = getFirestore(initializeApp({ projectId }));
-  backfill(db, apply).then(stats => console.log({ projectId, apply, ...stats }))
+  backfill(db, apply).then(stats => {
+    console.log({ projectId, apply, ...stats });
+    if (process.argv.includes('--verify') && (stats.changed || stats.removed)) {
+      throw Error('Public ranking changes remain after reconciliation.');
+    }
+  })
     .catch(e => { console.error(e.message); process.exitCode = 1; });
 }

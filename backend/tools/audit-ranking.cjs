@@ -38,7 +38,7 @@ async function audit() {
   const fragment = fs.readFileSync('hyzen_flutter/docs/account-points.rules.fragment', 'utf8');
   console.log('Current rules contain exact account-points fragment:', previous.includes(fragment.trim()));
   const tested = fs.readFileSync('backend/firebase-study.rules.fragment', 'utf8');
-  console.log('Exact tested legacy study policy present:', previous.includes(tested.trim()));
+  console.log('Exact tested study policy present:', previous.includes(tested.trim()));
   const release = JSON.parse(fs.readFileSync('backend/build/firebase-rollout/previous-release.json'));
   console.log('Rollback ruleset:', release.rulesetName, 'SHA-256:',
     createHash('sha256').update(previous).digest('hex'));
