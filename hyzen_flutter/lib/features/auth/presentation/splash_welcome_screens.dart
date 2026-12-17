@@ -1,3 +1,5 @@
+import 'privacy_policy.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -120,6 +122,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     },
     icon: icon,
   );
+
   Widget info(int i) => switch (i) {
     0 => const Text(
       'I built NotePanda to keep notes, books and scanned pages together, so you can find them when you need them.',
@@ -135,11 +138,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           (Iconsax.search_normal_1_copy, 'Find files fast'),
         ])
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                Icon(item.$1, color: Colors.black),
-                const SizedBox(width: 16),
+                Icon(item.$1, color: Colors.black, size: 30),
+                const SizedBox(width: 21),
                 Expanded(child: Text(item.$2)),
               ],
             ),
@@ -157,11 +160,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             padding: EdgeInsets.zero,
             foregroundColor: Colors.black,
           ),
-          onPressed: () => context.push('/legal/privacy'),
+          onPressed: () => showPrivacyPolicy(context),
           child: const Text(
             'Read privacy policy',
             style: TextStyle(
+              fontFamily: 'Outfit',
               decoration: TextDecoration.underline,
+              decorationColor: Colors.black,
+              fontWeight: FontWeight.w400,
               fontSize: 17,
             ),
           ),
@@ -169,246 +175,281 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ],
     ),
   };
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xffffebda),
-    body: DefaultTextStyle(
-      style: const TextStyle(
-        color: Colors.black,
-        fontFamily: 'Outfit',
-        fontSize: 18,
-        height: 1.25,
+
+  Widget _panel(int i, double width, double height) {
+    final author = i == 1;
+    return _reveal(
+      i,
+      42,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            alignment: Alignment.centerLeft,
+            constraints: BoxConstraints(
+              minHeight:
+                  height *
+                  (author
+                      ? 0.165
+                      : i == 0
+                      ? 0.185
+                      : .205),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: width * .075,
+              vertical: i == 2 ? 10 : 16,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: i < 2 ? 0.94 : .99),
+              borderRadius: BorderRadius.circular(width * .068),
+              boxShadow: HShadow.soft,
+            ),
+            child: DefaultTextStyle(
+              style: TextStyle(
+                color: Colors.black,
+                fontFamily: 'Outfit',
+                fontSize: width * (i < 2 ? 0.051 : .046),
+                height: 1.24,
+                fontWeight: FontWeight.w400,
+              ),
+              child: info(i),
+            ),
+          ),
+          if (author) ...[
+            SizedBox(height: height * .025),
+            const Text(
+              'Connect with me',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.black,
+                fontFamily: 'Outfit',
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 20,
+              children: [
+                social(
+                  'WhatsApp',
+                  'https://wa.me/message/GVN4QQKOQA6HM1',
+                  const Icon(
+                    Iconsax.whatsapp,
+                    color: Color(0xff159957),
+                    size: 29,
+                  ),
+                ),
+                social(
+                  'Instagram',
+                  'https://www.instagram.com/realhyzen?evlk=b255N3MzbnVhZW8w&utm_source=qr',
+                  const Icon(
+                    Iconsax.instagram_copy,
+                    color: Color(0xffc33778),
+                    size: 29,
+                  ),
+                ),
+                social(
+                  'LinkedIn',
+                  'https://www.linkedin.com/in/muhammad-haris-140046270?utm_source=share_via&utm_content=profile&utm_medium=member_ios',
+                  const Text(
+                    'in',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xff0967ab),
+                      fontSize: 26,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          SizedBox(
+            height:
+                height *
+                (author
+                    ? 0.044
+                    : i == 0
+                    ? 0.036
+                    : .024),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.black,
+                foregroundColor: Colors.white,
+                minimumSize: Size(0, (height * .07).clamp(52, 65)),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: next,
+              child: Text(
+                i == 0 || i == 3 ? 'Continue' : 'Next',
+                style: TextStyle(
+                  fontSize: width * .053,
+                  fontFamily: 'Outfit',
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-      child: Stack(
+    );
+  }
+
+  Widget _page(BuildContext context, int i) {
+    final safe = MediaQuery.paddingOf(context);
+    return LayoutBuilder(
+      builder: (context, b) {
+        final width = b.maxWidth.clamp(290.0, 480.0);
+        final height = b.maxHeight.clamp(620.0, 1000.0);
+        final top = (height * .12).clamp(safe.top + 48, double.infinity);
+        final bottom = (height * (i < 2 ? 0.055 : .032)).clamp(
+          safe.bottom + 10,
+          double.infinity,
+        );
+        final gap = (b.maxHeight - top - bottom).clamp(0.0, double.infinity);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/auth/story$i.webp',
+              fit: b.maxWidth / b.maxHeight > .65 ? BoxFit.cover : BoxFit.fill,
+              alignment: const Alignment(0, -.25),
+              excludeFromSemantics: true,
+            ),
+            if (i == 1)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00fff5ed), Color(0xfffcf0e6)],
+                    stops: [.45, .76],
+                  ),
+                ),
+              ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    width * .048,
+                    top,
+                    width * .048,
+                    bottom,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: gap),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _reveal(
+                          i,
+                          -26,
+                          Padding(
+                            padding: EdgeInsets.only(
+                              left: width * (i < 2 ? 0.062 : .035),
+                            ),
+                            child: Text(
+                              titles[i],
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontFamily: 'Outfit',
+                                fontWeight: FontWeight.w600,
+                                height: 1.04,
+                                letterSpacing: -.9,
+                                fontSize: width * (i < 2 ? 0.098 : .113),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (i == 1)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Center(
+                              child: CircleAvatar(
+                                backgroundColor: const Color(0xffd29b4e),
+                                radius: width * .216,
+                                child: CircleAvatar(
+                                  radius: width * .216 - 1.6,
+                                  backgroundImage: const AssetImage(
+                                    'assets/auth/creator.webp',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          SizedBox(height: height * .25),
+                        _panel(i, width, height),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.dark,
+    child: Scaffold(
+      backgroundColor: const Color(0xffffeadb),
+      body: Stack(
         children: [
           PageView.builder(
             controller: pages,
             itemCount: 4,
             onPageChanged: (v) => setState(() => current = v),
-            itemBuilder: (context, i) => LayoutBuilder(
-              builder: (context, b) {
-                final h = b.maxHeight;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: SizedBox(
-                        width: b.maxWidth,
-                        height: h * .78,
-                        child: Image.asset(
-                          'assets/auth/story$i.webp',
-                          fit: BoxFit.cover,
-                          alignment: Alignment.center,
-                        ),
+            itemBuilder: _page,
+          ),
+          IgnorePointer(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: FractionallySizedBox(
+                  widthFactor: .85,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: (MediaQuery.sizeOf(context).height * .06).clamp(
+                        MediaQuery.paddingOf(context).top + 9,
+                        double.infinity,
                       ),
                     ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xfffff7ee),
-                            Color(0xd9fff7ee),
-                            Color(0x00fff7ee),
-                            Color(0x00ffebda),
-                            Color(0xffffebda),
-                          ],
-                          stops: [0, .13, .32, .57, .78],
-                        ),
-                      ),
-                    ),
-                    SafeArea(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 560),
-                          child: LayoutBuilder(
-                            builder: (context, box) => SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(
-                                20,
-                                50,
-                                20,
-                                20,
-                              ),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: (box.maxHeight - 70).clamp(
-                                    0,
-                                    double.infinity,
-                                  ),
+                    child: Semantics(
+                      label: 'Page ${current + 1} of 4',
+                      child: Row(
+                        children: [
+                          for (int i = 0; i < 4; i++)
+                            Expanded(
+                              child: AnimatedContainer(
+                                duration: HMotion.duration(context),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
                                 ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                      ),
-                                      child: _reveal(
-                                        i,
-                                        -24,
-                                        Text(
-                                          titles[i],
-                                          style: TextStyle(
-                                            fontSize: b.maxWidth < 370
-                                                ? 32
-                                                : 39,
-                                            height: 1.03,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -1,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (i == 1)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
-                                        child: Center(
-                                          child: CircleAvatar(
-                                            radius: 67,
-                                            backgroundColor: Color(0xffd49e52),
-                                            child: CircleAvatar(
-                                              radius: 65,
-                                              backgroundImage: AssetImage(
-                                                'assets/auth/creator.webp',
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      SizedBox(height: h * .25),
-                                    _reveal(
-                                      i,
-                                      44,
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: Colors.white.withValues(
-                                                alpha: .94,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(26),
-                                              boxShadow: HShadow.lifted,
-                                            ),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 23,
-                                                    vertical: 18,
-                                                  ),
-                                              child: info(i),
-                                            ),
-                                          ),
-                                          if (i == 1) ...[
-                                            const SizedBox(height: 16),
-                                            const Text(
-                                              'Connect with me',
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            Wrap(
-                                              alignment: WrapAlignment.center,
-                                              spacing: 14,
-                                              children: [
-                                                social(
-                                                  'WhatsApp',
-                                                  'https://wa.me/message/GVN4QQKOQA6HM1',
-                                                  const Icon(
-                                                    Iconsax.whatsapp,
-                                                    color: Color(0xff159957),
-                                                    size: 29,
-                                                  ),
-                                                ),
-                                                social(
-                                                  'Instagram',
-                                                  'https://www.instagram.com/realhyzen?evlk=b255N3MzbnVhZW8w&utm_source=qr',
-                                                  const Icon(
-                                                    Iconsax.instagram_copy,
-                                                    color: Color(0xffc33778),
-                                                    size: 29,
-                                                  ),
-                                                ),
-                                                social(
-                                                  'LinkedIn',
-                                                  'https://www.linkedin.com/in/muhammad-haris-140046270?utm_source=share_via&utm_content=profile&utm_medium=member_ios',
-                                                  const Text(
-                                                    'in',
-                                                    style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w900,
-                                                      color: Color(0xff0967ab),
-                                                      fontSize: 26,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                          const SizedBox(height: 20),
-                                          FilledButton(
-                                            style: FilledButton.styleFrom(
-                                              minimumSize: const Size(0, 55),
-                                              shape: const StadiumBorder(),
-                                              backgroundColor: Colors.black,
-                                              foregroundColor: Colors.white,
-                                            ),
-                                            onPressed: next,
-                                            child: Text(
-                                              i == 0 || i == 3
-                                                  ? 'Continue'
-                                                  : 'Next',
-                                              style: const TextStyle(
-                                                fontSize: 19,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                height: current == i ? 5 : 4,
+                                decoration: BoxDecoration(
+                                  color: current == i
+                                      ? Colors.black
+                                      : Colors.black26,
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
                     ),
-                  ],
-                );
-              },
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
-              child: Row(
-                children: [
-                  for (var i = 0; i < 4; i++)
-                    Expanded(
-                      child: AnimatedContainer(
-                        duration: HMotion.duration(context),
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: current == i ? Colors.black : Colors.black26,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                      ),
-                    ),
-                ],
+                  ),
+                ),
               ),
             ),
           ),

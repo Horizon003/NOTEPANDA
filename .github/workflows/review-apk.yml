@@ -1,0 +1,88 @@
+name: Signed NotePanda review APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/onboarding-apk]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      PUSH_API_BASE: ${{ vars.HYZEN_PUSH_API_BASE }}
+      PDFIUM_MIRROR_DIR: ${{ github.workspace }}/tools/ci/pdfium
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk for universal native libraries
+        run: sudo rm -rf /usr/share/dotnet /usr/local/share/powershell /opt/ghc /usr/share/swift
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-read-only: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.4'
+          cache: true
+      - name: Restore owner release signing
+        working-directory: hyzen_flutter
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HYZEN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.HYZEN_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.HYZEN_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HYZEN_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD" && test -n "$KEY_ALIAS"
+          mkdir -p android/signing
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/signing/hyzen-release.jks
+          printf 'storeFile=signing/hyzen-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          chmod 600 android/signing/hyzen-release.jks android/key.properties
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts && npm test
+        working-directory: push-worker
+      - run: flutter pub get
+        working-directory: hyzen_flutter
+      - run: python tools/ci/patch_pdfrx_download.py
+      - run: python tools/ci/validate_push_url.py
+      - run: flutter analyze --no-pub && flutter test --no-pub -r expanded --timeout 90s
+        working-directory: hyzen_flutter
+      - name: Stage checksum-verified Gradle runtime
+        run: python tools/ci/prepare_gradle.py
+      - name: Build universal release APK through Flutter
+        working-directory: hyzen_flutter
+        run: |
+          flutter build apk --release --no-shrink --target-platform android-arm,android-arm64,android-x64 --dart-define=PUSH_API_BASE="$PUSH_API_BASE" --dart-define=HYZEN_APP_VERSION=1.5.14+23
+      - name: Verify and package
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp hyzen_flutter/build/app/outputs/apk/release/app-release.apk release/NotePanda-1.5.14.apk
+          apk=release/NotePanda-1.5.14.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "$apk" > release/signing-report.txt
+          grep -qi '3fd902d131ae56d8de4792c9f5953759e2b375e32bcad8f57f7ef5c0ab887f83' release/signing-report.txt
+          unzip -Z1 "$apk" > /tmp/apk-entries.txt
+          for abi in armeabi-v7a arm64-v8a x86_64; do grep -Fxq "lib/$abi/libflutter.so" /tmp/apk-entries.txt; done
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > release/apk-metadata.txt
+          grep -q "versionCode='23' versionName='1.5.14'" release/apk-metadata.txt
+          (cd release && sha256sum NotePanda-1.5.14.apk > SHA256SUMS.txt)
+          printf 'Source commit: %s\nBuild: %s/%s/actions/runs/%s\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release/provenance.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-1514
+          path: release/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Remove signing files
+        if: always()
+        run: rm -f hyzen_flutter/android/key.properties hyzen_flutter/android/signing/hyzen-release.jks

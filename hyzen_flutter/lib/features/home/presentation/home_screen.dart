@@ -1,3 +1,4 @@
+import '../../auth/presentation/privacy_policy.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../../core/widgets/reward_art.dart';
 import '../../study_progress/reward_controller.dart';
@@ -394,7 +395,13 @@ class LegalScreen extends StatelessWidget {
   final String doc;
   @override
   Widget build(BuildContext context) {
-    final title = doc == 'privacy' ? 'Privacy Policy' : 'Terms of Use';
+    if (doc == 'privacy') {
+      return const Scaffold(
+        appBar: HTopBar(title: 'Privacy Policy'),
+        body: SafeArea(child: PrivacyDetails()),
+      );
+    }
+    const title = 'Terms of Use';
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: HTopBar(title: title),

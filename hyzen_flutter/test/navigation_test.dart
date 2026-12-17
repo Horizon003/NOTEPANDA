@@ -2012,6 +2012,16 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text('Read privacy policy'), findsOneWidget);
+      await tester.ensureVisible(find.text('Read privacy policy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Read privacy policy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(find.textContaining('Firebase Authentication'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close privacy policy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read privacy policy'), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
