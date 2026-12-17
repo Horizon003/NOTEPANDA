@@ -281,14 +281,21 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
             throw const FormatException('Choose an image under 24 MB.');
           }
           final bytes = await documentBytes(file.internalFilePath);
-          final ext = file.internalFilePath.split('.').last;
-          await _reply(
-            id,
-            'data:image/${ext == 'jpg' ? 'jpeg' : ext};base64,${base64Encode(bytes)}',
-          );
+          final ext = file.internalFilePath.split('.').last.toLowerCase();
+          // Stream the image once. Re-encoding a base64 string as JSON and
+          // then base64 again causes large transient allocations on Android.
+          final data = await compute(base64Encode, bytes);
+          const size = 96 * 1024;
+          for (var i = 0; i < data.length && mounted; i += size) {
+            final end = (i + size).clamp(0, data.length);
+            await _web.runJavaScript(
+              "window.pandaImage($id,'${ext == 'jpg' ? 'jpeg' : ext}','${data.substring(i, end)}',${i == 0},${end == data.length})",
+            );
+          }
         case 'export':
           final extension = message['extension'] as String;
           if (extension != 'pdf' &&
+              extension != (widget.slides ? 'ppt' : 'doc') &&
               extension != (widget.slides ? 'pptx' : 'docx')) {
             throw const FormatException('Unsupported export format.');
           }
@@ -333,6 +340,8 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
           final file = _lastExport;
           if (file == null) throw const FormatException('Export a file first.');
           final mime = switch (file.internalFilePath.split('.').last) {
+            'doc' => 'application/msword',
+            'ppt' => 'application/vnd.ms-powerpoint',
             'docx' =>
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'pptx' =>

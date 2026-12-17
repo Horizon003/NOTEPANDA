@@ -52,12 +52,14 @@ export class ObjectTools {
     add('Shape', () => this.shape(), 'shape')
     add(
       'Line',
-      () => s.insert(shape('line', w * 0.24, h * 0.49, w * 0.52, 20, '#37344c', { strokeWidth: 4 })),
+      () =>
+        s.insert(shape('line', w * 0.24, h * 0.49, w * 0.52, 20, '#37344c', { strokeWidth: 4 })),
       'line',
     )
     add(
       'Arrow',
-      () => s.insert(shape('arrow', w * 0.24, h * 0.49, w * 0.52, 30, '#37344c', { strokeWidth: 6 })),
+      () =>
+        s.insert(shape('arrow', w * 0.24, h * 0.49, w * 0.52, 30, '#37344c', { strokeWidth: 6 })),
       'arrow',
     )
     add('Icons', () => this.icons(), 'symbol')
@@ -111,6 +113,7 @@ export class ObjectTools {
     // Keep payloads immutable. History frames share their data strings.
     s.model.assets[img.asset] = img.data
     s.insert(image(img.asset, (w - width) / 2, (h - height) / 2, width, height))
+    s.nodeFor(s.object.id)?.scrollIntoView({ block: 'center', inline: 'center' })
   }
   async replace() {
     const s = this.s,
@@ -141,14 +144,20 @@ export class ObjectTools {
     const width = Math.min(contentWidth(s.model.page), o.w)
     const json = {
       type: 'flowImage',
-      attrs: { asset, width: Math.round(width), height: Math.round((o.h * width) / o.w), wrap: value },
+      attrs: {
+        asset,
+        width: Math.round(width),
+        height: Math.round((o.h * width) / o.w),
+        wrap: value,
+      },
     }
     const index = s.objects.indexOf(o)
     s.objects.splice(index, 1)
     s.select([])
     s.skipHistory = true
     try {
-      if (!ed.commands.insertContent(json)) throw Error('Place the text cursor in a paragraph first.')
+      if (!ed.commands.insertContent(json))
+        throw Error('Place the text cursor in a paragraph first.')
       s.drawObjects()
       s.record(start)
       notice('Tap the image to change wrapping or make it float.')
@@ -216,15 +225,61 @@ export class ObjectTools {
       )
       if (width)
         this.toolbar.text.run((c) =>
-          c.updateAttributes('flowImage', { width, height: Math.round((width * a.height) / a.width) }),
+          c.updateAttributes('flowImage', {
+            width,
+            height: Math.round((width * a.height) / a.width),
+          }),
         )
     } else this.toolbar.text.run((c) => c.updateAttributes('flowImage', { wrap }))
+  }
+  sizeControl(o, font) {
+    const s = this.s,
+      base = { ...o },
+      label = el('label', 'size-control', this.toolbar.controls)
+    const title = el('span', '', label),
+      slider = el('input', '', label)
+    slider.type = 'range'
+    slider.setAttribute('aria-label', font ? 'Font size' : 'Element width')
+    slider.min = font ? 6 : Math.min(16, o.w)
+    slider.max = font
+      ? 250
+      : Math.max(o.w, Math.min(s.size[0] - o.x, ((s.size[1] - o.y) * o.w) / o.h))
+    slider.step = 'any'
+    slider.value = font ? o.fontSize : o.w
+    const update = () => {
+      title.textContent = (font ? 'Font ' : 'Size ') + Math.round(+slider.value) + ' px'
+    }
+    update()
+    let before
+    slider.oninput = () => {
+      if (s.object !== o) return
+      if (!before) {
+        s.stopText()
+        before = s.frame()
+      }
+      const value = +slider.value
+      if (font) o.fontSize = value
+      else {
+        o.w = value
+        o.h = (base.h * value) / base.w
+      }
+      update()
+      s.drawObjects()
+    }
+    const finish = () => {
+      if (before) {
+        s.record(before)
+        before = null
+      }
+    }
+    slider.onchange = slider.onblur = slider.onpointercancel = finish
   }
   object(add) {
     const s = this.s,
       o = this.o
     if (!o) return
     if (s.selected.length === 1) {
+      this.sizeControl(o, o.type === 'text')
       if (o.type === 'text') {
         add(
           'Edit text',
@@ -560,7 +615,8 @@ export class ObjectTools {
       : this.o.rows
     const rows = await gridEditor('Table', initial)
     if (!rows) return
-    if (create) s.insert(table(rows, w * 0.12, h * 0.24, w * 0.76, Math.min(h * 0.68, rows.length * 78)))
+    if (create)
+      s.insert(table(rows, w * 0.12, h * 0.24, w * 0.76, Math.min(h * 0.68, rows.length * 78)))
     else this.change({ rows })
   }
   async slideChart(create) {
@@ -613,7 +669,9 @@ function gridEditor(title, initial, numbers = false) {
             input.value = value
             input.setAttribute(
               'aria-label',
-              numbers ? (c ? 'Value ' : 'Label ') + (r + 1) : 'Row ' + (r + 1) + ' column ' + (c + 1),
+              numbers
+                ? (c ? 'Value ' : 'Label ') + (r + 1)
+                : 'Row ' + (r + 1) + ' column ' + (c + 1),
             )
             input.oninput = () => (rows[r][c] = input.value)
           }

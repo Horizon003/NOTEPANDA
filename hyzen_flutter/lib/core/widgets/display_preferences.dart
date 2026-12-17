@@ -46,6 +46,7 @@ class DisplayControls extends ConsumerWidget {
       ListTile(
         title: const Text('Appearance'),
         trailing: DropdownButton<ThemeMode>(
+          borderRadius: BorderRadius.circular(24),
           value: ref.watch(themeModeProvider),
           underline: const SizedBox.shrink(),
           items: const [

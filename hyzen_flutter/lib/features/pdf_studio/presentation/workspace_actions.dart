@@ -254,7 +254,7 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
           final indent = radius * (1 - math.cos(theta));
           final fill = scheme.primaryContainer;
           Widget side(bool files) {
-            final label = files ? 'Files' : 'Tools';
+            final label = files ? 'Create' : 'Tools';
             final symbol = files ? PandaMark.files : PandaMark.tools;
             final ink = scheme.onPrimaryContainer;
             final space = wing - indent - 12;

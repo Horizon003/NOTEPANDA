@@ -11,6 +11,7 @@ import '../../../core/widgets/surfaces.dart';
 import '../../../core/widgets/searchable_picker.dart';
 import '../../../core/widgets/profile_avatar.dart';
 import '../../../core/utils/media_upload.dart';
+import '../../../core/utils/validators.dart';
 import '../domain/reference_data.dart';
 import '../domain/registration_draft.dart';
 import '../domain/student_profile.dart';
@@ -90,7 +91,8 @@ class _Label extends StatelessWidget {
 
 // ======================= STEP 1 =======================
 class RegisterPersonalScreen extends ConsumerStatefulWidget {
-  const RegisterPersonalScreen({super.key});
+  const RegisterPersonalScreen({super.key, this.detailsOnly = false});
+  final bool detailsOnly;
   @override
   ConsumerState<RegisterPersonalScreen> createState() =>
       _RegisterPersonalState();
@@ -126,11 +128,16 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
         );
   }
 
-  void _next() {
+  Future<void> _next() async {
     _sync();
     final e = ref.read(registrationProvider).validatePersonal();
     setState(() => _errors = e);
-    if (e.isEmpty) context.push('/register/academic');
+    if (e.isNotEmpty) return;
+    final ready = await context.push<bool>(
+      '/register/academic',
+      extra: widget.detailsOnly,
+    );
+    if (mounted && widget.detailsOnly && ready == true) context.pop(true);
   }
 
   Future<void> _pickCity() async {
@@ -167,8 +174,8 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _StepHeader(
-              step: 1,
+            _StepHeader(
+              step: widget.detailsOnly ? 2 : 1,
               title: 'Personal details',
               subtitle: 'Tell us a little about yourself.',
             ),
@@ -346,7 +353,8 @@ class _RegisterPersonalState extends ConsumerState<RegisterPersonalScreen> {
 
 // ======================= STEP 2 =======================
 class RegisterAcademicScreen extends ConsumerStatefulWidget {
-  const RegisterAcademicScreen({super.key});
+  const RegisterAcademicScreen({super.key, this.detailsOnly = false});
+  final bool detailsOnly;
   @override
   ConsumerState<RegisterAcademicScreen> createState() =>
       _RegisterAcademicState();
@@ -383,7 +391,12 @@ class _RegisterAcademicState extends ConsumerState<RegisterAcademicScreen> {
     _sync();
     final e = ref.read(registrationProvider).validateAcademic();
     setState(() => _errors = e);
-    if (e.isEmpty) context.push('/register/credentials');
+    if (e.isNotEmpty) return;
+    if (widget.detailsOnly) {
+      context.pop(true);
+    } else {
+      context.push('/register/credentials');
+    }
   }
 
   Future<void> _pickUni() async {
@@ -433,8 +446,8 @@ class _RegisterAcademicState extends ConsumerState<RegisterAcademicScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _StepHeader(
-              step: 2,
+            _StepHeader(
+              step: widget.detailsOnly ? 3 : 2,
               title: 'Academic details',
               subtitle: 'Where are you studying Pharm-D?',
             ),
@@ -540,7 +553,8 @@ class _RegisterAcademicState extends ConsumerState<RegisterAcademicScreen> {
 
 // ======================= STEP 3 =======================
 class RegisterCredentialsScreen extends ConsumerStatefulWidget {
-  const RegisterCredentialsScreen({super.key});
+  const RegisterCredentialsScreen({super.key, this.first = false});
+  final bool first;
   @override
   ConsumerState<RegisterCredentialsScreen> createState() =>
       _RegisterCredentialsState();
@@ -548,6 +562,9 @@ class RegisterCredentialsScreen extends ConsumerStatefulWidget {
 
 class _RegisterCredentialsState
     extends ConsumerState<RegisterCredentialsScreen> {
+  late final _name = TextEditingController(
+    text: ref.read(registrationProvider).fullName,
+  );
   late final _email = TextEditingController(
     text: ref.read(registrationProvider).email,
   );
@@ -562,6 +579,7 @@ class _RegisterCredentialsState
   @override
   void dispose() {
     _email.dispose();
+    _name.dispose();
     _pw.dispose();
     _confirm.dispose();
     _pwFocus.dispose();
@@ -574,19 +592,35 @@ class _RegisterCredentialsState
     FocusScope.of(context).unfocus();
     ref
         .read(registrationProvider.notifier)
-        .update((d) => d.copyWith(email: _email.text.trim()));
+        .update(
+          (d) => d.copyWith(
+            email: _email.text.trim(),
+            fullName: widget.first ? _name.text.trim() : d.fullName,
+          ),
+        );
     final d = ref.read(registrationProvider);
     final e = d.validateCredentials(_pw.text, _confirm.text);
+    final nameError = Validators.fullName(_name.text);
+    if (widget.first && nameError != null) e['fullName'] = nameError;
     setState(() {
       _errors = e;
       _submitError = null;
     });
     if (e.isNotEmpty) return;
-    if (d.validatePersonal().isNotEmpty) {
+    if (widget.first) {
+      final ready = await context.push<bool>('/register/personal', extra: true);
+      if (!mounted || ready != true) return;
+      final updated = ref.read(registrationProvider);
+      _name.text = updated.fullName;
+      if (updated.validatePersonal().isNotEmpty ||
+          updated.validateAcademic().isNotEmpty) {
+        return;
+      }
+    } else if (d.validatePersonal().isNotEmpty) {
       context.go('/register/personal');
       return;
     }
-    if (d.validateAcademic().isNotEmpty) {
+    if (!widget.first && d.validateAcademic().isNotEmpty) {
       context.pop();
       return;
     }
@@ -615,18 +649,37 @@ class _RegisterCredentialsState
     return PopScope(
       onPopInvokedWithResult: (_, __) => ref
           .read(registrationProvider.notifier)
-          .update((d) => d.copyWith(email: _email.text.trim())),
+          .update(
+            (d) => d.copyWith(
+              email: _email.text.trim(),
+              fullName: widget.first ? _name.text.trim() : d.fullName,
+            ),
+          ),
       child: AuthScaffold(
         title: 'Create account',
+        welcome: widget.first,
         child: AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _StepHeader(
-                step: 3,
-                title: 'Login credentials',
-                subtitle: 'You\u2019ll use these to log in to NotePanda.',
-              ),
+              if (widget.first) ...[
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Full name',
+                    errorText: _errors['fullName'],
+                  ),
+                ),
+                const _FieldGap(),
+              ] else
+                const _StepHeader(
+                  step: 3,
+                  title: 'Login credentials',
+                  subtitle: 'You\u2019ll use these to log in to NotePanda.',
+                ),
               if (_submitError != null) ...[
                 Container(
                   padding: const EdgeInsets.all(HSpace.sm),
@@ -662,7 +715,7 @@ class _RegisterCredentialsState
                 ],
                 onSubmitted: (_) => _pwFocus.requestFocus(),
                 decoration: InputDecoration(
-                  labelText: 'Email address',
+                  labelText: 'Email',
                   prefixIcon: const Icon(Iconsax.sms_copy),
                   errorText: _errors['email'],
                 ),
@@ -745,7 +798,7 @@ class _RegisterCredentialsState
               ),
               const SizedBox(height: HSpace.xxl),
               HButton(
-                label: 'Create account',
+                label: widget.first ? 'Sign up' : 'Create account',
                 loading: _busy,
                 onPressed: _create,
               ),

@@ -6,7 +6,11 @@ from runtime import *
 def export_file(p, label, file):
     n = p.evaluate("host.files.length")
     click(p, "Export")
+    if file.suffix in (".docx", ".pptx"):
+        click(p, "More formats")
     click(p, label)
+    if file.suffix in (".doc", ".ppt"):
+        click(p, "Continue with text only")
     p.locator("dialog input").fill(file.stem)
     p.locator("dialog button.primary").click()
     until(

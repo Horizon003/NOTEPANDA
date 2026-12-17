@@ -2,7 +2,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'support/workspace_motion.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_calendar.dart';
 import 'package:hyzen_pharmd/features/study_progress/reward_controller.dart';
-import 'package:hyzen_pharmd/core/widgets/workspace_icons.dart';
+import 'package:hyzen_pharmd/core/widgets/common.dart';
 import 'package:hyzen_pharmd/core/widgets/display_preferences.dart';
 import 'package:hyzen_pharmd/core/widgets/profile_avatar.dart';
 import 'package:hyzen_pharmd/core/widgets/polish_ui.dart';
@@ -1350,6 +1350,50 @@ void main() {
     },
   );
 
+  testWidgets('Sign up validates credentials before student details', (
+    tester,
+  ) async {
+    final guest = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+        profileProvider.overrideWith((ref) => Stream.value(null)),
+        contentProvider.overrideWith(
+          (ref, key) =>
+              Stream.value(const ContentSnapshot(value: {}, fromCache: false)),
+        ),
+      ],
+    );
+    addTearDown(guest.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: guest, child: const HyzenApp()),
+    );
+    await tester.pumpAndSettle();
+    guest.read(routerProvider).go('/login');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Sign up'));
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(4));
+    for (final entry in [
+      'Student Example',
+      'study@example.org',
+      'Student1234',
+      'Student1234',
+    ].asMap().entries) {
+      await tester.enterText(fields.at(entry.key), entry.value);
+    }
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign up'));
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Personal details'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'NAV-10 signed-out Login and password recovery routes remain usable',
     (tester) async {
@@ -1373,8 +1417,8 @@ void main() {
       guest.read(routerProvider).go('/login');
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNothing);
-      await tester.ensureVisible(find.text('Already a user? Log in'));
-      await tester.tap(find.text('Already a user? Log in'));
+      await tester.ensureVisible(find.text('I already have an account'));
+      await tester.tap(find.text('I already have an account'));
       await tester.pumpAndSettle();
       expect(find.text('Welcome back'), findsOneWidget);
       expect(find.byKey(const ValueKey('login-panda-hero')), findsOneWidget);
@@ -1947,46 +1991,30 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  testWidgets('splash uses the dedicated loading mascot state', (tester) async {
+  testWidgets('splash uses the launcher brand', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is HyzenRiveMascot && w.state == HyzenRiveState.loading,
-      ),
-      findsOneWidget,
-    );
+    expect(find.byWidgetPredicate((w) => w is HyzenBrandIcon), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('only the first onboarding page uses the slide control', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
-    );
-    expect(find.text('Study at your\nown pace.'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is WorkspaceIcon && widget.glyph == WorkspaceGlyph.panda,
-      ),
-      findsOneWidget,
-    );
-    final slider = find.byKey(const ValueKey('onboarding-slide'));
-    final bounds = tester.getRect(slider);
-    await tester.dragFrom(
-      bounds.centerLeft + const Offset(27, 0),
-      Offset(bounds.width - 48, 0),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(HyzenRiveMascot), findsOneWidget);
-    expect(slider, findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Take your notes.\nStudy anywhere.'), findsOneWidget);
-    expect(slider, findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'onboarding supports touch and button navigation through privacy',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
+      );
+      expect(find.text('What is\nNotePanda?'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('LinkedIn'), findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(-630, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan paper notes'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read privacy policy'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'Login remains usable at 320px with large text, both themes and keyboard',
     (tester) async {
@@ -2016,8 +2044,8 @@ void main() {
       guest.read(routerProvider).go('/login');
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNothing);
-      await tester.ensureVisible(find.text('Already a user? Log in'));
-      await tester.tap(find.text('Already a user? Log in'));
+      await tester.ensureVisible(find.text('I already have an account'));
+      await tester.tap(find.text('I already have an account'));
       await tester.pumpAndSettle();
       for (final mode in [ThemeMode.light, ThemeMode.dark]) {
         guest.read(themeModeProvider.notifier).set(mode);
@@ -2362,7 +2390,7 @@ void main() {
           ),
         );
         if (route == '/login') {
-          final login = find.text('Already a user? Log in');
+          final login = find.text('I already have an account');
           await tester.ensureVisible(login);
           await tester.tap(login);
           await tester.pumpAndSettle();
@@ -2579,7 +2607,7 @@ void main() {
         );
         if (label == 'narrow') {
           expect(find.text('Tools'), findsOneWidget);
-          expect(find.text('Files'), findsOneWidget);
+          expect(find.text('Create'), findsOneWidget);
           final scrollable = tester.state<ScrollableState>(
             find.byType(Scrollable).first,
           );

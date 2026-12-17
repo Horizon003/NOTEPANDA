@@ -90,6 +90,20 @@ def object_motion(p):
         model = snap(p)
         return (model["slides"][0] if slides else model)["objects"][0]
 
+    original = obj()
+    t.slide(center(p.locator(".scene .object.shape")), (25, 14))
+    assert obj()["x"] > original["x"]
+    click(p,"Undo")
+    assert obj() == original
+    slider=p.locator(".size-control input")
+    slider.evaluate("""el=>{
+        el.value=Number(el.value)*.75
+        el.dispatchEvent(new Event("input"))
+        el.dispatchEvent(new Event("change"))
+    }""")
+    assert abs(obj()["w"] - original["w"]*.75)<1
+    click(p,"Undo")
+    assert obj() == original
     initial = obj()
     move = p.locator(".handle.move")
     for b in [move, p.locator(".handle.remove"), p.locator(".handle.se")]:

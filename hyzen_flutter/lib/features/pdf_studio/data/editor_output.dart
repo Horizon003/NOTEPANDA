@@ -26,6 +26,10 @@ Uint8List decodeEditorOutput(EditorOutput input) {
     }
     return bytes;
   }
+  if (input.extension == 'doc' || input.extension == 'ppt') {
+    _checkOffice97(bytes, input.extension == 'doc');
+    return bytes;
+  }
   final word = input.extension == 'docx';
   if (!word && input.extension != 'pptx') {
     throw const FormatException('Unknown document type.');
@@ -120,5 +124,65 @@ Uint8List decodeEditorOutput(EditorOutput input) {
     return bytes;
   } catch (_) {
     throw invalid;
+  }
+}
+
+// Verify the compact two-stream layout emitted by the offline writer.
+// This is not a parser for untrusted third-party Office files.
+void _checkOffice97(Uint8List bytes, bool word) {
+  const bad = FormatException('The Office 97 export could not be verified.');
+  final data = ByteData.sublistView(bytes);
+  int number(int at) => data.getUint32(at, Endian.little);
+  if (bytes.length < 5120 ||
+      bytes.length % 512 != 0 ||
+      number(0) != 0xe011cfd0 ||
+      number(4) != 0xe11ab1a1 ||
+      number(48) != 0 ||
+      number(44) < 1 ||
+      number(44) > 109) {
+    throw bad;
+  }
+  int stream(int index, String name) {
+    final at = 512 + 128 * index;
+    if (bytes[at + 66] != 2 || bytes[at + 64] != 2 * (name.length + 1)) {
+      throw bad;
+    }
+    for (var j = 0; j < name.length; j++) {
+      if (data.getUint16(at + j * 2, Endian.little) != name.codeUnitAt(j)) {
+        throw bad;
+      }
+    }
+    final len = number(at + 120);
+    final start = len < 4096
+        ? (1 + number(628)) * 512
+        : (1 + number(at + 116)) * 512;
+    if (len < 8 ||
+        start < 1024 ||
+        start + len > number(76) * 512 + 512 ||
+        start + len > bytes.length) {
+      throw bad;
+    }
+    return start;
+  }
+
+  final aux = stream(1, word ? '1Table' : 'Current User');
+  final main = stream(2, word ? 'WordDocument' : 'PowerPoint Document');
+  if (word) {
+    if (data.getUint16(main, Endian.little) != 0xa5ec ||
+        main + 80 > bytes.length ||
+        number(main + 28) != 2048 + number(main + 76) * 2 ||
+        number(main + 28) > number(888)) {
+      throw bad;
+    }
+  } else {
+    if (aux + 20 > bytes.length ||
+        data.getUint16(main + 2, Endian.little) != 1000) {
+      throw bad;
+    }
+    final edit = main + number(aux + 16);
+    if (edit + 36 > bytes.length ||
+        data.getUint16(edit + 2, Endian.little) != 4085) {
+      throw bad;
+    }
   }
 }

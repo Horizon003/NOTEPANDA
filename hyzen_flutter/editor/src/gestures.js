@@ -57,7 +57,11 @@ export class CanvasGestures {
         if (event.touches.length !== 2) return
         this.cancel()
         const [a, b] = event.touches
-        this.pinch = { span: Math.max(6, distance(a, b)), center: middle(a, b), scale: session.zoom }
+        this.pinch = {
+          span: Math.max(6, distance(a, b)),
+          center: middle(a, b),
+          scale: session.zoom,
+        }
         event.preventDefault()
       },
       { passive: false },
@@ -174,7 +178,13 @@ export class CanvasGestures {
       shown.add(kind)
       let b = box.controls.get(kind)
       if (!b) {
-        b = button(label, action || (() => this.keyboardHandle(kind)), mark, 'handle ' + kind, false)
+        b = button(
+          label,
+          action || (() => this.keyboardHandle(kind)),
+          mark,
+          'handle ' + kind,
+          false,
+        )
         if (kind !== 'remove') b.dataset.handle = kind
         box.controls.set(kind, b)
         box.append(b)
@@ -205,7 +215,7 @@ export class CanvasGestures {
     add(right + outsideRight, top - lift, 'move', 'Move selection', 'move')
     if (s.selected.length > 1) return
     const bottom = Math.max(h, top + 50)
-    add(right, bottom, 'se', 'Resize from bottom right')
+    add(right, bottom, 'se', 'Resize from bottom right', 'resize')
     if (w >= 50 && h >= 42) add(left, bottom, 'sw', 'Resize from bottom left')
     // Leave the centre of a thin text box available for a second tap to
     // edit. When it is short, an unscaled 48 px edge grip covers the text.
@@ -244,13 +254,15 @@ export class CanvasGestures {
     if (!handle && node?.classList.contains('typing')) return
     this.didDrag = false
     this.tap = null
-    if (!handle && (!node || !s.move)) {
+    if (!handle && (!node || s.multi)) {
       this.tap = { x: e.clientX, y: e.clientY, id: e.pointerId, object: node?.dataset.id }
       if (node) e.preventDefault()
       return
     }
     e.preventDefault()
     s.stopText()
+    const editOnTap =
+      !handle && !s.move && s.object?.id === node.dataset.id && s.object.type === 'text'
     if (!handle && !s.selected.includes(node.dataset.id)) s.selectObject(node.dataset.id)
     const items = s.activeObjects
     if (!items.length) return
@@ -278,6 +290,7 @@ export class CanvasGestures {
       items,
       selected,
       nodes: items.map((o) => s.nodeFor(o.id)),
+      editOnTap,
       handle: !!handle,
       group,
       targetsX,
@@ -332,7 +345,11 @@ export class CanvasGestures {
         if (!y || (x && Math.abs(u) > Math.abs(v * ratio))) height = width / ratio
         else width = height * ratio
       }
-      const [ox, oy] = rotate(((width - before.w) * x) / 2, ((height - before.h) * y) / 2, before.angle)
+      const [ox, oy] = rotate(
+        ((width - before.w) * x) / 2,
+        ((height - before.h) * y) / 2,
+        before.angle,
+      )
       o.x = clamp(before.x + (before.w - width) / 2 + ox, 8 - width, w - 8)
       o.y = clamp(before.y + (before.h - height) / 2 + oy, 4 - height, h - 4)
       o.w = width
@@ -368,6 +385,7 @@ export class CanvasGestures {
         s.drawObjects()
         s.toolbar.refresh()
       } else if (a.handle) this.keyboardHandle(a.kind)
+      else if (a.editOnTap) s.editText()
       return
     }
     if (
@@ -383,7 +401,12 @@ export class CanvasGestures {
       if (!s.move && s.toolbar.open && !e.target.closest('.tiptap')) s.toolbar.show('')
       return
     }
-    if (!s.multi && s.selected.length === 1 && tap.object === s.object?.id && s.object.type === 'text')
+    if (
+      !s.multi &&
+      s.selected.length === 1 &&
+      tap.object === s.object?.id &&
+      s.object.type === 'text'
+    )
       s.editText()
     else s.selectObject(tap.object)
   }

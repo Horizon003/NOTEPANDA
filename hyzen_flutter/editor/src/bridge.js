@@ -3,6 +3,15 @@ let sequence = 0
 const chunkLength = 96 * 1024
 
 export function connectBridge() {
+  let picture = []
+  window.pandaImage = (id, type, chunk, first, last) => {
+    if (first) picture = []
+    picture.push(chunk)
+    if (last) {
+      window.pandaReceive({ id, result: 'data:image/' + type + ';base64,' + picture.join('') })
+      picture = []
+    }
+  }
   let parts = [],
     decoder
   window.pandaReceive = ({ id, result, error }) => {
@@ -72,7 +81,8 @@ export function loadWriter(kind) {
   const attempt = new Promise((resolve, reject) => {
     const script = document.createElement('script')
     script.src = src
-    script.onload = () => (writer() ? resolve(writer()) : reject(Error('Export engine unavailable.')))
+    script.onload = () =>
+      writer() ? resolve(writer()) : reject(Error('Export engine unavailable.'))
     script.onerror = () => reject(Error('Could not load the local exporter.'))
     document.head.append(script)
   }).finally(() => loading.delete(kind))

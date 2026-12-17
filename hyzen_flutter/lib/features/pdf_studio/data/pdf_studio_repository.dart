@@ -197,7 +197,10 @@ class PdfStudioRepository extends Notifier<List<StudioFileItem>> {
     }
     final project = extension == 'npdoc' || extension == 'npslides';
     final stem = name.trim().replaceFirst(
-      RegExp(r'\.(npdoc|npslides|pptx|docx|pdf|md|txt)$', caseSensitive: false),
+      RegExp(
+        r'\.(npdoc|npslides|pptx?|docx?|pdf|md|txt)$',
+        caseSensitive: false,
+      ),
       '',
     );
     return withGeneratedFile(

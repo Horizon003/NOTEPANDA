@@ -1,3 +1,4 @@
+import { iconsax } from './iconsax.js'
 export const $ = (selector, root = document) => root.querySelector(selector)
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
 export function el(tag, cls = '', parent = null, text = null) {
@@ -84,6 +85,8 @@ const strokes = {
   time: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7V12l4 2',
 }
 export function icon(name) {
+  if (iconsax[name])
+    return `<svg aria-hidden="true" viewBox="0 0 1024 1024" fill="currentColor" stroke="none"><path d="${iconsax[name]}"/></svg>`
   const path = strokes[name]
   if (!path) throw Error('Missing icon ' + name)
   return (
@@ -149,7 +152,8 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
     sheet.onclick = (e) => {
       if (e.target !== sheet || !dismiss) return
       const r = sheet.getBoundingClientRect()
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) done()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        done()
     }
     sheet.onclose = () => resolve(answer)
     build(content, done)
@@ -183,8 +187,9 @@ export function ask(title, initial = '', label = 'Name', opts = {}) {
     }
   })
 }
-export function choose(title, choices) {
+export function choose(title, choices, description = '') {
   return dialog(title, (body, done) => {
+    if (description) el('p', '', body, description)
     for (const [key, label, mark] of choices) {
       body.append(button(label, () => done(key), mark || '', 'choice', true))
     }

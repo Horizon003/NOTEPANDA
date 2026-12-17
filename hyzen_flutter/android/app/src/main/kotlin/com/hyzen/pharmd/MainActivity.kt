@@ -114,7 +114,7 @@ class MainActivity : FlutterActivity() {
                                         "application/rtf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                                         "application/vnd.openxmlformats-officedocument.presentationml.presentation")
                                 }
-                                type = types.singleOrNull() ?: "*/*"
+                                type = if (call.argument<String>("kind") == "image") "image/*" else types.singleOrNull() ?: "*/*"
                                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, call.argument<Boolean>("multiple") ?: true)
                                 putExtra(Intent.EXTRA_MIME_TYPES, types)
                             }, studioPickCode)
@@ -227,7 +227,18 @@ class MainActivity : FlutterActivity() {
                         if (clips.itemCount > 20) throw IllegalStateException("Choose at most 20 files.")
                         for (i in 0 until clips.itemCount) uris.add(clips.getItemAt(i).uri)
                     } else data?.data?.let { uris.add(it) }
-                    response = staging.stage(uris, ::fileName) { uri -> contentResolver.openInputStream(uri) }
+                    response = staging.stage(uris, { uri ->
+                        // Some Android photo providers return a numeric ID without a suffix.
+                        val name = fileName(uri)
+                        val suffix = when (contentResolver.getType(uri)) {
+                            "image/jpeg" -> "jpg"
+                            "image/png" -> "png"
+                            "image/webp" -> "webp"
+                            else -> null
+                        }
+                        if (suffix != null && name.substringAfterLast('.', "").lowercase() !in setOf("jpg","jpeg","png","webp"))
+                            "${name.substringBeforeLast('.')}.$suffix" else name
+                    }) { uri -> contentResolver.openInputStream(uri) }
                 } else if(requestCode==imageCode){
                     val uri=data?.data ?: throw IllegalStateException("No image selected.")
                     val input=contentResolver.openInputStream(uri) ?: throw IllegalStateException("Could not read photo.")

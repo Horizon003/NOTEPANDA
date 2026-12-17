@@ -572,6 +572,7 @@ def exit_case(p):
     }""")
     type_text(p, "Last edit before closing")
     p.evaluate("() => { window.pandaBack(); window.pandaBack(); window.pandaBack() }")
+    choose(p, "Save and close")
     until(p, "host.calls.includes('exit')")
     p.wait_for_timeout(550)
     calls = p.evaluate("host.calls")
@@ -604,7 +605,8 @@ def cancel_exit_case(p):
     p.evaluate("window.failedExit")
     assert "exit" not in p.evaluate("host.calls")
     p.evaluate("host.error=null")
-    p.evaluate("window.pandaBack()")
+    p.evaluate("() => {window.pandaBack()}")
+    choose(p, "Save and close")
     until(p, "host.calls.includes('exit')")
     assert p.evaluate("host.calls.filter(t=>t==='exit').length") == 1
     assert "Draft number one changed again" in p.evaluate("host.saved.data")

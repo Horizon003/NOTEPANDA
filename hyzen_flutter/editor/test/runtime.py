@@ -44,6 +44,12 @@ window.PandaBridge={postMessage(raw){
     }
   })(type)
   const error=host.error===type?'Injected storage failure':null
+  if(type==='image' && result && !error) {
+    const [meta,bytes]=result.split(',')
+    const mime=meta.split('/')[1].split(';')[0]
+    for(let i=0;i<bytes.length;i+=256) pandaImage(id,mime,bytes.slice(i,i+256),i===0,i+256>=bytes.length)
+    return
+  }
   setTimeout(()=>pandaReceive({id,error,result}),5)
 }}
 """

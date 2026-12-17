@@ -214,6 +214,7 @@ class _OfflinePdfState extends State<OfflinePdf> {
     final path = widget.path;
     if (path.endsWith('.office') ||
         path.endsWith('.legacy') ||
+        path.endsWith('.doc') ||
         path.endsWith('.docx') ||
         path.endsWith('.pptx') ||
         path.endsWith('.xlsx') ||

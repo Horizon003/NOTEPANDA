@@ -115,7 +115,33 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
   final _pointers = <int>{};
   Offset? _down;
   Duration? _time;
-  void _back() {
+  bool _asking = false;
+  Future<void> _back() async {
+    if (_asking) return;
+    _asking = true;
+    final close = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Close file?'),
+        content: Text(
+          widget.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep reading'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Close file'),
+          ),
+        ],
+      ),
+    );
+    _asking = false;
+    if (!mounted || close != true) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -134,7 +160,7 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
     final actions = DecoratedBox(
       decoration: ShapeDecoration(
         shape: const StadiumBorder(),
-        color: theme.colorScheme.surface.withValues(alpha: .82),
+        color: theme.colorScheme.surface.withValues(alpha: .92),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -168,7 +194,8 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
             message: widget.title,
             child: Text(
               widget.title,
-              maxLines: narrow ? 1 : 2,
+              maxLines: 1,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
@@ -207,112 +234,113 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: theme.brightness == Brightness.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Listener(
-                  key: const ValueKey('reader-page-surface'),
-                  behavior: HitTestBehavior.translucent,
-                  onPointerDown: (e) {
-                    _pointers.add(e.pointer);
-                    if (_pointers.length == 1) {
-                      _down = e.position;
-                      _time = e.timeStamp;
-                      _moved = false;
-                    } else {
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _back();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: theme.brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Listener(
+                    key: const ValueKey('reader-page-surface'),
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (e) {
+                      _pointers.add(e.pointer);
+                      if (_pointers.length == 1) {
+                        _down = e.position;
+                        _time = e.timeStamp;
+                        _moved = false;
+                      } else {
+                        _moved = true;
+                      }
+                    },
+                    onPointerMove: (e) {
+                      if (_down != null && (e.position - _down!).distance > 9) {
+                        _moved = true;
+                      }
+                    },
+                    onPointerCancel: (e) {
+                      _pointers.remove(e.pointer);
                       _moved = true;
-                    }
-                  },
-                  onPointerMove: (e) {
-                    if (_down != null && (e.position - _down!).distance > 9) {
-                      _moved = true;
-                    }
-                  },
-                  onPointerCancel: (e) {
-                    _pointers.remove(e.pointer);
-                    _moved = true;
-                  },
-                  onPointerUp: (e) {
-                    _pointers.remove(e.pointer);
-                    if (!_moved &&
-                        _pointers.isEmpty &&
-                        _time != null &&
-                        e.timeStamp - _time! <
-                            const Duration(milliseconds: 220)) {
-                      setState(() => _visible = !_visible);
-                    }
-                  },
-                  child: RepaintBoundary(child: widget.child),
+                    },
+                    onPointerUp: (e) {
+                      _pointers.remove(e.pointer);
+                      if (!_moved &&
+                          _pointers.isEmpty &&
+                          _time != null &&
+                          e.timeStamp - _time! <
+                              const Duration(milliseconds: 220)) {
+                        setState(() => _visible = !_visible);
+                      }
+                    },
+                    child: RepaintBoundary(child: widget.child),
+                  ),
                 ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  ignoring: !_visible,
-                  child: AnimatedSwitcher(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 240),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, -1.05),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                    child: !_visible
-                        ? null
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
-                              child: BackdropFilter(
-                                filter: ui.ImageFilter.blur(
-                                  sigmaX: 9,
-                                  sigmaY: 9,
-                                ),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: theme.colorScheme.outlineVariant,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: !_visible,
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => SlideTransition(
+                        position: Tween(
+                          begin: const Offset(0, -1.05),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                      child: !_visible
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(32),
+                                child: BackdropFilter(
+                                  filter: ui.ImageFilter.blur(
+                                    sigmaX: 16,
+                                    sigmaY: 16,
+                                  ),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.surface
+                                          .withValues(alpha: .70),
+                                      borderRadius: BorderRadius.circular(32),
+                                      border: Border.all(
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: .09),
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(24),
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        theme.colorScheme.surface.withValues(
-                                          alpha: .96,
-                                        ),
-                                        theme.colorScheme.primaryContainer
-                                            .withValues(alpha: .91),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _header(context),
+                                        if (widget.banner != null)
+                                          widget.banner!,
                                       ],
                                     ),
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _header(context),
-                                      if (widget.banner != null) widget.banner!,
-                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

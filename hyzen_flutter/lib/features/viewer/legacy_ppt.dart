@@ -86,6 +86,33 @@ List<String> legacyPptPages(Uint8List bytes) {
       type: directory[o + 66],
     ));
   }
+  // NotePanda's Word 97 writer emits one contiguous UTF-16 piece.
+  // Do not guess the text offsets of third-party or encrypted DOC files.
+  final word = entries.where((e) => e.name == 'WordDocument');
+  if (word.isNotEmpty &&
+      entries.length == 3 &&
+      entries.any((e) => e.name == '1Table' && e.size == 10575)) {
+    final file = word.first;
+    final body = chain(file.start, fat, sector, size: file.size);
+    if (body.length >= 4096) {
+      final fib = ByteData.sublistView(body);
+      final count = fib.getUint32(76, Endian.little);
+      final start = fib.getUint32(24, Endian.little);
+      final stop = fib.getUint32(28, Endian.little);
+      if (fib.getUint16(0, Endian.little) == 0xa5ec &&
+          fib.getUint16(10, Endian.little) & 0x100 == 0 &&
+          start == 2048 &&
+          stop == start + 2 * count &&
+          stop <= body.length &&
+          count <= 3000000) {
+        final codes = Uint16List(count);
+        for (var i = 0; i < count; i++) {
+          codes[i] = fib.getUint16(start + 2 * i, Endian.little);
+        }
+        return [String.fromCharCodes(codes).replaceAll('\r', '\n').trimRight()];
+      }
+    }
+  }
   final matches = entries.where((e) => e.name == 'PowerPoint Document');
   if (matches.isEmpty) {
     throw const FormatException(
@@ -140,6 +167,23 @@ List<String> legacyPptPages(Uint8List bytes) {
     }
   }
 
+  // Compatibility exports have one editable text box per slide. Ignore
+  // master prompts and speaker notes when displaying these pages.
+  if (entries.length == 3 &&
+      entries.any((e) => e.name == 'Current User' && e.size == 44)) {
+    final pages = <String>[];
+    for (int o = 0; o + 8 <= stream.length;) {
+      final next = o + 8 + s.getUint32(o + 4, Endian.little);
+      if (next > stream.length) break;
+      if (s.getUint16(o + 2, Endian.little) == 1006) {
+        records(o + 8, next, 0);
+        pages.add(text.join('\n'));
+        text.clear();
+      }
+      o = next;
+    }
+    if (pages.any((page) => page.trim().isNotEmpty)) return pages;
+  }
   records(0, stream.length, 0);
   if (text.every((s) => s.trim().isEmpty)) {
     throw const FormatException(

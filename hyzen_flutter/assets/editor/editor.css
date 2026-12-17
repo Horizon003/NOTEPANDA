@@ -157,7 +157,12 @@ button[aria-pressed='true'] {
 }
 .top {
   background: var(--paper);
-  background: linear-gradient(110deg, color-mix(in srgb, var(--paper) 78%, #7ee1e7), var(--paper) 45%, color-mix(in srgb, var(--paper) 75%, #af89ff));
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--paper) 78%, #7ee1e7),
+    var(--paper) 45%,
+    color-mix(in srgb, var(--paper) 75%, #af89ff)
+  );
   box-shadow: 0 3px 16px #211d390a;
   display: flex;
   align-items: center;
@@ -1445,22 +1450,27 @@ dialog.playback[open] {
   background: var(--active);
 }
 @supports (backdrop-filter: blur(10px)) {
-  .editor-dock, .context {
+  .editor-dock,
+  .context {
     background: color-mix(in srgb, var(--paper) 90%, transparent);
     backdrop-filter: blur(14px);
-    box-shadow: var(--shadow), inset 0 0 0 1px #ffffff25;
+    box-shadow:
+      var(--shadow),
+      inset 0 0 0 1px #ffffff25;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not(.reduce) .slide-thumb:not(.lifted) {
-    transition: scale 180ms ease-out, box-shadow 180ms ease-out;
+    transition:
+      scale 180ms ease-out,
+      box-shadow 180ms ease-out;
   }
   :root:not(.reduce) .slide-thumb[aria-current='true']:not(.lifted) {
     box-shadow: 0 3px 10px #6843bc33;
     scale: 1.035;
   }
   :root:not(.reduce) .category svg {
-    transition: transform 200ms cubic-bezier(.2,.8,.2,1);
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   :root:not(.reduce) .category.active svg {
     transform: scale(1.09);
@@ -1472,5 +1482,85 @@ dialog.playback[open] {
     animation: backdrop-in 180ms ease-out;
   }
 }
-@keyframes saving-pulse { to { opacity: .72; } }
-@keyframes backdrop-in { from { opacity: 0; } }
+@keyframes saving-pulse {
+  to {
+    opacity: 0.72;
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.top {
+  background: color-mix(in srgb, var(--workspace) 65%, transparent);
+  border: 0;
+  padding: 6px 9px;
+  box-shadow: none;
+  backdrop-filter: blur(15px);
+}
+.top > button:first-child,
+.top .action-pill {
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow:
+    0 3px 10px #1613230c,
+    inset 0 1px #ffffff38;
+  display: flex;
+  align-items: center;
+  border-radius: 40px;
+}
+.top .editor-title {
+  align-items: center;
+  text-align: center;
+}
+.top .action-pill button {
+  border-radius: 50%;
+}
+.object:not(.typing) {
+  touch-action: none;
+  cursor: grab;
+}
+.handle.se:before,
+.handle.move:before,
+.handle.remove:before {
+  width: 31px;
+  height: 31px;
+  border: none;
+  background: #5235a2;
+  box-shadow: 0 2px 6px #19113135;
+}
+.handle.remove:before {
+  background: #ac2248;
+}
+.handle.se svg,
+.handle.move svg,
+.handle.remove svg {
+  color: white;
+}
+.size-control {
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.size-control input {
+  width: 128px;
+  min-height: 26px;
+  accent-color: var(--link);
+  padding: 0;
+  touch-action: pan-y;
+}
+@media (max-width: 340px) {
+  .top {
+    padding: 4px;
+  }
+  .top .action-pill button {
+    min-width: 40px;
+    width: 40px;
+  }
+}

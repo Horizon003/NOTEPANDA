@@ -1,3 +1,4 @@
+import '../features/auth/presentation/splash_welcome_screens.dart';
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,9 @@ import '../features/notifications/push_service.dart';
 /// Initialise only what the first frame needs. No artificial delay.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(
+    const MaterialApp(debugShowCheckedModeBanner: false, home: SplashScreen()),
+  );
   PushService.instance.initialize();
   // Firebase, preferences and Hive are independent: start them together so
   // cold start waits for the slowest one instead of the sum of all three.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,6 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/surfaces.dart';
-import '../../../core/widgets/refinement_art.dart';
 
 /// Shared scaffold for auth forms: persistent top bar with Back, keyboard-safe scroll.
 class AuthScaffold extends StatelessWidget {
@@ -19,9 +19,11 @@ class AuthScaffold extends StatelessWidget {
     required this.title,
     required this.child,
     this.subtitle,
+    this.welcome = false,
     this.onBack,
   });
   final String title;
+  final bool welcome;
   final String? subtitle;
   final Widget child;
   final VoidCallback? onBack;
@@ -29,8 +31,10 @@ class AuthScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      appBar: HTopBar(title: title, subtitle: subtitle, onBack: onBack),
-      body: HBackground(
+      appBar: welcome
+          ? null
+          : HTopBar(title: title, subtitle: subtitle, onBack: onBack),
+      body: AuthCanvas(
         child: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
@@ -43,7 +47,46 @@ class AuthScaffold extends StatelessWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: child,
+                child: welcome
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: AuthBackButton(
+                              onPressed: () => context.canPop()
+                                  ? context.pop()
+                                  : context.go('/login'),
+                            ),
+                          ),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 34,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -1,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          child,
+                          const SizedBox(height: 16),
+                          const StudyCarousel(),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Text('Already a member?'),
+                              TextButton(
+                                onPressed: () => context.go('/login/form'),
+                                child: const Text('Log in'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )
+                    : child,
               ),
             ),
           ),
@@ -124,7 +167,8 @@ class _PasswordFieldState extends State<PasswordField> {
 }
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.form = false});
+  final bool form;
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
@@ -134,7 +178,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _pw = TextEditingController();
   final _pwFocus = FocusNode();
-  bool _showForm = false;
+  late bool _showForm = widget.form;
   bool _busy = false;
   String? _error;
 
@@ -200,7 +244,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         onLogin: () => setState(() => _showForm = true),
       );
     }
-    return HBackground(
+    return AuthCanvas(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
@@ -215,80 +259,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        AuthBackButton(
-                          onPressed: () => setState(() {
-                            _showForm = false;
-                            _error = null;
-                            _pw.clear();
-                          }),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'NotePanda',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    HEntrance(
-                      child: Padding(
-                        key: const ValueKey('login-panda-hero'),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const RefinementArt(
-                              RefinementGlyph.panda,
-                              size: 94,
-                            ),
-                            Text(
-                              'Welcome back',
-                              style: t.textTheme.displaySmall?.copyWith(
-                                letterSpacing: -1,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Pick up where you left off.',
-                              style: t.textTheme.bodyLarge?.copyWith(
-                                color: t.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AuthBackButton(
+                        onPressed: () => setState(() {
+                          _showForm = false;
+                          _error = null;
+                          _pw.clear();
+                        }),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Welcome back',
+                      key: const ValueKey('login-panda-hero'),
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.displaySmall?.copyWith(
+                        fontFamily: 'Outfit',
+                        letterSpacing: -1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
                     HEntrance(
-                      order: 2,
-                      child: Container(
+                      order: 1,
+                      child: KeyedSubtree(
                         key: const ValueKey('login-form-panel'),
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: t.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: HShadow.lifted,
-                        ),
                         child: Form(
                           key: _form,
                           child: AutofillGroup(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text(
-                                  'Log in to your account',
-                                  style: t.textTheme.titleLarge,
-                                ),
-                                const SizedBox(height: 20),
                                 if (_error != null) ...[
                                   _ErrorBanner(message: _error!),
                                   const SizedBox(height: 16),
@@ -345,7 +347,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 const SizedBox(height: 8),
                                 HButton(
                                   label: 'Log in',
-                                  icon: Iconsax.arrow_right_3_copy,
+
                                   loading: _busy,
                                   onPressed: _submit,
                                 ),
@@ -356,6 +358,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
+                    const StudyCarousel(),
                     Wrap(
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -363,8 +366,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const Text('New to NotePanda?'),
                         TextButton(
                           onPressed: () =>
-                              context.pushReplacement('/register/personal'),
-                          child: const Text('Create account'),
+                              context.pushReplacement('/register/start'),
+                          child: const Text('Sign up'),
                         ),
                       ],
                     ),
@@ -570,7 +573,7 @@ class AccountChoiceScreen extends StatelessWidget {
   const AccountChoiceScreen({super.key, required this.onLogin});
   final VoidCallback onLogin;
   @override
-  Widget build(BuildContext context) => HBackground(
+  Widget build(BuildContext context) => AuthCanvas(
     child: Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -578,75 +581,195 @@ class AccountChoiceScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: AuthBackButton(
-                      onPressed: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/welcome'),
+                  const SizedBox(height: 32),
+                  const HyzenBrandIcon(size: 114),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Welcome to\nNotePanda',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 38,
+                      letterSpacing: -1,
+                      height: 1.04,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  HEntrance(
-                    child: Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(34),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors:
-                              Theme.of(context).brightness == Brightness.dark
-                              ? const [Color(0xff343859), Color(0xff24364b)]
-                              : const [Color(0xffdbd4ff), Color(0xffd1ede9)],
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'NotePanda',
-                            style: Theme.of(context).textTheme.titleLarge,
+                  const SizedBox(height: 48),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 26),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton(
+                          onPressed: onLogin,
+                          child: const Text(
+                            'I already have an account',
+                            textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 12),
-                          const RefinementArt(RefinementGlyph.panda, size: 208),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: () => context.push('/register/start'),
+                          child: const Text('Sign up'),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 28),
-                  HEntrance(
-                    order: 1,
-                    child: Text(
-                      'Your study space',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.displaySmall?.copyWith(letterSpacing: -.9),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Keep your notes, study time and progress together.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  HButton(
-                    label: 'Already a user? Log in',
-                    onPressed: onLogin,
-                    icon: Iconsax.arrow_right_3_copy,
-                  ),
-                  const SizedBox(height: 8),
-                  HButton(
-                    label: 'Create account',
-                    outlined: true,
-                    onPressed: () => context.push('/register/personal'),
-                  ),
+                  const StudyCarousel(),
+                  const SizedBox(height: 16),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class AuthCanvas extends StatelessWidget {
+  const AuthCanvas({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context), dark = t.brightness == Brightness.dark;
+    final ink = dark ? Colors.white : Colors.black;
+    final edge = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(32),
+      borderSide: BorderSide(color: ink.withValues(alpha: .3)),
+    );
+    return Theme(
+      data: t.copyWith(
+        inputDecorationTheme: t.inputDecorationTheme.copyWith(
+          enabledBorder: edge,
+          border: edge,
+          focusedBorder: edge.copyWith(
+            borderSide: BorderSide(color: ink, width: 1.5),
+          ),
+          filled: false,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 54),
+            backgroundColor: ink,
+            foregroundColor: dark ? Colors.black : Colors.white,
+            textStyle: const TextStyle(
+              fontFamily: 'Outfit',
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 54),
+            foregroundColor: ink,
+            side: BorderSide(color: ink),
+            textStyle: const TextStyle(
+              fontFamily: 'Outfit',
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            radius: .88,
+            colors: dark
+                ? const [Color(0xff30291f), Color(0xff121215)]
+                : const [Color(0xfffff3d5), Colors.white],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class StudyCarousel extends StatefulWidget {
+  const StudyCarousel({super.key});
+  @override
+  State<StudyCarousel> createState() => _StudyCarouselState();
+}
+
+class _StudyCarouselState extends State<StudyCarousel> {
+  final controller = PageController(initialPage: 3002, viewportFraction: .245);
+  Timer? timer;
+  bool touching = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    timer?.cancel();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.of(context) ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return;
+    }
+    timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!touching &&
+          controller.hasClients &&
+          !controller.position.isScrollingNotifier.value) {
+        controller.nextPage(
+          duration: const Duration(milliseconds: 750),
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Listener(
+      onPointerDown: (_) => touching = true,
+      onPointerUp: (_) => touching = false,
+      onPointerCancel: (_) => touching = false,
+      child: AspectRatio(
+        aspectRatio: 2.04,
+        child: PageView.builder(
+          controller: controller,
+          itemBuilder: (context, i) => AnimatedBuilder(
+            animation: controller,
+            builder: (context, child) {
+              final dx =
+                  (i -
+                          (controller.hasClients &&
+                                  controller.position.hasContentDimensions
+                              ? controller.page ?? 3002
+                              : 3002))
+                      .clamp(-3, 3);
+              return FractionalTranslation(
+                translation: Offset(0, .12 - .068 * dx * dx),
+                child: Transform.rotate(angle: -dx * .115, child: child),
+              );
+            },
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: AspectRatio(
+                  aspectRatio: .76,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.asset(
+                      'assets/auth/study${i % 6}.webp',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

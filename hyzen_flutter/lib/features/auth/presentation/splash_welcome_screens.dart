@@ -1,41 +1,44 @@
-import 'dart:math' as math;
-import '../../../core/widgets/workspace_icons.dart';
-import '../../../core/widgets/slide_continue.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/common.dart';
-import '../../../core/widgets/rive_mascot.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
+    body: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          radius: 1,
+          colors: [Color(0xfffff9e6), Color(0xffffe5d7)],
+        ),
+      ),
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const HyzenBrandIcon(size: 64),
-            const SizedBox(height: 14),
-            Text('NotePanda', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            const HyzenRiveMascot(
-              state: HyzenRiveState.loading,
-              size: 140,
-              semanticLabel: 'NotePanda panda loading your study space',
-            ),
-            const SizedBox(height: 16),
-            const SizedBox(
-              width: 100,
-              child: LinearProgressIndicator(minHeight: 3),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Preparing your study space…',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+        child: TweenAnimationBuilder<double>(
+          duration: HMotion.duration(context, HMotion.slow),
+          tween: Tween(begin: .85, end: 1),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, c) => Transform.scale(scale: v, child: c),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HyzenBrandIcon(size: 110),
+              SizedBox(height: 12),
+              Text(
+                'NotePanda',
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 38,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black,
+                  letterSpacing: -1.4,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -49,228 +52,368 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  final _pages = PageController();
-  int _index = 0;
+  final pages = PageController();
+  int current = 0;
+  static const titles = [
+    'What is\nNotePanda?',
+    'Made by\nMuhammad Haris',
+    'What you\nget',
+    'Your data &\nprivacy',
+  ];
   @override
   void dispose() {
-    _pages.dispose();
+    pages.dispose();
     super.dispose();
   }
 
-  void _continue() {
-    if (_index == 2) {
+  void next() {
+    if (current == 3) {
       context.push('/login');
       return;
     }
-    _pages.nextPage(
-      duration: HMotion.duration(context, HMotion.medium),
-      curve: HMotion.curve,
+    if (MediaQuery.disableAnimationsOf(context)) {
+      pages.jumpToPage(current + 1);
+      return;
+    }
+    pages.nextPage(duration: HMotion.slow, curve: HMotion.curve);
+  }
+
+  // Use page position rather than a separate timer so reversing a swipe
+  // immediately reverses the heading and action transitions too.
+  Widget _reveal(int index, double distance, Widget child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedBuilder(
+      animation: pages,
+      child: child,
+      builder: (context, child) {
+        final offset = pages.hasClients && pages.position.hasContentDimensions
+            ? ((pages.page ?? 0) - index).abs().clamp(0.0, 1.0)
+            : 0.0;
+        return Transform.translate(
+          offset: Offset(0, distance * offset),
+          child: Opacity(opacity: 1 - offset * .75, child: child),
+        );
+      },
     );
   }
 
+  Widget social(String label, String link, Widget icon) => IconButton.filled(
+    tooltip: label,
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      minimumSize: const Size.square(52),
+      elevation: 2,
+    ),
+    onPressed: () async {
+      bool ok = false;
+      try {
+        ok = await launchUrl(
+          Uri.parse(link),
+          mode: LaunchMode.externalApplication,
+        );
+      } catch (_) {}
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open $label.')));
+      }
+    },
+    icon: icon,
+  );
+  Widget info(int i) => switch (i) {
+    0 => const Text(
+      'I built NotePanda to keep notes, books and scanned pages together, so you can find them when you need them.',
+    ),
+    1 => const Text(
+      'I’m Haris, the creator of NotePanda. I wanted a simpler way to turn loose pages into an organized study library.',
+    ),
+    2 => Column(
+      children: [
+        for (final item in [
+          (Iconsax.scan_copy, 'Scan paper notes'),
+          (Iconsax.layer_copy, 'Organize your books'),
+          (Iconsax.search_normal_1_copy, 'Find files fast'),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                Icon(item.$1, color: Colors.black),
+                const SizedBox(width: 16),
+                Expanded(child: Text(item.$2)),
+              ],
+            ),
+          ),
+      ],
+    ),
+    _ => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Learn where your files come from, how your data is handled and what you can control.',
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: Colors.black,
+          ),
+          onPressed: () => context.push('/legal/privacy'),
+          child: const Text(
+            'Read privacy policy',
+            style: TextStyle(
+              decoration: TextDecoration.underline,
+              fontSize: 17,
+            ),
+          ),
+        ),
+      ],
+    ),
+  };
   @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Scaffold(
-      backgroundColor: t.colorScheme.surface,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xffffebda),
+    body: DefaultTextStyle(
+      style: const TextStyle(
+        color: Colors.black,
+        fontFamily: 'Outfit',
+        fontSize: 18,
+        height: 1.25,
+      ),
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: pages,
+            itemCount: 4,
+            onPageChanged: (v) => setState(() => current = v),
+            itemBuilder: (context, i) => LayoutBuilder(
+              builder: (context, b) {
+                final h = b.maxHeight;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        width: b.maxWidth,
+                        height: h * .78,
+                        child: Image.asset(
+                          'assets/auth/story$i.webp',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                        ),
+                      ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xfffff7ee),
+                            Color(0xd9fff7ee),
+                            Color(0x00fff7ee),
+                            Color(0x00ffebda),
+                            Color(0xffffebda),
+                          ],
+                          stops: [0, .13, .32, .57, .78],
+                        ),
+                      ),
+                    ),
+                    SafeArea(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: LayoutBuilder(
+                            builder: (context, box) => SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                50,
+                                20,
+                                20,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: (box.maxHeight - 70).clamp(
+                                    0,
+                                    double.infinity,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
+                                      child: _reveal(
+                                        i,
+                                        -24,
+                                        Text(
+                                          titles[i],
+                                          style: TextStyle(
+                                            fontSize: b.maxWidth < 370
+                                                ? 32
+                                                : 39,
+                                            height: 1.03,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -1,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (i == 1)
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        child: Center(
+                                          child: CircleAvatar(
+                                            radius: 67,
+                                            backgroundColor: Color(0xffd49e52),
+                                            child: CircleAvatar(
+                                              radius: 65,
+                                              backgroundImage: AssetImage(
+                                                'assets/auth/creator.webp',
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      SizedBox(height: h * .25),
+                                    _reveal(
+                                      i,
+                                      44,
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withValues(
+                                                alpha: .94,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(26),
+                                              boxShadow: HShadow.lifted,
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 23,
+                                                    vertical: 18,
+                                                  ),
+                                              child: info(i),
+                                            ),
+                                          ),
+                                          if (i == 1) ...[
+                                            const SizedBox(height: 16),
+                                            const Text(
+                                              'Connect with me',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Wrap(
+                                              alignment: WrapAlignment.center,
+                                              spacing: 14,
+                                              children: [
+                                                social(
+                                                  'WhatsApp',
+                                                  'https://wa.me/message/GVN4QQKOQA6HM1',
+                                                  const Icon(
+                                                    Iconsax.whatsapp,
+                                                    color: Color(0xff159957),
+                                                    size: 29,
+                                                  ),
+                                                ),
+                                                social(
+                                                  'Instagram',
+                                                  'https://www.instagram.com/realhyzen?evlk=b255N3MzbnVhZW8w&utm_source=qr',
+                                                  const Icon(
+                                                    Iconsax.instagram_copy,
+                                                    color: Color(0xffc33778),
+                                                    size: 29,
+                                                  ),
+                                                ),
+                                                social(
+                                                  'LinkedIn',
+                                                  'https://www.linkedin.com/in/muhammad-haris-140046270?utm_source=share_via&utm_content=profile&utm_medium=member_ios',
+                                                  const Text(
+                                                    'in',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w900,
+                                                      color: Color(0xff0967ab),
+                                                      fontSize: 26,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                          const SizedBox(height: 20),
+                                          FilledButton(
+                                            style: FilledButton.styleFrom(
+                                              minimumSize: const Size(0, 55),
+                                              shape: const StadiumBorder(),
+                                              backgroundColor: Colors.black,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            onPressed: next,
+                                            child: Text(
+                                              i == 0 || i == 3
+                                                  ? 'Continue'
+                                                  : 'Next',
+                                              style: const TextStyle(
+                                                fontSize: 19,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text('NotePanda', style: t.textTheme.titleLarge),
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/login'),
-                    child: const Text('Skip'),
-                  ),
+                  for (var i = 0; i < 4; i++)
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: HMotion.duration(context),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: current == i ? Colors.black : Colors.black26,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-            Expanded(
-              child: PageView.builder(
-                controller: _pages,
-                itemCount: 3,
-                onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (context, i) => LayoutBuilder(
-                  builder: (context, c) {
-                    final artHeight = (c.maxHeight * .62).clamp(220.0, 430.0);
-                    return SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          AnimatedContainer(
-                            duration: HMotion.duration(context, HMotion.medium),
-                            margin: const EdgeInsets.symmetric(horizontal: 18),
-                            clipBehavior: Clip.antiAlias,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(32),
-                              color: Color.alphaBlend(
-                                [
-                                  HColors.lavender,
-                                  HColors.sage,
-                                  HColors.blue,
-                                ][i].withValues(
-                                  alpha: t.brightness == Brightness.dark
-                                      ? .15
-                                      : .31,
-                                ),
-                                t.colorScheme.surface,
-                              ),
-                            ),
-                            height: artHeight,
-                            width: double.infinity,
-                            child: i == 0
-                                ? Stack(
-                                    alignment: Alignment.bottomCenter,
-                                    children: [
-                                      const Positioned.fill(
-                                        child: CustomPaint(
-                                          painter: _LearningArcs(),
-                                        ),
-                                      ),
-                                      WorkspaceIcon(
-                                        WorkspaceGlyph.panda,
-                                        size: artHeight * .82,
-                                      ),
-                                    ],
-                                  )
-                                : Center(
-                                    child: HyzenRiveMascot(
-                                      state: i == 1
-                                          ? HyzenRiveState.studying
-                                          : HyzenRiveState.downloading,
-                                      size: artHeight * .85,
-                                    ),
-                                  ),
-                          ),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
-                            decoration: BoxDecoration(
-                              color: t.colorScheme.surface,
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(36),
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  i == 0
-                                      ? 'Study at your\nown pace.'
-                                      : i == 1
-                                      ? 'Your pharmacy\nlibrary, together.'
-                                      : 'Take your notes.\nStudy anywhere.',
-                                  textAlign: TextAlign.center,
-                                  style: t.textTheme.displaySmall?.copyWith(
-                                    fontSize: c.maxWidth < 350 ? 27 : 32,
-                                    height: 1.17,
-                                    letterSpacing: -.9,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  i == 0
-                                      ? 'Open a file to track your focus time and build a daily study habit.'
-                                      : i == 1
-                                      ? 'Notes, MCQs, lectures and past papers,\norganised around your professional year.'
-                                      : 'Save your study material once.\nRead it again, even when you are offline.',
-                                  textAlign: TextAlign.center,
-                                  style: t.textTheme.bodyMedium?.copyWith(
-                                    color: t.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < 3; i++)
-                  AnimatedContainer(
-                    duration: HMotion.duration(context, HMotion.medium),
-                    curve: HMotion.curve,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    height: 4,
-                    width: i == _index ? 18 : 4,
-                    decoration: BoxDecoration(
-                      color: i == _index
-                          ? t.colorScheme.primary
-                          : t.colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Align(
-                alignment: Alignment.center,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: _index == 0
-                      ? SlideContinue(
-                          label: 'Slide to continue',
-                          semanticLabel: 'Continue onboarding',
-                          onComplete: _continue,
-                        )
-                      : FilledButton(
-                          onPressed: _continue,
-                          child: Text(_index == 2 ? 'Log in' : 'Continue'),
-                        ),
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/register/personal'),
-              child: const Text('Create account'),
-            ),
-            const SizedBox(height: 4),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _LearningArcs extends CustomPainter {
-  const _LearningArcs();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * .5, size.height * .94);
-    final radius = size.width * .54;
-    for (final (i, color) in [
-      const Color(0xFFDBDBE0),
-      HColors.sage,
-      HColors.apricot,
-      const Color(0xFFB9DFEA),
-    ].indexed) {
-      final r = radius - i * 22;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: r),
-        math.pi + .14,
-        math.pi - .28,
-        false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 18
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LearningArcs oldDelegate) => false;
+    ),
+  );
 }

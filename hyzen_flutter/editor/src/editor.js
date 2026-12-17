@@ -1,3 +1,4 @@
+import * as compatibility from './office97.js'
 import { slideshow } from './playback.js'
 import {
   History,
@@ -192,6 +193,7 @@ export class Session {
     // A system Back and an on-screen Back can arrive during the same
     // async save. Only one close attempt owns the save and the preview.
     this.closing = true
+    let discard = false
     const revision = this.revision
     try {
       try {
@@ -207,7 +209,17 @@ export class Session {
           ['leave', 'Leave without saving'],
         ])
         if (leave !== 'leave') return
+        discard = true
       }
+      if (this.revision !== revision || this.dragging || this.exporting) return
+      if (
+        !discard &&
+        (await choose('Close editor?', [
+          ['stay', 'Keep editing'],
+          ['exit', 'Save and close'],
+        ])) !== 'exit'
+      )
+        return
       // Typing or starting a gesture during a slow save cancels the exit.
       // The newer change will follow the normal autosave path.
       if (this.revision !== revision || this.dragging || this.exporting || $('#sheet').open) return
@@ -244,9 +256,13 @@ export class Session {
     this.stateLabel.setAttribute('role', 'status')
     this.undoButton = button('Undo', () => this.undo(false), 'undo')
     this.redoButton = button('Redo', () => this.undo(true), 'redo')
+    const actions = el('div', 'action-pill')
     this.top.append(
       button('Back', () => this.back(), 'back'),
       this.nameButton,
+      actions,
+    )
+    actions.append(
       this.undoButton,
       this.redoButton,
       button('Export', () => this.exportFile(), 'export', 'export'),
@@ -260,7 +276,10 @@ export class Session {
     this.viewBar = el('div', 'view-bar', app)
     this.positionLabel = button('Go to page', () => this.goToPage(), '', 'position', false)
     this.zoomLabel = button('Reset zoom', () => this.setZoom(1), '', 'zoom-label', false)
-    this.zoomLabel.setAttribute('aria-description', 'Drag horizontally to adjust zoom. Tap to reset.')
+    this.zoomLabel.setAttribute(
+      'aria-description',
+      'Drag horizontally to adjust zoom. Tap to reset.',
+    )
     this.enableZoomScrub()
     this.viewBar.append(
       this.positionLabel,
@@ -284,7 +303,9 @@ export class Session {
     this.gestures = new CanvasGestures(this)
     this.render()
     this.fitView()
-    this.resizeObserver = new ResizeObserver(() => (this.fit ? this.fitView() : this.setZoom(this.zoom)))
+    this.resizeObserver = new ResizeObserver(() =>
+      this.fit ? this.fitView() : this.setZoom(this.zoom),
+    )
     this.resizeObserver.observe(this.viewport)
     this.viewport.addEventListener(
       'scroll',
@@ -292,7 +313,9 @@ export class Session {
         if (!this.word) return
         const current = clamp(
           Math.floor(
-            (this.viewport.scrollTop + this.viewport.clientHeight * 0.4) / this.zoom / this.objectOffset,
+            (this.viewport.scrollTop + this.viewport.clientHeight * 0.4) /
+              this.zoom /
+              this.objectOffset,
           ),
           0,
           this.pageCount - 1,
@@ -319,11 +342,16 @@ export class Session {
   }
   async goToPage() {
     const current = this.word ? this.pageIndex : this.slideIndex
-    const result = await ask(this.word ? 'Go to page' : 'Go to slide', String(current + 1), 'Number', {
-      type: 'number',
-      min: 1,
-      max: this.pageTotal,
-    })
+    const result = await ask(
+      this.word ? 'Go to page' : 'Go to slide',
+      String(current + 1),
+      'Number',
+      {
+        type: 'number',
+        min: 1,
+        max: this.pageTotal,
+      },
+    )
     if (!result) return
     if (this.word) this.viewport.scrollTop = (Number(result) - 1) * this.objectOffset * this.zoom
     else this.selectSlide(Number(result) - 1)
@@ -361,10 +389,14 @@ export class Session {
       label.classList.remove('scrubbing')
     }
     // A drag can produce a synthetic click on release. Preserve keyboard reset.
-    label.addEventListener('click', (event) => {
-      if (scrubbed && event.detail) event.stopImmediatePropagation()
-      scrubbed = false
-    }, true)
+    label.addEventListener(
+      'click',
+      (event) => {
+        if (scrubbed && event.detail) event.stopImmediatePropagation()
+        scrubbed = false
+      },
+      true,
+    )
   }
 
   fitView() {
@@ -489,7 +521,7 @@ export class Session {
     this.toolbar.sync()
   }
   updateText(doc, key) {
-    const group = this.formatting ? '' : 'typing-' + key
+    const group = this.formatting ? this.formatGroup || '' : 'typing-' + key
     const frame = this.skipHistory || this.history.canMerge(group) ? null : this.frame()
     if (key === 'word') this.model.doc = doc
     else {
@@ -671,8 +703,15 @@ export class Session {
     const index = this.slideIndex + 1
     this.slideChange(() => {
       if (layout !== 10 && !this.model.assets.cover)
-        this.model.assets.cover = illustration(themes[this.model.theme].slice(1, 4), this.model.theme)
-      this.model.slides.splice(index, 0, layoutFor(this.model.theme, layout, 'cover', this.model.ratio))
+        this.model.assets.cover = illustration(
+          themes[this.model.theme].slice(1, 4),
+          this.model.theme,
+        )
+      this.model.slides.splice(
+        index,
+        0,
+        layoutFor(this.model.theme, layout, 'cover', this.model.ratio),
+      )
     }, index)
   }
 
@@ -751,16 +790,39 @@ export class Session {
   async exportFile() {
     if (this.exporting) return
     const office = this.word ? 'docx' : 'pptx'
-    const format = await choose('Export a copy', [
+    const legacy = this.word ? 'doc' : 'ppt'
+    let format = await choose('Export a copy', [
       [
-        office,
-        this.word ? 'Word document (.docx)' : 'PowerPoint presentation (.pptx)',
+        legacy,
+        this.word ? 'Word document (.doc)' : 'PowerPoint presentation (.ppt)',
         this.word ? 'text' : 'layout',
       ],
       ['pdf', 'PDF (.pdf)', 'export'],
+      ['more', 'More formats', 'more'],
     ])
+    if (format === 'more')
+      format = await choose('Keep images and formatting', [
+        [
+          office,
+          this.word ? 'Word document (.docx)' : 'PowerPoint presentation (.pptx)',
+          this.word ? 'text' : 'layout',
+        ],
+      ])
+    if (format === legacy) {
+      const ok = await choose(
+        'Export editable text only?',
+        [
+          ['text', 'Continue with text only', 'text'],
+          ['cancel', 'Cancel', 'close'],
+        ],
+        'Images, shapes, fonts and layout are omitted. Your original project stays in Workspace.',
+      )
+      if (ok !== 'text') return
+    }
     if (!format) return
-    const name = await ask('Export ' + format.toUpperCase(), this.title, 'File name', { ok: 'Export' })
+    const name = await ask('Export ' + format.toUpperCase(), this.title, 'File name', {
+      ok: 'Export',
+    })
     if (!name) return
     this.exporting = true
     let file
@@ -768,14 +830,18 @@ export class Session {
       busy('Saving changes…')
       await nextPaint()
       await this.save()
-      const writer = await loadWriter(format === 'pdf' ? 'pdf' : this.model.kind)
+      const writer =
+        format === legacy
+          ? compatibility
+          : await loadWriter(format === 'pdf' ? 'pdf' : this.model.kind)
       busy('Preparing ' + format.toUpperCase() + '…')
       await nextPaint()
       const blob = await writer.write(this, busy)
       if (!blob?.size) throw Error('The export is empty. Your project is still saved.')
       busy('Verifying and saving to Workspace…')
       // A derived thumbnail is optional. It must never block a valid export.
-      const preview = format === 'pdf' ? null : await this.coverImage().catch(() => null)
+      const preview =
+        format === 'pdf' || format === legacy ? null : await this.coverImage().catch(() => null)
       file = await native('export', {
         extension: format,
         name,
@@ -882,7 +948,8 @@ async function boot() {
       }
     } else if (!config.hasPreview) session.previewLater()
   }
-  if (config.data) await start(validateModel(JSON.parse(config.data), config.kind), config.title, false)
+  if (config.data)
+    await start(validateModel(JSON.parse(config.data), config.kind), config.title, false)
   else gallery = new Gallery(config.kind, start)
 }
 boot().catch((error) => {

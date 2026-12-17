@@ -14,6 +14,8 @@ Future<T> withGeneratedFile<T>(
         'npdoc',
         'npslides',
         'pdf',
+        'doc',
+        'ppt',
         'docx',
         'pptx',
         'txt',

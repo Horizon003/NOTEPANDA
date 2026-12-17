@@ -122,6 +122,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
+      GoRoute(
+        path: '/login/form',
+        builder: (_, __) => const LoginScreen(form: true),
+      ),
+      GoRoute(
+        path: '/register/start',
+        builder: (_, __) => const RegisterCredentialsScreen(first: true),
+      ),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(
         path: '/forgot-password',
@@ -131,11 +139,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/register/personal',
-        builder: (_, __) => const RegisterPersonalScreen(),
+        builder: (_, state) =>
+            RegisterPersonalScreen(detailsOnly: state.extra == true),
       ),
       GoRoute(
         path: '/register/academic',
-        builder: (_, __) => const RegisterAcademicScreen(),
+        builder: (_, state) =>
+            RegisterAcademicScreen(detailsOnly: state.extra == true),
       ),
       GoRoute(
         path: '/register/credentials',

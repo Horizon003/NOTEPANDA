@@ -47,7 +47,10 @@ export class TextTools {
     const size = this.editor?.getAttributes('textStyle').fontSize
     const block = this.paragraph
     return (
-      parseFloat(size) || block.size || this.s.object?.fontSize || [16, 36, 25, 20][block.level || 0]
+      parseFloat(size) ||
+      block.size ||
+      this.s.object?.fontSize ||
+      [16, 36, 25, 20][block.level || 0]
     )
   }
   run(action, { focus = true } = {}) {
@@ -65,11 +68,42 @@ export class TextTools {
     this.toolbar.sync()
   }
   block(attrs) {
-    this.run((chain) => chain.updateAttributes('paragraph', attrs).updateAttributes('heading', attrs))
+    this.run((chain) =>
+      chain.updateAttributes('paragraph', attrs).updateAttributes('heading', attrs),
+    )
   }
   format(add) {
     const e = this.editor
     if (!e) return
+    const control = el('label', 'size-control', this.toolbar.controls)
+    const reading = el('span', '', control)
+    const range = el('input', '', control)
+    range.type = 'range'
+    range.min = 5
+    range.max = 180
+    range.step = 0.5
+    range.setAttribute('aria-label', 'Text size in points')
+    const sync = () => {
+      const value = Math.round(this.fontSize * 1.5) / 2
+      range.value = value
+      reading.textContent = value + ' pt'
+    }
+    this.toolbar.watch.push(sync)
+    let group
+    range.oninput = () => {
+      const px = Math.round((Number(range.value) * 400) / 3) / 100
+      group ??= uid()
+      this.s.formatGroup = group
+      try {
+        this.run((c) => c.setFontSize(px + 'px'), { focus: false })
+      } finally {
+        this.s.formatGroup = null
+      }
+    }
+    range.onchange = range.onpointercancel = () => {
+      group = null
+    }
+    sync()
     const active = (mark) => () => e.isActive(mark)
     const toggle = (name, mark, command, letter) =>
       add(name, () => this.run((c) => c[command]()), '', { active: active(mark), letter })
@@ -270,7 +304,8 @@ export class TextTools {
   indent(direction) {
     if (this.editor.isActive('listItem')) {
       this.run((c) => (direction > 0 ? c.sinkListItem('listItem') : c.liftListItem('listItem')))
-    } else this.block({ indent: clamp((Number(this.paragraph.indent) || 0) + direction * 24, 0, 400) })
+    } else
+      this.block({ indent: clamp((Number(this.paragraph.indent) || 0) + direction * 24, 0, 400) })
   }
   async link() {
     const e = this.editor,
