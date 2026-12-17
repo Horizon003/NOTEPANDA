@@ -167,9 +167,10 @@ List<String> legacyPptPages(Uint8List bytes) {
     }
   }
 
-  // Compatibility exports have one editable text box per slide. Ignore
+  // Group editable text boxes by slide and ignore
   // master prompts and speaker notes when displaying these pages.
-  if (entries.length == 3 &&
+  if ((entries.length == 3 ||
+          (entries.length == 4 && entries.any((e) => e.name == 'Pictures'))) &&
       entries.any((e) => e.name == 'Current User' && e.size == 44)) {
     final pages = <String>[];
     for (int o = 0; o + 8 <= stream.length;) {

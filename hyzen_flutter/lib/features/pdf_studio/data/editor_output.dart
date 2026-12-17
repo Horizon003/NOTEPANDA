@@ -127,7 +127,7 @@ Uint8List decodeEditorOutput(EditorOutput input) {
   }
 }
 
-// Verify the compact two-stream layout emitted by the offline writer.
+// Verify the compact stream layout emitted by the offline writer.
 // This is not a parser for untrusted third-party Office files.
 void _checkOffice97(Uint8List bytes, bool word) {
   const bad = FormatException('The Office 97 export could not be verified.');
@@ -167,6 +167,9 @@ void _checkOffice97(Uint8List bytes, bool word) {
 
   final aux = stream(1, word ? '1Table' : 'Current User');
   final main = stream(2, word ? 'WordDocument' : 'PowerPoint Document');
+  if (!word && bytes[960] != 0) {
+    stream(3, 'Pictures');
+  }
   if (word) {
     if (data.getUint16(main, Endian.little) != 0xa5ec ||
         main + 80 > bytes.length ||

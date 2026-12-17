@@ -810,12 +810,18 @@ export class Session {
       ])
     if (format === legacy) {
       const ok = await choose(
-        'Export editable text only?',
+        this.word ? 'Export editable text only?' : 'Export to PowerPoint 97?',
         [
-          ['text', 'Continue with text only', 'text'],
+          [
+            'text',
+            this.word ? 'Continue with text only' : 'Export presentation',
+            this.word ? 'text' : 'layout',
+          ],
           ['cancel', 'Cancel', 'close'],
         ],
-        'Images, shapes, fonts and layout are omitted. Your original project stays in Workspace.',
+        this.word
+          ? 'Images, shapes, fonts and layout are omitted. Your original project stays in Workspace.'
+          : 'Text boxes, photos and basic shapes stay editable. Charts and tables become text. Lines, effects and some formatting may be lost. Your original project stays in Workspace.',
       )
       if (ok !== 'text') return
     }

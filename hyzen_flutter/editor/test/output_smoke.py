@@ -10,7 +10,7 @@ def export_file(p, label, file):
         click(p, "More formats")
     click(p, label)
     if file.suffix in (".doc", ".ppt"):
-        click(p, "Continue with text only")
+        click(p, "Continue with text only" if file.suffix == ".doc" else "Export presentation")
     p.locator("dialog input").fill(file.stem)
     p.locator("dialog button.primary").click()
     until(
