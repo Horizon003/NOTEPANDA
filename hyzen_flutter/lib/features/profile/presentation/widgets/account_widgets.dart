@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,7 +27,7 @@ abstract final class AccountStyle {
   static Color linkOf(BuildContext context) =>
       isDark(context) ? link : const Color(0xFF686868);
   static Color avatarOf(BuildContext context) =>
-      isDark(context) ? const Color(0xFF322B25) : const Color(0xFFE9DECF);
+      isDark(context) ? const Color(0xFF322B25) : const Color(0xFFECE8FF);
 
   static ThemeData theme(BuildContext context) => Theme.of(context);
 }
@@ -36,7 +37,9 @@ class AccountTheme extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: hPageGradient),
+    decoration: AccountStyle.isDark(context)
+        ? BoxDecoration(color: AccountStyle.backgroundOf(context))
+        : const BoxDecoration(gradient: hPageGradient),
     child: Theme(data: AccountStyle.theme(context), child: child),
   );
 }
@@ -48,10 +51,12 @@ class AccountPage extends StatelessWidget {
     required this.children,
     required this.onBack,
     this.close = false,
+    this.action,
     this.onRefresh,
   });
   final String title;
   final List<Widget> children;
+  final Widget? action;
   final VoidCallback onBack;
   final bool close;
   final Future<void> Function()? onRefresh;
@@ -81,6 +86,7 @@ class AccountPage extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (action != null) action!,
                 if (close)
                   CircularNavigationButton(onPressed: onBack, close: true),
               ],
@@ -148,7 +154,7 @@ class CircularNavigationButton extends StatelessWidget {
                 border: Border.all(color: const Color(0xFFD4CBDF)),
               ),
               child: Icon(
-                close ? Icons.close_rounded : Icons.chevron_left_rounded,
+                close ? Iconsax.close_circle_copy : Iconsax.arrow_left_2_copy,
                 size: 18,
                 color: Colors.black,
               ),
@@ -173,8 +179,8 @@ class SettingsCard extends StatelessWidget {
           ? BorderSide.none
           : const BorderSide(color: HColors.outline),
     ),
-    elevation: 0,
-    shadowColor: const Color(0x141C1C1E),
+    elevation: 1,
+    shadowColor: const Color(0x142A214A),
     clipBehavior: Clip.antiAlias,
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -207,6 +213,26 @@ class SettingsRow extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
   final bool destructive;
+  IconData? get _symbol => switch (title) {
+    'This week' => Iconsax.chart_2_copy,
+    'Streak' => Iconsax.flash_copy,
+    'Account info' ||
+    'Professional year & profile' => Iconsax.profile_circle_copy,
+    'Institution' => Iconsax.teacher_copy,
+    'My orders' => Iconsax.bag_2_copy,
+    'Downloads' ||
+    'Manage downloads' ||
+    'Offline files' => Iconsax.document_download_copy,
+    'Contact us' => Iconsax.message_copy,
+    'Admin dashboard' => Iconsax.element_3_copy,
+    'Show announcements' || 'Notification inbox' => Iconsax.notification_copy,
+    'Privacy Policy' || 'Reset password' => Iconsax.lock_copy,
+    'Clear history' || 'Clear content cache' => Iconsax.trash_copy,
+    'App updates' => Iconsax.refresh_copy,
+    'Terms of Use' => Iconsax.document_text_copy,
+    'Ambient hero animation' => Iconsax.play_circle_copy,
+    _ => null,
+  };
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
@@ -216,6 +242,16 @@ class SettingsRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
         child: Row(
           children: [
+            if (MediaQuery.sizeOf(context).width >= 340 &&
+                MediaQuery.textScalerOf(context).scale(16) < 21 &&
+                _symbol != null) ...[
+              Icon(
+                _symbol,
+                size: 21,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               flex: value == null ? 1 : 4,
               child: Column(
@@ -268,7 +304,7 @@ class SettingsRow extends StatelessWidget {
             ] else if (onTap != null) ...[
               const SizedBox(width: 5),
               const Icon(
-                Icons.chevron_right_rounded,
+                Iconsax.arrow_right_3_copy,
                 color: Color(0xFF77777C),
                 size: 25,
               ),
@@ -297,12 +333,12 @@ class AccountAvatar extends StatelessWidget {
       radius: radius,
       foregroundImage: image,
       onForegroundImageError: image == null ? null : (_, __) {},
-      backgroundColor: AccountStyle.avatarOf(context),
+      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       child: Text(
         fallback.isEmpty ? 'H' : fallback[0].toUpperCase(),
         style: TextStyle(
-          fontSize: 16,
-          color: AccountStyle.secondaryOf(context),
+          fontSize: radius * .64,
+          color: Theme.of(context).colorScheme.onPrimaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -370,7 +406,7 @@ class AccountProfileCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               const Icon(
-                Icons.chevron_right_rounded,
+                Iconsax.arrow_right_3_copy,
                 color: Color(0xFF77777C),
                 size: 26,
               ),

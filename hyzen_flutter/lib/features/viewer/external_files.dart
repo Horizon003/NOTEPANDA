@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -307,12 +308,12 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
       actions: [
         ReaderAction(
           'Save copy & enable tools',
-          Icons.save_as_outlined,
+          Iconsax.document_favorite_copy,
           () => _saveToStudio(doc),
         ),
         ReaderAction(
           'Save As',
-          Icons.save_alt_rounded,
+          Iconsax.document_download_copy,
           () => MediaUpload.exportDocument(
             doc.path,
             doc.title,
@@ -321,22 +322,22 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
         ),
         ReaderAction(
           'Pages view',
-          Icons.grid_view_rounded,
+          Iconsax.element_3_copy,
           () => _tools.run('pages', context),
         ),
         ReaderAction(
           'Search',
-          Icons.search_rounded,
+          Iconsax.search_normal_1_copy,
           () => _tools.run('search', context),
         ),
         ReaderAction(
           'Zoom in',
-          Icons.zoom_in_rounded,
+          Iconsax.search_zoom_in_copy,
           () => _tools.run('in', context),
         ),
         ReaderAction(
           'Zoom out',
-          Icons.zoom_out_rounded,
+          Iconsax.search_zoom_out_copy,
           () => _tools.run('out', context),
         ),
       ],

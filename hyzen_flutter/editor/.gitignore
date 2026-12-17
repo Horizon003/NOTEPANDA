@@ -1,0 +1,9 @@
+node_modules/
+artifacts/
+playwright-report/
+test-results/
+
+__pycache__/
+*.pyc
+test/openxml/bin/
+test/openxml/obj/

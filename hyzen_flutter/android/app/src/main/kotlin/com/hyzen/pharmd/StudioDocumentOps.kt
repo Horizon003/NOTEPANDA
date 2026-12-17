@@ -2,6 +2,7 @@ package com.hyzen.pharmd
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -17,6 +18,8 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.util.Matrix
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
@@ -32,6 +35,11 @@ import java.util.concurrent.TimeUnit
 class StudioDocumentOps(private val context: Context) {
     init { PDFBoxResourceLoader.init(context.applicationContext) }
     private fun output() = File.createTempFile("hyzen_document_", ".pdf", context.cacheDir)
+
+    // Each PDF owns a scratch file. Divide the RAM budget between distinct
+    // inputs when merging, even when one page is repeated many times.
+    private fun scratch(bytes: Long = 8L * 1024 * 1024) =
+        MemoryUsageSetting.setupMixed(bytes).setTempDir(context.cacheDir)
 
     /** Compressed PDF streams spill to app cache; never retain thirty decoded
      * full-size camera bitmaps in an Android Canvas/PdfDocument display list. */
@@ -64,10 +72,13 @@ class StudioDocumentOps(private val context: Context) {
         val sources = mutableMapOf<String, PDDocument>()
         val target = output()
         try {
-            PDDocument().use { document ->
+            val sourceCount = pages.mapNotNull { it["path"] as? String }.distinct().size.coerceAtLeast(1)
+            val perInput = 12L * 1024 * 1024 / sourceCount
+            PDDocument(scratch()).use { document ->
                 for (spec in pages) {
                     if (spec["blank"] == true) { document.addPage(PDPage(PDRectangle.A4)); continue }
-                    val source = sources.getOrPut(spec["path"] as String) { PDDocument.load(File(spec["path"] as String)) }
+                    val path = spec["path"] as String
+                    val source = sources.getOrPut(path) { PDDocument.load(File(path), scratch(perInput)) }
                     require(source.currentAccessPermission.canAssembleDocument()) { "Page changes are not permitted for this PDF." }
                     val index = (spec["page"] as Number).toInt()
                     require(index in 0 until source.numberOfPages)
@@ -76,6 +87,20 @@ class StudioDocumentOps(private val context: Context) {
                     page.resources = original.resources
                     val rotation = (spec["rotation"] as? Number)?.toInt() ?: 0
                     require(rotation in listOf(0, 90, 180, 270))
+                    // Flutter coordinates refer to the rendered, already rotated
+                    // source. Translate those bounds before user rotation. A
+                    // CropBox preserves text, vectors and the original file.
+                    val crop = spec["crop"] as? List<*>
+                    if (crop != null) {
+                        require(crop.size == 4)
+                        val bounds = crop.map { (it as Number).toFloat() }
+                        require(bounds.all { it.isFinite() && it in 0f..1f })
+                        require(bounds[2] > bounds[0] && bounds[3] > bounds[1])
+                        val a = point(original, bounds[0], bounds[1])
+                        val b = point(original, bounds[2], bounds[3])
+                        page.cropBox = PDRectangle(minOf(a.first, b.first), minOf(a.second, b.second),
+                            kotlin.math.abs(b.first - a.first), kotlin.math.abs(b.second - a.second))
+                    }
                     page.rotation = (original.rotation + rotation) % 360
                     @Suppress("UNCHECKED_CAST")
                     val marks = spec["annotations"] as? List<Map<String, Any?>> ?: emptyList()
@@ -102,7 +127,10 @@ class StudioDocumentOps(private val context: Context) {
 
     private fun addAnnotations(doc: PDDocument, page: PDPage, marks: List<Map<String, Any?>>) {
         val annotations = page.annotations.toMutableList()
-        for (mark in marks.take(200)) {
+        require(marks.size <= 200) { "Too many annotations on a page." }
+        val rotation = (page.rotation % 360 + 360) % 360
+        val viewWidth = if (rotation == 90 || rotation == 270) page.cropBox.height else page.cropBox.width
+        for (mark in marks) {
             val type = mark["tool"] as? String ?: continue
             val points = (mark["points"] as? List<*>)?.mapNotNull { raw ->
                 val p = raw as? List<*> ?: return@mapNotNull null
@@ -111,7 +139,9 @@ class StudioDocumentOps(private val context: Context) {
                 if (!x.isFinite() || !y.isFinite()) null else point(page, x, y)
             } ?: continue
             if (points.isEmpty()) continue
-            val stroke = ((mark["stroke"] as? Number)?.toFloat() ?: 3f).coerceIn(1f, 32f)
+            val originalWidth = (mark["viewWidth"] as? Number)?.toFloat() ?: viewWidth
+            val stroke = (((mark["stroke"] as? Number)?.toFloat() ?: 3f) *
+                viewWidth / maxOf(1f, originalWidth)).coerceIn(.1f, 128f)
             val first = points.first(); val last = points.last()
             val left = points.minOf { it.first }; val right = points.maxOf { it.first }
             val bottom = points.minOf { it.second }; val top = points.maxOf { it.second }
@@ -121,8 +151,31 @@ class StudioDocumentOps(private val context: Context) {
                     "highlight" -> "Highlight"; "underline" -> "Underline"; else -> "StrikeOut"
                 }).apply {
                     val h = if (type == "highlight") stroke*2.5f else stroke
-                    markBounds.lowerLeftY = bottom-h; markBounds.upperRightY = top+h
-                    quadPoints = floatArrayOf(left, top+h, right, top+h, left, bottom-h, right, bottom-h)
+                    // Follow the drawn stroke, even across rotated pages.
+                    // One enclosing box would obscure every line between the
+                    // first and last points of a diagonal highlight.
+                    val quads = ArrayList<Float>()
+                    points.zipWithNext { a, b ->
+                        val dx = b.first - a.first
+                        val dy = b.second - a.second
+                        val length = kotlin.math.hypot(dx, dy)
+                        if (length > 0f) {
+                            val nx = -dy * h / length
+                            val ny = dx * h / length
+                            quads.addAll(listOf(
+                                a.first+nx, a.second+ny, b.first+nx, b.second+ny,
+                                a.first-nx, a.second-ny, b.first-nx, b.second-ny
+                            ))
+                        }
+                    }
+                    if (quads.isEmpty()) {
+                        quads.addAll(listOf(left-h, top+h, right+h, top+h, left-h, bottom-h, right+h, bottom-h))
+                    }
+                    markBounds.lowerLeftY = bottom-h
+                    markBounds.upperRightY = top+h
+                    markBounds.lowerLeftX = left-h
+                    markBounds.upperRightX = right+h
+                    quadPoints = quads.toFloatArray()
                 }
                 "rectangle", "circle" -> PDAnnotationSquareCircle(if(type=="circle") "Circle" else "Square")
                 "note" -> PDAnnotationText().apply {
@@ -134,9 +187,9 @@ class StudioDocumentOps(private val context: Context) {
                     contents=(mark["text"] as? String ?: "").take(2000)
                     defaultAppearance="/Helv 14 Tf 0 0 0 rg"
                 }
-                "arrow" -> PDAnnotationLine().apply {
+                "line", "arrow" -> PDAnnotationLine().apply {
                     line = floatArrayOf(first.first,first.second,last.first,last.second)
-                    endPointEndingStyle = "OpenArrow"
+                    if (type == "arrow") endPointEndingStyle = "OpenArrow"
                 }
                 else -> PDAnnotationMarkup().apply {
                     cosObject.setName(COSName.SUBTYPE, "Ink")
@@ -148,12 +201,45 @@ class StudioDocumentOps(private val context: Context) {
             annotation.rectangle = markBounds
             annotation.borderStyle = PDBorderStyleDictionary().apply { width = stroke }
             annotation.constantOpacity = if(type=="highlight") .35f else 1f
-            annotation.annotationName = "Hyzen-${UUID.randomUUID()}"
+            annotation.annotationName = "NotePanda-${UUID.randomUUID()}"
             annotation.setPrinted(true)
             annotation.page = page
-            if(type=="text" || type=="signature") {
+            val bitmapData = mark["appearance"] as? ByteArray
+            if ((type == "text" || type == "signature") && bitmapData != null) {
+                val bounds = (mark["labelBounds"] as List<*>).map { (it as Number).toFloat() }
+                require(bounds.size == 4 && bounds.all { it.isFinite() && it in 0f..1f })
+                val a = point(page, bounds[0], bounds[1])
+                val b = point(page, bounds[2], bounds[3])
+                val width = kotlin.math.abs(a.first - b.first)
+                val height = kotlin.math.abs(a.second - b.second)
+                require(width > 0f && height > 0f)
+                annotation.rectangle = PDRectangle(minOf(a.first,b.first), minOf(a.second,b.second), width, height)
+                val bitmap = BitmapFactory.decodeByteArray(bitmapData, 0, bitmapData.size)
+                    ?: error("Could not render the text annotation.")
+                try {
+                    val appearance = PDAppearanceStream(doc).apply {
+                        resources = com.tom_roush.pdfbox.pdmodel.PDResources()
+                        bBox = PDRectangle(width, height)
+                    }
+                    // Counter-rotate the appearance in PDF user space so the
+                    // text stays upright when displayed on a rotated page.
+                    val matrix = when (rotation) {
+                        90 -> Matrix(0f, height, -width, 0f, width, 0f)
+                        180 -> Matrix(-width, 0f, 0f, -height, width, height)
+                        270 -> Matrix(0f, -height, width, 0f, 0f, height)
+                        else -> Matrix(width, 0f, 0f, height, 0f, 0f)
+                    }
+                    val picture = LosslessFactory.createFromImage(doc, bitmap)
+                    PDPageContentStream(doc, appearance).use { stream -> stream.drawImage(picture, matrix) }
+                    annotation.appearance = PDAppearanceDictionary().apply { setNormalAppearance(appearance) }
+                } finally {
+                    bitmap.recycle()
+                }
+            } else if(type=="text" || type=="signature") {
                 val font = if(type=="signature") com.tom_roush.pdfbox.pdmodel.font.PDType1Font.TIMES_ITALIC else com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA
-                val label=annotation.contents.filter { c -> try { font.encode(c.toString());true }catch(_:Exception){false} }.take(300)
+                // Legacy callers provide only simple one-line Latin labels.
+                // Never remove characters that the selected font cannot draw.
+                val label = annotation.contents
                 val size=if(type=="signature")24f else 14f
                 val w=maxOf(20f,font.getStringWidth(label)/1000f*size+8f)
                 annotation.rectangle=PDRectangle(first.first,first.second-size*1.5f,w,size*1.8f)
@@ -170,16 +256,21 @@ class StudioDocumentOps(private val context: Context) {
     }
 
     fun protect(path: String, password: String): String {
-        require(password.length in 6..128) { "Use a password with 6–128 characters." }
+        require(password.codePointCount(0, password.length) >= 6 &&
+            password.toByteArray(Charsets.UTF_8).size <= 127) {
+            "Use at least six characters and no more than 127 UTF-8 bytes."
+        }
         val target = output()
         try {
-            PDDocument.load(File(path)).use { doc ->
+            PDDocument.load(File(path), scratch()).use { doc ->
                 val policy = StandardProtectionPolicy(UUID.randomUUID().toString(), password, AccessPermission())
-                policy.encryptionKeyLength = 128
+                policy.encryptionKeyLength = 256
                 policy.isPreferAES = true
                 doc.protect(policy)
                 doc.save(target)
             }
+            // Verify with the submitted password before registering a copy.
+            PDDocument.load(target, password, scratch()).use { check(it.isEncrypted && it.numberOfPages > 0) }
             return target.absolutePath
         } catch(e: Exception) { target.delete(); throw e }
     }
@@ -189,7 +280,7 @@ class StudioDocumentOps(private val context: Context) {
         val limit = when(preset) { "small" -> 1000; "balanced" -> 1600; else -> 2200 }
         val quality = when(preset) { "small" -> .60f; "balanced" -> .78f; else -> .9f }
         try {
-            PDDocument.load(File(path)).use { doc ->
+            PDDocument.load(File(path), scratch()).use { doc ->
                 val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<com.tom_roush.pdfbox.cos.COSDictionary, Boolean>())
                 fun shrink(resources: com.tom_roush.pdfbox.pdmodel.PDResources?, depth: Int) {
                     if (resources == null || depth > 8 || !visited.add(resources.cosObject)) return
@@ -197,6 +288,10 @@ class StudioDocumentOps(private val context: Context) {
                         val obj = resources.getXObject(name)
                         if (obj is com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject) shrink(obj.resources, depth+1)
                         if (obj !is com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject || obj.width.toLong()*obj.height > 16_000_000 || obj.width*obj.height < 250_000) continue
+                        // A JPEG cannot preserve a stencil or soft mask. Keep
+                        // the original object so transparency is not lost.
+                        if (obj.isStencil || obj.cosObject.containsKey(COSName.MASK) ||
+                            obj.cosObject.containsKey(COSName.SMASK)) continue
                         // Preserve optional JPEG-2000 resources unchanged. The
                         // viewer renders them, but this legacy codec is absent
                         // from PDFBox; compression must never drop those images.
@@ -225,7 +320,7 @@ class StudioDocumentOps(private val context: Context) {
         val pages = mutableListOf<String>()
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            PDDocument.load(File(path)).use { document ->
+            PDDocument.load(File(path), scratch()).use { document ->
                 require(document.currentAccessPermission.canExtractContent()) { "Text extraction is not permitted." }
                 val font = context.assets.open("flutter_assets/assets/fonts/Manrope-400.ttf").use { PDType0Font.load(document, it) }
                 ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->

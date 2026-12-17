@@ -5,6 +5,18 @@ on:
     paths: ['backend/**', '.github/workflows/firebase-native-sync.yml']
   workflow_dispatch:
     inputs:
+      backup_certificate:
+        description: Optional public PEM certificate to encrypt rules and ranking backups
+        type: string
+        required: false
+      reviewed_rules_sha256:
+        description: Reconcile account points after deploying to this reviewed release (requires backup certificate)
+        type: string
+        required: false
+      audit:
+        description: Inspect current production rules and run the account migration dry run
+        type: boolean
+        default: false
       deploy:
         description: Deploy tested merge into the existing Firebase project (Spark)
         type: boolean
@@ -12,10 +24,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: firebase-native-production
+  group: ${{ (inputs.audit || inputs.deploy) && 'firebase-native-production' || format('firebase-native-verify-{0}', github.run_id) }}
   cancel-in-progress: false
 jobs:
   verify:
+    if: github.event_name != 'workflow_dispatch' || !inputs.audit || inputs.deploy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -37,6 +50,12 @@ jobs:
         working-directory: backend/functions
       - run: node --test backend/tests/merge-firebase-rules.test.cjs backend/tests/publish-firebase-rules.test.cjs
       - run: backend/functions/node_modules/.bin/firebase emulators:exec --config backend/firebase-native.json --project demo-hyzen-native --only firestore 'node --test backend/tests/firebase-native.test.cjs'
+      - name: Verify automatic reading and migration
+        env:
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          (cd hyzen_flutter && flutter analyze --no-pub && flutter test --no-pub)
+          backend/functions/node_modules/.bin/firebase emulators:exec --config backend/firebase-native.json --project demo-account-backfill --only firestore 'node --test backend/tests/account-backfill.test.cjs'
       - name: Actual Flutter Firebase SDK and admin import/export round trip
         env:
           CHROME_EXECUTABLE: /usr/bin/google-chrome
@@ -69,12 +88,38 @@ jobs:
           java-version: '21'
       - run: npm ci --ignore-scripts
         working-directory: backend/functions
-      - name: Fetch and preserve current production rules; prepare additive merge
+      - name: Prepare the reviewed production merge
+        env:
+          EXPECTED_RULES_SHA256: ${{ inputs.reviewed_rules_sha256 }}
         run: node backend/tools/prepare-firebase-rules.cjs
-      - uses: actions/upload-artifact@v4
+      - name: Back up the existing release
+        if: inputs.reviewed_rules_sha256 == ''
+        uses: actions/upload-artifact@v4
         with:
           name: firebase-previous-and-proposed-rules-${{ github.sha }}
           path: backend/build/firebase-rollout/
+          if-no-files-found: error
+      - name: Recheck the ranking migration and capture the current public rows
+        if: inputs.reviewed_rules_sha256 != ''
+        env:
+          BACKUP_RANKS: 'true'
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          node backend/tools/audit-ranking.cjs
+          node tools/backfill-account-points.cjs pharmawhisper-debd2
+      - name: Encrypt the current rules and release pointer for the operator
+        if: inputs.reviewed_rules_sha256 != ''
+        env:
+          PUBLIC_CERTIFICATE: ${{ inputs.backup_certificate }}
+        run: |
+          printf '%s\n' "$PUBLIC_CERTIFICATE" > "$RUNNER_TEMP/backup.crt"
+          tar -C backend/build/firebase-rollout -czf - previous.rules previous-release.json professionalRanks.json |
+            openssl cms -encrypt -binary -aes-256-cbc -outform DER -out firestore-rules.cms "$RUNNER_TEMP/backup.crt"
+      - uses: actions/upload-artifact@v4
+        if: inputs.reviewed_rules_sha256 != ''
+        with:
+          name: encrypted-firestore-rules
+          path: firestore-rules.cms
           if-no-files-found: error
       - name: Security tests against the actual production merge
         env:
@@ -88,4 +133,49 @@ jobs:
         with:
           name: firebase-active-release-${{ github.sha }}
           path: backend/build/firebase-rollout/deployed-release.json
+          if-no-files-found: error
+
+      - name: Reconcile consenting accounts and verify convergence
+        if: inputs.reviewed_rules_sha256 != ''
+        env:
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          node tools/backfill-account-points.cjs pharmawhisper-debd2 --apply
+          node tools/backfill-account-points.cjs pharmawhisper-debd2 --verify
+
+  audit:
+    if: github.event_name == 'workflow_dispatch' && inputs.audit && !inputs.deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+        working-directory: backend/functions
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Inspect production without writing account data
+        env:
+          BACKUP_RANKS: ${{ inputs.backup_certificate != '' && 'true' || 'false' }}
+          NODE_PATH: ${{ github.workspace }}/backend/functions/node_modules
+        run: |
+          node backend/tools/prepare-firebase-rules.cjs
+          node backend/tools/audit-ranking.cjs
+          node tools/backfill-account-points.cjs pharmawhisper-debd2
+      - name: Encrypt the current rules and release pointer for the operator
+        if: inputs.backup_certificate != ''
+        env:
+          PUBLIC_CERTIFICATE: ${{ inputs.backup_certificate }}
+        run: |
+          printf '%s\n' "$PUBLIC_CERTIFICATE" > "$RUNNER_TEMP/backup.crt"
+          tar -C backend/build/firebase-rollout -czf - previous.rules previous-release.json professionalRanks.json |
+            openssl cms -encrypt -binary -aes-256-cbc -outform DER -out firestore-rules.cms "$RUNNER_TEMP/backup.crt"
+      - uses: actions/upload-artifact@v4
+        if: inputs.backup_certificate != ''
+        with:
+          name: encrypted-firestore-rules
+          path: firestore-rules.cms
           if-no-files-found: error

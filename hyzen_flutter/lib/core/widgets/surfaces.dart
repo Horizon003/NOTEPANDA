@@ -81,9 +81,9 @@ class HCard extends StatelessWidget {
         boxShadow: shadow && t.brightness == Brightness.light
             ? const [
                 BoxShadow(
-                  color: Color(0x08000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 1),
+                  color: Color(0x10291C52),
+                  blurRadius: 17,
+                  offset: Offset(0, 6),
                 ),
               ]
             : null,
@@ -105,15 +105,14 @@ class HBackground extends StatelessWidget {
   final Widget child;
   final bool intense;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: hPageGradient),
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      DecoratedBox(decoration: pageDecoration(context), child: child);
 }
 
 /// One entrance animation; no continuous blur, glow or moving background.
 class HEntrance extends StatelessWidget {
-  const HEntrance({super.key, required this.child});
+  const HEntrance({super.key, required this.child, this.order = 0});
+  final int order;
   final Widget child;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -121,8 +120,11 @@ class HEntrance extends StatelessWidget {
       begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0,
       end: 1,
     ),
-    duration: HMotion.duration(context, HMotion.medium),
-    curve: HMotion.curve,
+    duration: HMotion.duration(
+      context,
+      Duration(milliseconds: 260 + order * 38),
+    ),
+    curve: Interval(order * 38 / (260 + order * 38), 1, curve: HMotion.curve),
     child: child,
     builder: (_, v, c) => Opacity(
       opacity: v.clamp(0, 1),

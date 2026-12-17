@@ -7,6 +7,7 @@ import '../core/theme/tokens.dart';
 import '../features/notifications/push_binding.dart';
 import '../features/study_progress/study_tracker.dart';
 import 'router.dart';
+import 'providers.dart';
 import '../core/widgets/display_preferences.dart';
 import '../features/study_progress/study_notifications.dart';
 import '../features/viewer/external_files.dart';
@@ -31,7 +32,13 @@ class HyzenApp extends ConsumerWidget {
             vertical: (elementScale - 1) * 12,
           ),
         ),
-        themeMode: ThemeMode.light,
+        darkTheme: AppTheme.dark().copyWith(
+          visualDensity: VisualDensity(
+            horizontal: (elementScale - 1) * 12,
+            vertical: (elementScale - 1) * 12,
+          ),
+        ),
+        themeMode: ref.watch(themeModeProvider),
         routerConfig: router,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
@@ -43,7 +50,7 @@ class HyzenApp extends ConsumerWidget {
           child: UiDensity(
             factor: elementScale,
             child: DecoratedBox(
-              decoration: const BoxDecoration(gradient: hPageGradient),
+              decoration: pageDecoration(context),
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(

@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,12 +12,37 @@ import '../data/studio_pdf_engine.dart';
 import 'studio_page_thumbnail.dart';
 import 'page_grid.dart';
 
-enum StudioTool { open, merge, split, extract, organize, images, document }
+import '../../../core/widgets/panda_icon.dart';
+import '../data/page_plan.dart';
+import 'office_ui.dart';
+import 'workspace_picker.dart';
+import 'project_editor_screen.dart';
+import 'pdf_crop.dart';
+
+enum StudioTool {
+  open,
+  merge,
+  split,
+  extract,
+  organize,
+  images,
+  document,
+  rotate,
+  delete,
+  crop,
+  reorder,
+}
 
 class StudioToolsScreen extends ConsumerStatefulWidget {
-  const StudioToolsScreen({super.key, required this.tool, this.initialFile});
+  const StudioToolsScreen({
+    super.key,
+    required this.tool,
+    this.initialFile,
+    this.files = const [],
+  });
   final StudioTool tool;
   final StudioFileItem? initialFile;
+  final List<StudioFileItem> files;
 
   @override
   ConsumerState<StudioToolsScreen> createState() => _StudioToolsScreenState();
@@ -25,39 +52,53 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
   final _title = TextEditingController();
   final _text = TextEditingController();
   final _range = TextEditingController();
-  final _sources = <PickedStudioFile>[];
+  final _sources = <PageSource>[];
   final _pages = <StudioPage>[];
-  final _splitSelected = <int>{};
+  final _selected = <int>{};
   bool _busy = false;
+  String? _rangeError;
+
+  bool get _images => widget.tool == StudioTool.images;
+  bool get _merge => widget.tool == StudioTool.merge;
+  bool get _organize => widget.tool == StudioTool.organize;
+  bool get _split => widget.tool == StudioTool.split;
+  bool get _extract => widget.tool == StudioTool.extract;
+  bool get _document => widget.tool == StudioTool.document;
+  bool get _batch =>
+      _organize ||
+      widget.tool == StudioTool.crop ||
+      widget.tool == StudioTool.rotate ||
+      widget.tool == StudioTool.delete;
 
   String get _heading => switch (widget.tool) {
-    StudioTool.open => 'Open PDF or document',
+    StudioTool.open => 'Open a file',
     StudioTool.merge => 'Merge PDFs',
-    StudioTool.split => 'Split PDF by range',
-    StudioTool.extract => 'Extract selected pages',
-    StudioTool.organize => 'Organize pages',
     StudioTool.images => 'Images to PDF',
     StudioTool.document => 'Document writer',
+    StudioTool.split => 'Split PDF',
+    StudioTool.extract => 'Extract pages',
+    StudioTool.organize => 'Organize pages',
+    StudioTool.reorder => 'Reorder pages',
+    StudioTool.rotate => 'Rotate pages',
+    StudioTool.crop => 'Crop pages',
+    StudioTool.delete => 'Delete pages',
   };
 
   @override
   void initState() {
     super.initState();
-    final file = widget.initialFile;
-    if (file != null) {
-      _title.text = file.displayName.replaceFirst(RegExp(r'\.[^.]+$'), ' copy');
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _work(() async {
-          if (widget.tool == StudioTool.document) {
-            final text = await StudioPdfEngine.readText(file.internalFilePath);
-            if (mounted) _text.text = text;
-          } else {
-            await _addPaths([
-              PickedStudioFile(file.displayName, file.internalFilePath),
-            ]);
-          }
-        }),
+    final files = [
+      if (widget.initialFile != null) widget.initialFile!,
+      ...widget.files,
+    ];
+    if (files.isNotEmpty) {
+      _title.text = files.first.displayName.replaceFirst(
+        RegExp(r'\.[^.]+$'),
+        ' copy',
       );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _work(() => _add(files));
+      });
     }
   }
 
@@ -80,7 +121,7 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
           context,
           e is FormatException
               ? e.message
-              : 'Could not complete this operation. Please retry.',
+              : 'Could not process this file. Check that it opens and is not locked.',
           error: true,
         );
       }
@@ -89,188 +130,190 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
     }
   }
 
-  Future<void> _chooseHistory() async {
-    final available = ref
-        .read(pdfStudioHistoryProvider)
-        .where((f) => f.internalFilePath.toLowerCase().endsWith('.pdf'))
-        .toList();
-    final selected = <String>{};
-    final picked = await showModalBottomSheet<List<PickedStudioFile>>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (c) => StatefulBuilder(
-        builder: (c, update) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(c).height * .7,
-            child: Column(
-              children: [
-                const ListTile(title: Text('Choose from Office Workspace')),
-                Expanded(
-                  child: available.isEmpty
-                      ? const Center(
-                          child: Text('No PDFs in your workspace yet.'),
-                        )
-                      : ListView(
-                          children: [
-                            for (final file in available)
-                              CheckboxListTile(
-                                title: Text(file.displayName),
-                                value: selected.contains(file.id),
-                                onChanged: (v) => update(() {
-                                  if (widget.tool != StudioTool.merge) {
-                                    selected.clear();
-                                  }
-                                  if (v == true) {
-                                    selected.add(file.id);
-                                  } else {
-                                    selected.remove(file.id);
-                                  }
-                                }),
-                              ),
-                          ],
-                        ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: FilledButton(
-                    onPressed: selected.isEmpty
-                        ? null
-                        : () => Navigator.pop(c, [
-                            for (final f in available)
-                              if (selected.contains(f.id))
-                                PickedStudioFile(
-                                  f.displayName,
-                                  f.internalFilePath,
-                                ),
-                          ]),
-                    child: const Text('Use selected PDFs'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+  Future<void> _pick() async {
+    final files = await pickWorkspaceInputs(
+      context,
+      ref,
+      kind: _images
+          ? StudioInput.image
+          : widget.tool == StudioTool.open || _document
+          ? StudioInput.any
+          : StudioInput.pdf,
+      multiple: _merge || _images,
     );
-    if (picked != null && mounted) await _work(() => _addPaths(picked));
+    if (mounted && files.isNotEmpty) await _work(() => _add(files));
   }
 
-  Future<void> _pick() => _work(() async {
-    final picked = await StudioPdfEngine.pickFiles();
-    if (picked.isNotEmpty) await _addPaths(picked);
-  });
-
-  Future<void> _addPaths(
-    List<PickedStudioFile> picked, {
-    bool replace = false,
-  }) async {
-    if (!mounted) return;
+  Future<void> _add(List<StudioFileItem> files) async {
     if (widget.tool == StudioTool.open) {
-      final chosen = picked.first;
-      final item = await ref
-          .read(pdfStudioHistoryProvider.notifier)
-          .importFile(chosen.path, originalFileName: chosen.name);
-      if (mounted) _openSaved(item.id);
+      final first = files.first;
+      if (first.isProject) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ProjectEditorScreen(
+              slides: first.isPresentation,
+              project: first,
+            ),
+          ),
+        );
+      } else {
+        _openSaved(first.id);
+      }
       return;
     }
-    final candidates =
-        (widget.tool == StudioTool.merge || widget.tool == StudioTool.images)
-        ? (replace ? picked : [..._sources, ...picked])
-        : [picked.first];
-    // Do not key this list by path: adding the same PDF twice can be
-    // intentional in a merge (for example, to repeat a cover page). The
-    // visible source order is the authoritative merge order.
-    final selected = [...candidates];
-    if (widget.tool == StudioTool.images) {
-      if (selected.any(
-        (f) => !RegExp(
-          r'\.(jpe?g|png|webp)$',
-          caseSensitive: false,
-        ).hasMatch(f.name),
-      )) {
-        throw const FormatException('Select images only.');
-      }
-      setState(
-        () => _sources
-          ..clear()
-          ..addAll(selected),
-      );
+    if (_document) {
+      final text = await StudioPdfEngine.readText(files.first.internalFilePath);
+      if (mounted) setState(() => _text.text = text);
       return;
     }
-    if (selected.any((f) => !f.path.toLowerCase().endsWith('.pdf'))) {
-      throw const FormatException('Select PDF files only.');
-    }
-    final pages = <StudioPage>[];
-    for (final source in selected) {
-      final count = await StudioPdfEngine.pageCount(source.path);
-      if (count > 150 || count + pages.length > 150) {
-        throw const FormatException('The maximum is 150 pages per operation.');
+    final sources = <PageSource>[];
+    var count = (_merge || _images) ? _pages.length : 0;
+    for (final file in files) {
+      final path = file.internalFilePath;
+      if (!(_images ? StudioInput.image : StudioInput.pdf).accepts(path)) {
+        throw const FormatException('Choose compatible documents.');
       }
-      for (var index = 0; index < count; index++) {
-        pages.add(StudioPage(source.path, index));
+      final length = _images ? 1 : await StudioPdfEngine.pageCount(path);
+      if (length < 1) {
+        throw const FormatException('This PDF contains no pages.');
       }
+      count += length;
+      if (_images && count > 30) {
+        throw const FormatException('Choose up to 30 images per PDF.');
+      }
+      if (count > 150) {
+        throw const FormatException('Select up to 150 pages per operation.');
+      }
+      sources.add(PageSource(PickedStudioFile(file.displayName, path), length));
     }
     if (mounted) {
       setState(() {
-        _sources
-          ..clear()
-          ..addAll(selected);
-        _pages
-          ..clear()
-          ..addAll(pages);
-        _splitSelected.clear();
+        if (!_merge && !_images) _sources.clear();
+        _sources.addAll(sources);
+        _rebuildOrder();
       });
     }
   }
 
-  Future<StudioFileItem> _save(String path, String name, String badge) => ref
-      .read(pdfStudioHistoryProvider.notifier)
-      .importFile(
-        path,
-        originalFileName: name,
-        sourceType: badge,
-        operationBadge: badge,
-      );
+  void _rebuildOrder() {
+    _pages
+      ..clear()
+      ..addAll(_sources.expand((s) => s.pages));
+    _selected.clear();
+    _range.clear();
+    _rangeError = null;
+  }
 
-  Future<void> _finish(String path, String name, String badge) async {
+  void _movePage(int from, int to) => setState(() {
+    final selectedIds = {for (final i in _selected) _pages[i].id};
+    final page = _pages.removeAt(from);
+    _pages.insert(to, page);
+    _selected
+      ..clear()
+      ..addAll([
+        for (var i = 0; i < _pages.length; i++)
+          if (selectedIds.contains(_pages[i].id)) i,
+      ]);
+  });
+
+  void _rangeChanged(String input) => setState(() {
+    _selected.clear();
+    _rangeError = null;
+    if (input.trim().isEmpty) return;
+    try {
+      _selected.addAll(splitPageGroups(input, _pages.length).expand((g) => g));
+    } on FormatException catch (e) {
+      _rangeError = e.message;
+    }
+  });
+
+  List<List<int>> get _groups => _range.text.trim().isNotEmpty
+      ? splitPageGroups(_range.text, _pages.length)
+      : [
+          for (final i in _selected.toList()..sort()) [i],
+        ];
+
+  void _toggle(int i) => setState(() {
+    _range.clear();
+    _rangeError = null;
+    if (!_selected.add(i)) _selected.remove(i);
+  });
+
+  void _remove(Set<int> indices) {
+    if (indices.length >= _pages.length) {
+      showHSnack(context, 'Keep at least one page.', error: true);
+      return;
+    }
+    setState(() {
+      for (final i in indices.toList()..sort((a, b) => b.compareTo(a))) {
+        _pages.removeAt(i);
+      }
+      _selected.clear();
+    });
+  }
+
+  Future<void> _crop(Set<int> indices) => _work(() async {
+    final bounds = await cropStudioPage(context, _pages[indices.first]);
+    if (mounted && bounds != null) {
+      setState(() {
+        for (final index in indices) {
+          _pages[index] = _pages[index].cropped(bounds);
+        }
+        _selected.clear();
+      });
+    }
+  });
+
+  void _rotate(Set<int> indices) => setState(() {
+    for (final i in indices) {
+      _pages[i] = _pages[i].rotate();
+    }
+    _selected.clear();
+  });
+  Future<void> _finish(
+    String path,
+    String name,
+    String badge, {
+    int? expectedPages,
+  }) async {
     final pdf = name.toLowerCase().endsWith('.pdf');
-    final count = pdf ? await StudioPdfEngine.pageCount(path) : 0;
-    if (pdf && count < 1) {
-      throw const FormatException('The PDF could not be saved. Please retry.');
-    }
-    final item = await _save(path, name, badge);
-    if (pdf) {
-      await ref
-          .read(pdfStudioHistoryProvider.notifier)
-          .updatePageCount(item.id, count);
-    }
+    final item = await ref
+        .read(pdfStudioHistoryProvider.notifier)
+        .saveToolResult(
+          path,
+          originalFileName: name,
+          sourceType: badge,
+          operationBadge: badge,
+          expectedPages: expectedPages,
+        );
     if (!mounted) return;
-    final destination = await showModalBottomSheet<String>(
+    final destination = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
-              leading: const Icon(Icons.check_circle_rounded),
+              leading: const Icon(Iconsax.tick_circle_copy),
               title: Text('Saved: ${item.displayName}'),
-              subtitle: const Text('Your new PDF is in Recent Files'),
+              subtitle: const Text('Copy saved to Workspace'),
             ),
             ListTile(
-              leading: const Icon(Icons.save_alt_rounded),
+              leading: const Icon(Iconsax.document_download_copy),
               title: const Text('Save As on device'),
               onTap: () => Navigator.pop(c, 'device'),
             ),
             ListTile(
-              leading: const Icon(Icons.ios_share_rounded),
-              title: const Text('Share PDF'),
+              leading: const Icon(Iconsax.share_copy),
+              title: const Text('Share file'),
               onTap: () => Navigator.pop(c, 'share'),
             ),
             ListTile(
-              leading: const Icon(Icons.menu_book_rounded),
-              title: const Text('Open PDF'),
+              leading: const Icon(Iconsax.book_1_copy),
+              title: const Text('Open file'),
               onTap: () => Navigator.pop(c, 'open'),
             ),
           ],
@@ -292,7 +335,12 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
         pdf ? 'application/pdf' : 'text/plain',
       );
     }
-    if (mounted) _openSaved(item.id);
+    if (!mounted) return;
+    if (destination == 'open') {
+      _openSaved(item.id);
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   void _openSaved(String id) {
@@ -301,381 +349,398 @@ class _StudioToolsScreenState extends ConsumerState<StudioToolsScreen> {
     router.push('/pdf-studio/viewer/$id');
   }
 
-  List<int> _parseRange(String input, int count) {
-    final result = <int>{};
-    for (final part in input.split(',')) {
-      final match = RegExp(r'^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$').firstMatch(part);
-      if (match == null) {
-        throw const FormatException('Use page numbers such as 1-3, 5, 8-10.');
-      }
-      final first = int.parse(match.group(1)!);
-      final last = int.tryParse(match.group(2) ?? '') ?? first;
-      if (first < 1 || last > count || last < first) {
-        throw const FormatException('Page range is outside this PDF.');
-      }
-      for (var page = first; page <= last; page++) {
-        result.add(page - 1);
-      }
+  Future<void> _saveGroups(String name) async {
+    final groups = _groups;
+    if (groups.length == 1) {
+      await _finish(
+        await StudioPdfEngine.compose([
+          for (final i in groups.single) _pages[i],
+        ]),
+        '$name.pdf',
+        'SPLIT',
+        expectedPages: groups.single.length,
+      );
+      return;
     }
-    return result.toList()..sort();
+    final repo = ref.read(pdfStudioHistoryProvider.notifier);
+    final saved = <StudioFileItem>[];
+    try {
+      for (final group in groups) {
+        final path = await StudioPdfEngine.compose([
+          for (final i in group) _pages[i],
+        ]);
+        final item = await repo.saveToolResult(
+          path,
+          originalFileName: '$name - ${saved.length + 1}.pdf',
+          sourceType: 'SPLIT',
+          operationBadge: 'SPLIT',
+          expectedPages: group.length,
+        );
+        saved.add(item);
+      }
+    } catch (_) {
+      // Only this operation's newly registered outputs are rolled back.
+      for (final file in saved) {
+        await repo.delete(file.id);
+      }
+      rethrow;
+    }
+    if (mounted) {
+      showHSnack(context, '${saved.length} PDFs saved to Workspace');
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _create() => _work(() async {
-    final name = _title.text.trim().isEmpty
-        ? 'Studio document'
-        : _title.text.trim();
-    switch (widget.tool) {
-      case StudioTool.open:
-        await _pick();
-        break;
-      case StudioTool.merge:
-        if (_sources.length < 2) {
-          throw const FormatException('Select at least two PDFs.');
-        }
-        await _finish(
-          await StudioPdfEngine.compose(_pages),
-          '$name.pdf',
-          'MERGED',
-        );
-        break;
-      case StudioTool.organize:
-        if (_pages.isEmpty) throw const FormatException('Select pages first.');
-        await _finish(
-          await StudioPdfEngine.compose(_pages),
-          '$name.pdf',
-          'EDITED',
-        );
-        break;
-      case StudioTool.split:
-        if (_pages.isEmpty) throw const FormatException('Select a PDF first.');
-        final selected = _splitSelected.isEmpty
-            ? _parseRange(_range.text, _pages.length)
-            : (_splitSelected.toList()..sort());
-        await _finish(
-          await StudioPdfEngine.compose([for (final i in selected) _pages[i]]),
-          '$name.pdf',
-          'SPLIT',
-        );
-        break;
-      case StudioTool.extract:
-        if (_pages.isEmpty || _splitSelected.isEmpty) {
-          throw const FormatException('Select one or more pages to extract.');
-        }
-        final selectedPages = _splitSelected.toList()..sort();
-        await _finish(
-          await StudioPdfEngine.compose([
-            for (final i in selectedPages) _pages[i],
-          ]),
-          '$name.pdf',
-          'EXTRACTED',
-        );
-        break;
-      case StudioTool.images:
-        if (_sources.isEmpty) {
-          throw const FormatException('Choose images first.');
-        }
-        await _finish(
-          await StudioPdfEngine.imagesToPdf([
-            for (final file in _sources) file.path,
-          ]),
-          '$name.pdf',
-          'CREATED',
-        );
-        break;
-      case StudioTool.document:
-        if (_text.text.trim().isEmpty) {
-          throw const FormatException('Write some text first.');
-        }
-        final path = await StudioPdfEngine.textFile(_text.text);
-        await _finish(path, '$name.txt', 'CREATED');
-        break;
+    final typed = _title.text.trim().replaceFirst(
+      RegExp(r'\.(pdf|txt)$', caseSensitive: false),
+      '',
+    );
+    final name = typed.isEmpty ? 'Studio document' : typed;
+    if (_document) {
+      await _finish(
+        await StudioPdfEngine.textFile(_text.text),
+        '$name.txt',
+        'CREATED',
+      );
+    } else if (_split) {
+      await _saveGroups(name);
+    } else if (_images) {
+      await _finish(
+        await StudioPdfEngine.imagesToPdf([
+          for (final s in _sources) s.file.path,
+        ]),
+        '$name.pdf',
+        'CREATED',
+        expectedPages: _sources.length,
+      );
+    } else {
+      final plan = _extract
+          ? [for (final i in _selected.toList()..sort()) _pages[i]]
+          : _pages;
+      if (plan.isEmpty) throw const FormatException('Select pages first.');
+      final path = await StudioPdfEngine.compose(plan);
+      await _finish(
+        path,
+        '$name.pdf',
+        _extract
+            ? 'EXTRACTED'
+            : _merge
+            ? 'MERGED'
+            : 'EDITED',
+        expectedPages: plan.length,
+      );
     }
   });
 
-  Future<void> _addSource() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(title: Text('Add PDFs')),
-            ListTile(
-              leading: const Icon(Icons.history_rounded),
-              title: const Text('Recent files'),
-              onTap: () => Navigator.pop(c, 'recent'),
+  Widget _sequence() => SliverReorderableList(
+    itemCount: _sources.length,
+    onReorder: (from, to) => setState(() {
+      if (to > from) to--;
+      _sources.insert(to, _sources.removeAt(from));
+      _rebuildOrder();
+    }),
+    itemBuilder: (context, i) {
+      final source = _sources[i];
+      return ReorderableDelayedDragStartListener(
+        key: ObjectKey(source),
+        index: i,
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: ListTile(
+            leading: SizedBox(
+              width: 40,
+              height: 54,
+              child: _images
+                  ? OfficeFileThumbnail(
+                      path: source.file.path,
+                      version: 'source',
+                    )
+                  : StudioPageThumbnail(page: source.pages.first),
             ),
-            ListTile(
-              leading: const Icon(Icons.folder_open_rounded),
-              title: const Text('From device'),
-              onTap: () => Navigator.pop(c, 'device'),
+            title: Text(
+              source.file.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
+            subtitle: Text(
+              '${i + 1} · ${_images ? 'Image' : '${source.pages.length} pages'}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Remove file',
+                  icon: const PandaIcon(PandaMark.close, size: 18),
+                  onPressed: () => setState(() {
+                    _sources.removeAt(i);
+                    _rebuildOrder();
+                  }),
+                ),
+                ReorderableDragStartListener(
+                  index: i,
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.drag_handle_rounded),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-    );
-    if (!mounted) return;
-    if (choice == 'recent') await _chooseHistory();
-    if (choice == 'device') await _pick();
-  }
-
-  void _movePage(int from, int to) {
-    setState(() {
-      final selectedIds = {for (final i in _splitSelected) _pages[i].id};
-      final page = _pages.removeAt(from);
-      _pages.insert(to, page);
-      _splitSelected
-        ..clear()
-        ..addAll([
-          for (var i = 0; i < _pages.length; i++)
-            if (selectedIds.contains(_pages[i].id)) i,
-        ]);
-    });
-  }
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
-    final split = widget.tool == StudioTool.split;
-    final extract = widget.tool == StudioTool.extract;
-    final pageSelect = split || extract;
-    final merge = widget.tool == StudioTool.merge;
-    final organize = widget.tool == StudioTool.organize;
-    final hasDuplicateSources =
-        _sources.length != _sources.map((file) => file.path).toSet().length;
-    final canSave =
-        !_busy &&
-        (split
-            ? _splitSelected.isNotEmpty || _range.text.trim().isNotEmpty
-            : extract
-            ? _splitSelected.isNotEmpty
-            : merge
-            ? _sources.length >= 2
-            : widget.tool == StudioTool.document
-            ? _text.text.trim().isNotEmpty
-            : _pages.isNotEmpty || _sources.isNotEmpty);
+    final select = _batch || _extract || _split;
+    final allowed = _document
+        ? _text.text.trim().isNotEmpty
+        : _merge
+        ? _sources.length >= 2
+        : _split || _extract
+        ? _selected.isNotEmpty && _rangeError == null
+        : _pages.isNotEmpty;
+    final dirty =
+        _pages.any((page) => page.rotation != 0 || page.crop != null) ||
+        _pages.length != _sources.expand((s) => s.pages).length;
+    final editing =
+        widget.tool == StudioTool.crop ||
+        widget.tool == StudioTool.rotate ||
+        widget.tool == StudioTool.delete;
+    final enabled = allowed && !_busy && (!editing || dirty);
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
         appBar: AppBar(
-          title: Text(
-            pageSelect ? '${_splitSelected.length} Selected' : _heading,
-          ),
+          title: Text(_heading, maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: [
-            if (pageSelect && _pages.isNotEmpty)
-              TextButton(
+            if (select && _pages.isNotEmpty)
+              IconButton(
+                tooltip: _selected.length == _pages.length
+                    ? 'Clear selection'
+                    : 'Select all',
+                icon: Icon(
+                  _selected.length == _pages.length
+                      ? Icons.deselect
+                      : Icons.select_all_rounded,
+                ),
                 onPressed: _busy
                     ? null
                     : () => setState(() {
-                        if (_splitSelected.length == _pages.length) {
-                          _splitSelected.clear();
+                        _range.clear();
+                        _rangeError = null;
+                        if (_selected.length == _pages.length) {
+                          _selected.clear();
                         } else {
-                          _splitSelected.addAll(
+                          _selected.addAll(
                             List.generate(_pages.length, (i) => i),
                           );
                         }
                       }),
-                child: Text(
-                  _splitSelected.length == _pages.length
-                      ? 'Clear'
-                      : 'Select all',
-                ),
               ),
-            if (merge || _pages.isEmpty)
+            if (_merge || _images)
               IconButton(
-                tooltip: 'Add PDFs',
-                onPressed: _busy ? null : _addSource,
-                icon: const Icon(Icons.add_rounded),
+                tooltip: _images ? 'Add images' : 'Add PDFs',
+                icon: const PandaIcon(PandaMark.plus),
+                onPressed: _busy ? null : _pick,
               ),
           ],
         ),
-        body: Column(
-          children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 2),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-              child: TextField(
-                controller: _title,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'PDF name',
-                  counterText: '',
-                  isDense: true,
-                ),
-              ),
-            ),
-            if (merge)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${_sources.length} PDFs · ${_pages.length} pages',
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: AbsorbPointer(
+            absorbing: _busy,
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_busy && (ModalRoute.isCurrentOf(context) ?? true))
+                          const LinearProgressIndicator(),
+                        if (widget.tool != StudioTool.open)
+                          TextField(
+                            controller: _title,
+                            maxLength: 100,
+                            decoration: InputDecoration(
+                              labelText: _document
+                                  ? 'Document name'
+                                  : 'PDF name',
+                              counterText: '',
+                            ),
                           ),
-                          if (hasDuplicateSources)
-                            Text(
-                              'A source is repeated intentionally; order is preserved.',
+                        if (_split && _pages.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _range,
+                            onChanged: _rangeChanged,
+                            decoration: InputDecoration(
+                              labelText: 'Page ranges',
+                              hintText: '1-3, 5, 8-10',
+                              errorText: _rangeError,
+                              helperText: 'One PDF per range or tapped page.',
+                              helperMaxLines: 2,
+                            ),
+                          ),
+                        ],
+                        if (_merge ||
+                            _images ||
+                            _organize ||
+                            widget.tool == StudioTool.reorder)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              (_merge || _images)
+                                  ? '${_sources.length} files · Hold and drag to reorder'
+                                  : 'Hold and drag a page to reorder.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
-                        ],
-                      ),
+                          ),
+                        if (_batch && _selected.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              'Select pages to edit. A copy will be saved.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
                     ),
-                    TextButton.icon(
-                      onPressed: _busy ? null : _addSource,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add PDFs'),
-                    ),
-                  ],
-                ),
-              ),
-            if (split && _pages.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _range,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    hintText: 'Optional page range, e.g. 1-3, 5',
-                    isDense: true,
                   ),
                 ),
-              ),
-            Expanded(
-              child: merge
-                  ? _sources.isEmpty
-                        ? _empty()
-                        : ReorderableListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: _sources.length,
-                            onReorder: (from, to) => setState(() {
-                              if (to > from) to--;
-                              final moved = _sources.removeAt(from);
-                              _sources.insert(to, moved);
-                              final groups = {
-                                for (final f in _sources)
-                                  f.path: _pages
-                                      .where((p) => p.path == f.path)
-                                      .toList(),
-                              };
-                              _pages
-                                ..clear()
-                                ..addAll([
-                                  for (final f in _sources) ...?groups[f.path],
-                                ]);
-                            }),
-                            itemBuilder: (_, i) => Card(
-                              key: ValueKey('${_sources[i].path}-$i'),
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: const Icon(
-                                  Icons.picture_as_pdf_rounded,
-                                ),
-                                title: Text(_sources[i].name, maxLines: 2),
-                                subtitle: const Text(
-                                  'Hold to change merge order',
-                                ),
-                                trailing: IconButton(
-                                  tooltip: 'Remove file',
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _work(() async {
-                                          final next = [..._sources]
-                                            ..removeAt(i);
-                                          if (next.isEmpty) {
-                                            setState(() {
-                                              _sources.clear();
-                                              _pages.clear();
-                                            });
-                                          } else {
-                                            await _addPaths(
-                                              next,
-                                              replace: true,
-                                            );
-                                          }
-                                        }),
-                                ),
-                              ),
-                            ),
-                          )
-                  : widget.tool == StudioTool.document
-                  ? Padding(
-                      padding: const EdgeInsets.all(16),
+                if (_document)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
                       child: TextField(
                         controller: _text,
-                        onChanged: (_) => setState(() {}),
-                        expands: true,
                         maxLines: null,
-                        minLines: null,
+                        minLines: 5,
+                        onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(
                           hintText: 'Write your document',
                         ),
                       ),
-                    )
-                  : _pages.isEmpty
-                  ? _empty()
-                  : PageGrid(
-                      count: _pages.length,
-                      identity: (i) => _pages[i].id,
-                      image: (i) => _pages[i].blank
-                          ? const Icon(Icons.description_outlined)
-                          : StudioPageThumbnail(page: _pages[i]),
-                      selected: _splitSelected,
-                      onSelect: pageSelect
-                          ? (i) => setState(() {
-                              if (!_splitSelected.add(i)) {
-                                _splitSelected.remove(i);
-                              }
-                            })
-                          : null,
-                      onMove: _busy ? (_, __) {} : _movePage,
-                      onRotate: organize
-                          ? (i) =>
-                                setState(() => _pages[i] = _pages[i].rotate())
-                          : null,
-                      onRemove: organize
-                          ? (i) => setState(() => _pages.removeAt(i))
-                          : null,
                     ),
-            ),
-          ],
-        ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton.icon(
-              key: const ValueKey('save-page-operation'),
-              onPressed: canSave ? _create : null,
-              icon: const Icon(Icons.save_alt_rounded, size: 20),
-              label: Text(
-                extract
-                    ? 'Extract selected pages'
-                    : split
-                    ? 'Split & save PDF'
-                    : merge
-                    ? 'Merge & save PDF'
-                    : 'Save PDF',
-              ),
+                  )
+                else if (_pages.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _busy ? null : _pick,
+                        icon: const PandaIcon(PandaMark.files),
+                        label: Text(
+                          _images
+                              ? 'Choose images'
+                              : widget.tool == StudioTool.open
+                              ? 'Choose a file'
+                              : 'Choose PDF',
+                        ),
+                      ),
+                    ),
+                  )
+                else if (_merge || _images)
+                  _sequence()
+                else
+                  PageGrid(
+                    sliver: true,
+                    count: _pages.length,
+                    identity: (i) => _pages[i].id,
+                    image: (i) => StudioPageThumbnail(page: _pages[i]),
+                    selected: _selected,
+                    onSelect: select ? _toggle : null,
+                    onMove: _movePage,
+                    canMove: _organize || widget.tool == StudioTool.reorder,
+                    onEdit: _organize || widget.tool == StudioTool.crop
+                        ? (i) => _crop({i})
+                        : null,
+                    onRotate: _organize || widget.tool == StudioTool.rotate
+                        ? (i) => _rotate({i})
+                        : null,
+                    onRemove: _organize || widget.tool == StudioTool.delete
+                        ? (i) => _remove({i})
+                        : null,
+                  ),
+              ],
             ),
           ),
         ),
+        bottomNavigationBar: widget.tool == StudioTool.open
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_batch && _selected.isNotEmpty)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_selected.length} selected',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (_organize || widget.tool == StudioTool.crop)
+                              IconButton(
+                                tooltip: 'Crop selected',
+                                icon: const PandaIcon(PandaMark.crop),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _crop(_selected),
+                              ),
+                            if (_organize || widget.tool == StudioTool.rotate)
+                              IconButton(
+                                tooltip: 'Rotate selected',
+                                icon: const PandaIcon(PandaMark.rotate),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _rotate(_selected),
+                              ),
+                            if (_organize || widget.tool == StudioTool.delete)
+                              IconButton(
+                                tooltip: 'Delete selected',
+                                icon: const PandaIcon(PandaMark.trash),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _remove(_selected),
+                              ),
+                          ],
+                        ),
+                      FilledButton(
+                        key: const ValueKey('save-page-operation'),
+                        onPressed: enabled ? _create : null,
+                        child: Text(
+                          _split && allowed
+                              ? 'Save ${_groups.length} ${_groups.length == 1 ? 'PDF' : 'PDFs'}'
+                              : _extract
+                              ? 'Extract selected pages'
+                              : _merge
+                              ? 'Merge & save PDF'
+                              : _document
+                              ? 'Save document'
+                              : 'Save PDF',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
-
-  Widget _empty() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: _busy ? null : _addSource,
-      icon: const Icon(Icons.folder_open_rounded),
-      label: const Text('Choose PDF'),
-    ),
-  );
 }

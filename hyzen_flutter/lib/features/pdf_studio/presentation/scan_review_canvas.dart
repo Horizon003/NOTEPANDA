@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 
 import 'office_ui.dart';
@@ -34,13 +35,13 @@ class ScanReviewCanvas extends StatelessWidget {
         return Center(
           child: snap.connectionState == ConnectionState.done
               ? Icon(
-                  Icons.broken_image_outlined,
+                  Iconsax.gallery_slash_copy,
                   color: OfficeColors.muted(context),
                   size: 48,
                 )
               // Static placeholder: no endless spinner while bytes load.
               : Icon(
-                  Icons.image_outlined,
+                  Iconsax.gallery_copy,
                   color: OfficeColors.muted(context),
                   size: 48,
                 ),
@@ -72,27 +73,33 @@ class ScanReviewCanvas extends StatelessWidget {
                 children: [
                   Positioned.fromRect(
                     rect: photoRect,
-                    child: RepaintBoundary(
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x33000000),
-                              blurRadius: 14,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Image.memory(
-                          data.bytes,
-                          fit: BoxFit.fill,
-                          gaplessPlayback: true,
-                          cacheWidth:
-                              (size.width *
-                                      MediaQuery.devicePixelRatioOf(context))
-                                  .round()
-                                  .clamp(200, 1600),
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 170),
+                      child: RepaintBoundary(
+                        key: ValueKey(path),
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Color(0x33000000),
+                                blurRadius: 14,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Image.memory(
+                            data.bytes,
+                            fit: BoxFit.fill,
+                            gaplessPlayback: true,
+                            cacheWidth:
+                                (size.width *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .round()
+                                    .clamp(200, 1600),
+                          ),
                         ),
                       ),
                     ),
@@ -211,7 +218,7 @@ class ScanThumbStrip extends StatelessWidget {
           key: const ValueKey('scan-more'),
           tooltip: 'Scan and append page',
           onPressed: onAdd,
-          icon: const Icon(Icons.add_circle_outline),
+          icon: const Icon(Iconsax.add_circle_copy),
         ),
       ),
       itemCount: pages.length,
@@ -231,7 +238,9 @@ class ScanThumbStrip extends StatelessWidget {
               onTap: () => onSelect(i),
               onDoubleTap: () => onOptions(i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
                 width: 62,
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
@@ -241,7 +250,7 @@ class ScanThumbStrip extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: i == selected
-                        ? OfficeColors.blue
+                        ? Theme.of(context).colorScheme.primary
                         : Colors.transparent,
                     width: 2.4,
                   ),
@@ -321,7 +330,11 @@ class ScanPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: OfficeColors.blue, size: 24),
+                Icon(
+                  icon,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 24,
+                ),
                 const SizedBox(width: 12),
               ],
               Flexible(

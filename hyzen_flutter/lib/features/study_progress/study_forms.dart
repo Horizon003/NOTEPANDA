@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
 import 'study_tracker.dart';
 import 'study_session.dart';
@@ -8,7 +10,7 @@ Future<void> showStudyForm(
   StudyTracker tracker, {
   bool reminder = false,
   StudyTask? existing,
-}) => showModalBottomSheet<void>(
+}) => showGlassSheet<void>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
@@ -290,7 +292,7 @@ class _StudyFormState extends State<_StudyForm> {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: pickDue,
-                icon: const Icon(Icons.event_outlined),
+                icon: const Icon(Iconsax.calendar_1_copy),
                 label: Text(
                   due == null
                       ? 'Due Date (optional)'

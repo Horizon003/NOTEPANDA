@@ -1,13 +1,19 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/media_upload.dart';
 import '../../../core/widgets/common.dart';
+import '../../viewer/document_bytes.dart';
+import '../data/office_import.dart';
 import '../data/pdf_studio_repository.dart';
 import '../data/studio_file_item.dart';
 import '../data/studio_pdf_engine.dart';
 import 'office_ui.dart';
+import 'pdf_password.dart';
+import 'project_editor_screen.dart';
 import 'rich_document_screen.dart';
 import 'studio_annotation_screen.dart';
 import 'studio_export_sheet.dart';
@@ -48,8 +54,15 @@ void openStudioTool(
   ),
 );
 
-void openStudioReader(BuildContext context, StudioFileItem file) =>
+void openStudioReader(BuildContext context, StudioFileItem file) {
+  if (file.isProject) {
+    openProjectEditor(context, slides: file.isPresentation, project: file);
+  } else if (file.internalFilePath.endsWith('.zip')) {
+    copyStudioFileToDevice(context, file);
+  } else {
     context.push('/pdf-studio/viewer/${file.id}');
+  }
+}
 
 /// Runs [task] behind a small non-dismissible progress dialog.
 Future<T?> _withProgress<T>(
@@ -58,9 +71,8 @@ Future<T?> _withProgress<T>(
   Future<T> Function() task,
 ) async {
   final navigator = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  final dialog = DialogRoute<void>(
     context: context,
-    useRootNavigator: true,
     barrierDismissible: false,
     builder: (c) => PopScope(
       canPop: false,
@@ -78,10 +90,92 @@ Future<T?> _withProgress<T>(
       ),
     ),
   );
+  navigator.push(dialog);
   try {
     return await task();
   } finally {
-    if (navigator.mounted) navigator.pop();
+    if (navigator.mounted && dialog.isActive) navigator.removeRoute(dialog);
+  }
+}
+
+/// Convert a supported Office package to a new, local, editable project.
+/// Decoding always happens before the user chooses to persist the copy.
+Future<void> editOfficeCopy(
+  BuildContext context,
+  WidgetRef ref,
+  StudioFileItem file,
+) async {
+  if (!file.isEditableOffice) return;
+  if (file.fileSizeBytes > 50 * 1024 * 1024) {
+    showHSnack(
+      context,
+      'Choose an Office file up to 50 MB to edit.',
+      error: true,
+    );
+    return;
+  }
+  final slides = file.isOfficePresentation;
+  try {
+    final result = await _withProgress(context, 'Reading document…', () async {
+      final source = (
+        bytes: await documentBytes(file.internalFilePath),
+        slides: slides,
+      );
+      return compute(importOfficeCopy, source);
+    });
+    if (result == null || !context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Edit a copy?'),
+        scrollable: true,
+        content: Text(
+          [
+            'Your original stays in Workspace. We’ll create an editable project with the supported content.',
+            slides
+                ? 'Fonts and layout may change. Master elements, animations and complex charts may be missing.'
+                : 'Fonts and page breaks may change. Comments, tracked changes and advanced fields may be missing.',
+            ...result.warnings,
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Create copy'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final repo = ref.read(pdfStudioHistoryProvider.notifier);
+    final copy = await _withProgress(
+      context,
+      'Saving copy…',
+      () => repo.saveGenerated(
+        result.data,
+        '${_baseName(file)} copy',
+        slides ? 'npslides' : 'npdoc',
+        pageCount: result.pages,
+      ),
+    );
+    if (copy == null) return;
+    if (context.mounted) {
+      await openProjectEditor(context, slides: slides, project: copy);
+    }
+  } on FormatException catch (e) {
+    if (context.mounted) showHSnack(context, e.message, error: true);
+  } catch (_) {
+    if (context.mounted) {
+      showHSnack(
+        context,
+        'Could not open an editable copy. Your original is safe.',
+        error: true,
+      );
+    }
   }
 }
 
@@ -124,15 +218,25 @@ Future<void> saveStudioFileAsJpeg(
 ) async {
   if (!isStudioPdf(file)) return copyStudioFileToDevice(context, file);
   try {
-    final zip = await _withProgress(
+    final repo = ProviderScope.containerOf(
       context,
-      'Preparing JPEG pages…',
-      () => StudioPdfEngine.pagesToImages(file.internalFilePath, 'jpg'),
-    );
-    if (zip == null || zip.isEmpty || !context.mounted) return;
+      listen: false,
+    ).read(pdfStudioHistoryProvider.notifier);
+    final zip = await _withProgress(context, 'Preparing JPEG pages…', () async {
+      final path = await StudioPdfEngine.pagesToImages(
+        file.internalFilePath,
+        'jpg',
+      );
+      return repo.saveToolResult(
+        path,
+        originalFileName: '${_baseName(file)}_pages.zip',
+        operationBadge: 'EXPORTED',
+      );
+    });
+    if (zip == null || !context.mounted) return;
     final ok = await MediaUpload.exportDocument(
-      zip,
-      '${_baseName(file)}_pages.zip',
+      zip.internalFilePath,
+      zip.displayName,
       'application/zip',
     );
     if (ok && context.mounted) showHSnack(context, 'JPEG pages saved');
@@ -165,7 +269,7 @@ Future<void> renameStudioFile(
   final name = await askOfficeText(
     context,
     title: 'Rename document',
-    initial: file.displayName,
+    initial: file.visibleTitle,
     label: 'Display name',
   );
   if (name != null && name.trim().isNotEmpty) {
@@ -185,6 +289,7 @@ Future<String?> askOfficeText(
     useRootNavigator: true,
     builder: (c) => AlertDialog(
       title: Text(title),
+      scrollable: true,
       content: TextField(
         controller: controller,
         autofocus: true,
@@ -237,68 +342,6 @@ Future<void> deleteStudioFile(
   }
 }
 
-Future<String?> _askPassword(BuildContext context) async {
-  final password = TextEditingController();
-  final confirm = TextEditingController();
-  final form = GlobalKey<FormState>();
-  final result = await showDialog<String>(
-    context: context,
-    useRootNavigator: true,
-    builder: (c) => AlertDialog(
-      title: const Text('Set password'),
-      content: Form(
-        key: form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: password,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Password'),
-              validator: (v) => (v?.length ?? 0) < 6
-                  ? 'Use at least 6 characters'
-                  : (v?.length ?? 0) > 128
-                  ? 'Use up to 128 characters'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: confirm,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Confirm password'),
-              validator: (v) =>
-                  v != password.text ? 'Passwords do not match' : null,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'A protected copy is saved. The password cannot be recovered.',
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (form.currentState!.validate()) Navigator.pop(c, password.text);
-          },
-          child: const Text('Protect'),
-        ),
-      ],
-    ),
-  );
-  password.dispose();
-  confirm.dispose();
-  return result;
-}
-
 /// Creates a processed copy (protected / compressed) and opens it.
 Future<void> _processedCopy(
   BuildContext context,
@@ -314,21 +357,25 @@ Future<void> _processedCopy(
   try {
     final item = await _withProgress(context, label, () async {
       final path = await run();
-      if (path.isEmpty) throw const FormatException('No output');
-      final copy = await notifier.importFile(
+      if (path == file.internalFilePath && badge == 'COMPRESSED') {
+        throw const FormatException(
+          'This PDF is already optimized. No smaller copy was produced.',
+        );
+      }
+      return notifier.saveToolResult(
         path,
         originalFileName: '${_baseName(file)} ($suffix).pdf',
-        sourceType: 'CREATED',
         operationBadge: badge,
+        protected: badge == 'PROTECTED',
+        expectedPages: file.pageCount > 0 ? file.pageCount : null,
       );
-      final pages = await StudioPdfEngine.pageCount(copy.internalFilePath);
-      if (pages > 0) await notifier.updatePageCount(copy.id, pages);
-      return copy;
     });
     if (item != null && context.mounted) {
       showHSnack(context, 'Saved “${item.displayName}”');
-      router.push('/pdf-studio/viewer/${item.id}');
+      if (badge != 'PROTECTED') router.push('/pdf-studio/viewer/${item.id}');
     }
+  } on FormatException catch (error) {
+    if (context.mounted) showHSnack(context, error.message);
   } catch (_) {
     if (context.mounted) {
       showHSnack(context, 'Could not finish. Please retry.', error: true);
@@ -341,7 +388,7 @@ Future<void> protectStudioFile(
   WidgetRef ref,
   StudioFileItem file,
 ) async {
-  final password = await _askPassword(context);
+  final password = await askPdfPassword(context);
   if (password == null || !context.mounted) return;
   await _processedCopy(
     context,
@@ -382,34 +429,34 @@ Future<void> showOfficeFileMore(
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       children: [
         OfficeSheetItem(
-          icon: Icons.cloud_download_outlined,
+          icon: Iconsax.cloud_change_copy,
           label: 'Copy to device',
           onTap: () => Navigator.pop(sheet, 'device'),
         ),
         OfficeSheetItem(
-          icon: Icons.cloud_upload_rounded,
-          label: 'Share',
+          icon: Iconsax.cloud_add_copy,
+          label: file.isProject ? 'Share project file' : 'Share',
           onTap: () => Navigator.pop(sheet, 'share'),
         ),
         const OfficeSheetDivider(),
         if (pdf) ...[
           OfficeSheetItem(
-            icon: Icons.picture_as_pdf_outlined,
+            icon: Iconsax.document_1_copy,
             label: 'Export PDF',
             onTap: () => Navigator.pop(sheet, 'export'),
           ),
           OfficeSheetItem(
-            icon: Icons.library_add_outlined,
+            icon: Iconsax.add_square_copy,
             label: 'Combine files',
             onTap: () => Navigator.pop(sheet, 'merge'),
           ),
           OfficeSheetItem(
-            icon: Icons.output_rounded,
+            icon: Iconsax.export_3_copy,
             label: 'Extract pages',
             onTap: () => Navigator.pop(sheet, 'extract'),
           ),
           OfficeSheetItem(
-            icon: Icons.lock_outline_rounded,
+            icon: Iconsax.lock_copy,
             label: 'Set password',
             onTap: () => Navigator.pop(sheet, 'password'),
           ),
@@ -419,43 +466,58 @@ Future<void> showOfficeFileMore(
             onTap: () => Navigator.pop(sheet, 'compress'),
           ),
           const OfficeSheetDivider(),
-        ] else
+        ] else if (!file.isProject)
           OfficeSheetItem(
-            icon: Icons.ios_share_rounded,
+            icon: Iconsax.share_copy,
             label: 'Export file',
             onTap: () => Navigator.pop(sheet, 'export'),
           ),
+        if (file.isEditableOffice)
+          OfficeSheetItem(
+            icon: Iconsax.receipt_edit_copy,
+            label: 'Edit a copy',
+            onTap: () => Navigator.pop(sheet, 'editOffice'),
+          ),
         OfficeSheetItem(
-          icon: Icons.chrome_reader_mode_outlined,
-          label: 'Open in reader',
+          icon: Iconsax.book_square_copy,
+          label: file.isProject
+              ? 'Edit project'
+              : file.internalFilePath.endsWith('.zip')
+              ? 'Save ZIP to device'
+              : 'Open in reader',
           onTap: () => Navigator.pop(sheet, 'open'),
         ),
         if (pdf) ...[
           OfficeSheetItem(
-            icon: Icons.draw_outlined,
+            icon: Iconsax.pen_tool_copy,
             label: 'Fill & Sign',
             onTap: () => Navigator.pop(sheet, 'sign'),
           ),
           OfficeSheetItem(
-            icon: Icons.edit_document,
+            icon: Iconsax.receipt_edit_copy,
             label: 'Modify scan',
             onTap: () => Navigator.pop(sheet, 'organize'),
           ),
         ],
         OfficeSheetItem(
-          icon: Icons.edit_rounded,
+          icon: Iconsax.copy_copy,
+          label: 'Duplicate',
+          onTap: () => Navigator.pop(sheet, 'duplicate'),
+        ),
+        OfficeSheetItem(
+          icon: Iconsax.edit_2_copy,
           label: 'Rename',
           onTap: () => Navigator.pop(sheet, 'rename'),
         ),
         OfficeSheetItem(
           icon: file.isStarred
-              ? Icons.star_rounded
+              ? Iconsax.star_copy
               : Icons.drive_file_move_outline,
           label: file.isStarred ? 'Remove from Starred' : 'Move to Starred',
           onTap: () => Navigator.pop(sheet, 'star'),
         ),
         OfficeSheetItem(
-          icon: Icons.delete_outline_rounded,
+          icon: Iconsax.trash_copy,
           label: 'Delete',
           destructive: true,
           onTap: () => Navigator.pop(sheet, 'delete'),
@@ -479,12 +541,25 @@ Future<void> showOfficeFileMore(
       await protectStudioFile(context, ref, file);
     case 'compress':
       await compressStudioFile(context, ref, file);
+    case 'editOffice':
+      await editOfficeCopy(context, ref, file);
     case 'open':
       openStudioReader(context, file);
     case 'sign':
       editStudioText(context, file);
     case 'organize':
       openStudioTool(context, StudioTool.organize, file);
+    case 'duplicate':
+      try {
+        final copy = await ref
+            .read(pdfStudioHistoryProvider.notifier)
+            .duplicate(file.id);
+        if (context.mounted) showHSnack(context, 'Saved ${copy.displayName}');
+      } catch (_) {
+        if (context.mounted) {
+          showHSnack(context, 'Could not duplicate this file.', error: true);
+        }
+      }
     case 'rename':
       await renameStudioFile(context, ref, file);
     case 'star':
@@ -506,33 +581,33 @@ Future<void> showOfficeToolsSheet(BuildContext context) async {
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       children: [
         OfficeSheetItem(
-          icon: Icons.document_scanner_outlined,
+          icon: Iconsax.scan_copy,
           label: 'Scan document',
           onTap: () => Navigator.pop(sheet, 'scan'),
         ),
         OfficeSheetItem(
-          icon: Icons.photo_library_outlined,
+          icon: Iconsax.gallery_edit_copy,
           label: 'Images to PDF',
           onTap: () => Navigator.pop(sheet, 'gallery'),
         ),
         OfficeSheetItem(
-          icon: Icons.folder_open_outlined,
+          icon: Iconsax.folder_open_copy,
           label: 'Open a file',
           onTap: () => Navigator.pop(sheet, 'open'),
         ),
         OfficeSheetItem(
-          icon: Icons.edit_note_rounded,
+          icon: Iconsax.edit_2_copy,
           label: 'Write a document',
           onTap: () => Navigator.pop(sheet, 'write'),
         ),
         const OfficeSheetDivider(),
         OfficeSheetItem(
-          icon: Icons.library_add_outlined,
+          icon: Iconsax.add_square_copy,
           label: 'Combine files',
           onTap: () => Navigator.pop(sheet, 'merge'),
         ),
         OfficeSheetItem(
-          icon: Icons.output_rounded,
+          icon: Iconsax.export_3_copy,
           label: 'Extract pages',
           onTap: () => Navigator.pop(sheet, 'extract'),
         ),
@@ -542,7 +617,7 @@ Future<void> showOfficeToolsSheet(BuildContext context) async {
           onTap: () => Navigator.pop(sheet, 'split'),
         ),
         OfficeSheetItem(
-          icon: Icons.view_module_outlined,
+          icon: Iconsax.element_3_copy,
           label: 'Organize pages',
           onTap: () => Navigator.pop(sheet, 'organize'),
         ),

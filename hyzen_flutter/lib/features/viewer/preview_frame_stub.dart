@@ -52,8 +52,24 @@ class _PreviewFrameState extends State<PreviewFrame> {
       ..setBackgroundColor(Colors.white)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageFinished: (_) async {
-            if (mounted && !_error) setState(() => _loaded = true);
+          onPageStarted: (_) {
+            if (!mounted) return;
+            setState(() {
+              _progress = 0;
+              _loaded = false;
+            });
+            _startTimeout();
+          },
+          onPageFinished: (url) async {
+            final page = Uri.tryParse(url);
+            final preview = Uri.parse(widget.url);
+            if (mounted && !_error) {
+              setState(() {
+                _loaded = page?.scheme == preview.scheme &&
+                    page?.host == preview.host &&
+                    page?.path == preview.path;
+              });
+            }
             await _c.runJavaScript("""
               (function() {
                 var m=document.querySelector('meta[name="viewport"]');
@@ -121,8 +137,11 @@ class _PreviewFrameState extends State<PreviewFrame> {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () {
-                  setState(() => _error = false);
-                  _progress = 0;
+                  setState(() {
+                    _loaded = false;
+                    _error = false;
+                    _progress = 0;
+                  });
                   _startTimeout();
                   _c.reload();
                 },

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../academics/data/drive_gateway.dart';
 import '../../core/errors/app_error.dart';
@@ -33,7 +34,10 @@ class _NativePreviewState extends State<NativePreview> {
   });
   @override
   Widget build(BuildContext context) => _onlinePreview
-      ? PreviewFrame(url: DriveLinks.previewUrl(widget.url), tools: widget.tools)
+      ? PreviewFrame(
+          url: DriveLinks.previewUrl(widget.url),
+          tools: widget.tools,
+        )
       : FutureBuilder<DocumentRequest>(
           future: _request,
           builder: (context, snapshot) {
@@ -45,7 +49,7 @@ class _NativePreviewState extends State<NativePreview> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.cloud_off_rounded, size: 40),
+                      const Icon(Iconsax.cloud_cross_copy, size: 40),
                       const SizedBox(height: 14),
                       Text(
                         error is FriendlyException
@@ -94,7 +98,10 @@ class _NativePreviewState extends State<NativePreview> {
               return const Center(child: CircularProgressIndicator());
             }
             if (data.publicFallback) {
-              return PreviewFrame(url: DriveLinks.previewUrl(widget.url), tools: widget.tools);
+              return PreviewFrame(
+                url: DriveLinks.previewUrl(widget.url),
+                tools: widget.tools,
+              );
             }
             if (data.mimeType != null && data.mimeType != 'application/pdf') {
               return FutureBuilder<DownloadedFile>(

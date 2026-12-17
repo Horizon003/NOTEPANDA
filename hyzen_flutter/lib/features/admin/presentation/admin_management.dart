@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import '../data/data_files.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -674,7 +676,7 @@ class _AdminFormState extends State<AdminForm> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.add_photo_alternate_outlined),
+                              : const Icon(Iconsax.gallery_add_copy),
                           label: const Text('Upload image'),
                         ),
                       if (f.type == 'image' &&
@@ -723,7 +725,7 @@ class AdminDocumentScreen extends ConsumerWidget {
             IconButton(
               tooltip: 'Section visibility',
               onPressed: () => context.push('/admin/sections'),
-              icon: const Icon(Icons.toggle_on_outlined),
+              icon: const Icon(Iconsax.toggle_on_copy),
             ),
         ],
       ),
@@ -775,7 +777,7 @@ class AdminDocumentScreen extends ConsumerWidget {
                           title:
                               '${initial[section == 'notice' ? 'title' : 'text'] ?? 'A message from NotePanda'}',
                           subtitle: '${initial['body'] ?? ''}',
-                          icon: Icons.campaign_rounded,
+                          icon: Iconsax.notification_bing_copy,
                         ),
                       )
                     : null,
@@ -830,7 +832,7 @@ class AdminDocumentScreen extends ConsumerWidget {
                       }),
                       message: 'Notification withdrawn',
                     ),
-                    icon: const Icon(Icons.visibility_off_outlined),
+                    icon: const Icon(Iconsax.eye_slash_copy),
                     label: const Text('Withdraw current notification'),
                   ),
                 ),
@@ -897,7 +899,7 @@ class _AdminListState extends ConsumerState<AdminListScreen> {
       if (mounted) await refreshContent(ref, [key]);
     }
 
-    await showModalBottomSheet<void>(
+    await showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -1007,7 +1009,7 @@ class _AdminListState extends ConsumerState<AdminListScreen> {
       appBar: HTopBar(title: sectionTitle(widget.section)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: editItem,
-        icon: const Icon(Icons.add_rounded),
+        icon: const Icon(Iconsax.add_copy),
         label: const Text('Add new'),
       ),
       body: a.when(
@@ -1076,7 +1078,7 @@ class _AdminListState extends ConsumerState<AdminListScreen> {
               if (list.isEmpty)
                 const SliverToBoxAdapter(
                   child: EmptyState(
-                    icon: Icons.inbox_outlined,
+                    icon: Iconsax.direct_inbox_copy,
                     title: 'Nothing here yet',
                     message: 'Add your first item with the button below.',
                   ),
@@ -1095,10 +1097,10 @@ class _AdminListState extends ConsumerState<AdminListScreen> {
                           children: [
                             IconBadge(
                               icon: widget.section == 'products'
-                                  ? Icons.inventory_2_outlined
+                                  ? Iconsax.box_copy
                                   : widget.section == 'blogs'
-                                  ? Icons.article_outlined
-                                  : Icons.person_outline_rounded,
+                                  ? Iconsax.note_text_copy
+                                  : Iconsax.user_copy,
                               color: HColors.primary,
                             ),
                             const Gap(12),
@@ -1201,7 +1203,7 @@ class _OrdersState extends ConsumerState<AdminOrdersScreen> {
   Future<void> detail(Map<String, dynamic> o) async {
     final tracking = TextEditingController(text: '${o['trackingId'] ?? ''}');
     var selected = '${o['status'] ?? 'Pending'}';
-    await showModalBottomSheet(
+    await showGlassSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -1291,7 +1293,7 @@ class _OrdersState extends ConsumerState<AdminOrdersScreen> {
                       mime: 'text/html',
                     );
                   }, message: 'Invoice exported'),
-                  icon: const Icon(Icons.receipt_long_outlined),
+                  icon: const Icon(Iconsax.receipt_item_copy),
                   label: const Text('Export invoice'),
                 ),
                 TextButton(
@@ -1343,7 +1345,7 @@ class _OrdersState extends ConsumerState<AdminOrdersScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.sync_rounded),
+                : const Icon(Iconsax.refresh_copy),
           ),
           IconButton(
             tooltip: 'Export orders CSV',
@@ -1356,7 +1358,7 @@ class _OrdersState extends ConsumerState<AdminOrdersScreen> {
                 mime: 'text/csv',
               );
             }),
-            icon: const Icon(Icons.download_rounded),
+            icon: const Icon(Iconsax.document_download_copy),
           ),
         ],
       ),
@@ -1400,13 +1402,13 @@ class _OrdersState extends ConsumerState<AdminOrdersScreen> {
                 const Gap(20),
                 if (list.isEmpty)
                   const EmptyState(
-                    icon: Icons.receipt_long_rounded,
+                    icon: Iconsax.receipt_item_copy,
                     title: 'No orders found',
                     message: 'Pull to import the website order inbox.',
                   ),
                 for (final o in list)
                   ResourceTile(
-                    icon: Icons.receipt_long_outlined,
+                    icon: Iconsax.receipt_item_copy,
                     color: HColors.primary,
                     eyebrow: '${o['status'] ?? ''}',
                     title: '${o['orderNumber'] ?? o['id']}',
@@ -1437,7 +1439,7 @@ class AdminMessagesScreen extends ConsumerWidget {
             onPressed: () => adminAction(context, ref, () async {
               await ref.read(adminRepositoryProvider).syncInboxes();
             }),
-            icon: const Icon(Icons.sync_rounded),
+            icon: const Icon(Iconsax.refresh_copy),
           ),
         ],
       ),
@@ -1453,7 +1455,7 @@ class AdminMessagesScreen extends ConsumerWidget {
           )..sort((a, b) => '${b['createdAt']}'.compareTo('${a['createdAt']}'));
           if (list.isEmpty) {
             return const EmptyState(
-              icon: Icons.mail_outline_rounded,
+              icon: Iconsax.sms_copy,
               title: 'Inbox is clear',
               message: 'Import messages with the sync button.',
             );
@@ -1465,13 +1467,13 @@ class AdminMessagesScreen extends ConsumerWidget {
               final m = list[i];
               return ResourceTile(
                 icon: m['read'] == true
-                    ? Icons.drafts_outlined
-                    : Icons.mark_email_unread_outlined,
+                    ? Iconsax.sms_copy
+                    : Iconsax.sms_notification_copy,
                 color: HColors.primary,
                 eyebrow: '${m['name']} · ${m['read'] == true ? 'Read' : 'New'}',
                 title: '${m['subject'] ?? 'Message'}',
                 subtitle: '${m['body'] ?? ''}',
-                onTap: () => showModalBottomSheet(
+                onTap: () => showGlassSheet(
                   context: context,
                   isScrollControlled: true,
                   useSafeArea: true,
@@ -1513,7 +1515,7 @@ class AdminMessagesScreen extends ConsumerWidget {
                             context,
                             'mailto:${m['email']}?subject=${Uri.encodeComponent('Re: ${m['subject'] ?? 'your message'}')}',
                           ),
-                          icon: const Icon(Icons.reply_rounded),
+                          icon: const Icon(Iconsax.message_copy),
                           label: const Text('Reply by email'),
                         ),
                         if ('${m['whatsapp'] ?? ''}'.isNotEmpty)
@@ -1604,7 +1606,7 @@ class AdminStatsScreen extends ConsumerWidget {
             title: money(revenue),
             subtitle:
                 'Revenue excluding cancelled, rejected and refunded orders',
-            icon: Icons.insights_rounded,
+            icon: Iconsax.chart_2_copy,
           ),
           const Gap(20),
           for (final pair in [
@@ -1620,7 +1622,7 @@ class AdminStatsScreen extends ConsumerWidget {
             ),
           ])
             ResourceTile(
-              icon: Icons.bar_chart_rounded,
+              icon: Iconsax.chart_2_copy,
               color: HColors.primary,
               title: pair.$1,
               subtitle: pair.$2,
@@ -1653,11 +1655,11 @@ class _ConnectionState extends ConsumerState<AdminConnectionScreen> {
           subtitle: ref.watch(firebaseReadyProvider)
               ? 'Account service connected'
               : 'Account service unavailable',
-          icon: Icons.cloud_done_outlined,
+          icon: Iconsax.cloud_change_copy,
         ),
         const Gap(20),
         ResourceTile(
-          icon: Icons.verified_user_outlined,
+          icon: Iconsax.security_safe_copy,
           color: HColors.primary,
           title: 'Administrator access',
           subtitle: ref.watch(isAdminProvider)
@@ -1666,7 +1668,7 @@ class _ConnectionState extends ConsumerState<AdminConnectionScreen> {
           trailing: const SizedBox.shrink(),
         ),
         const ResourceTile(
-          icon: Icons.photo_library_outlined,
+          icon: Iconsax.gallery_edit_copy,
           color: HColors.teal,
           title: 'Media storage',
           subtitle: 'Photo uploads use your website’s unsigned preset.',
@@ -1717,7 +1719,7 @@ class _DataState extends ConsumerState<AdminDataScreen> {
           eyebrow: 'Data tools',
           title: 'Keep your content organised.',
           subtitle: 'Export a backup before making large changes.',
-          icon: Icons.storage_rounded,
+          icon: Iconsax.driver_copy,
         ),
         const Gap(20),
         HButton(
@@ -1739,7 +1741,7 @@ class _DataState extends ConsumerState<AdminDataScreen> {
         ),
         const Gap(12),
         OutlinedButton.icon(
-          icon: const Icon(Icons.restore_rounded),
+          icon: const Icon(Iconsax.refresh_left_square_copy),
           label: const Text('Restore JSON backup'),
           onPressed: busy
               ? null
@@ -1797,7 +1799,7 @@ class _DataState extends ConsumerState<AdminDataScreen> {
         ),
         const Gap(20),
         ResourceTile(
-          icon: Icons.verified_user_outlined,
+          icon: Iconsax.security_safe_copy,
           color: HColors.teal,
           title: 'Professional verification',
           subtitle: 'Verify professional years for rankings',
@@ -1805,14 +1807,14 @@ class _DataState extends ConsumerState<AdminDataScreen> {
         ),
         const Gap(12),
         ResourceTile(
-          icon: Icons.upload_file_rounded,
+          icon: Iconsax.document_upload_copy,
           color: HColors.teal,
           title: 'Bulk academic import',
           subtitle: 'Preview rows before adding to your libraries',
           onTap: () => context.push('/admin/import'),
         ),
         ResourceTile(
-          icon: Icons.history_rounded,
+          icon: Iconsax.clock_copy,
           color: HColors.primary,
           title: 'Import history',
           onTap: () => context.push('/admin/manage/history'),
@@ -1840,7 +1842,7 @@ class AdminHistoryScreen extends ConsumerWidget {
           final l = asMapList(v);
           return l.isEmpty
               ? const EmptyState(
-                  icon: Icons.history_rounded,
+                  icon: Iconsax.clock_copy,
                   title: 'No imports yet',
                 )
               : ListView(
@@ -1848,7 +1850,7 @@ class AdminHistoryScreen extends ConsumerWidget {
                   children: [
                     for (final m in l)
                       ResourceTile(
-                        icon: Icons.upload_file_rounded,
+                        icon: Iconsax.document_upload_copy,
                         color: HColors.primary,
                         title:
                             '${m['added'] ?? m['importedRows'] ?? 0} added · ${m['skipped'] ?? 0} skipped',
@@ -1950,7 +1952,7 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
                 color: brandPalettes[selected]!.$2,
                 child: Row(
                   children: [
-                    const Icon(Icons.palette_outlined, color: Colors.white),
+                    const Icon(Iconsax.color_swatch_copy, color: Colors.white),
                     const Gap(12),
                     Expanded(
                       child: Text(
@@ -2044,7 +2046,7 @@ class _LecturesState extends ConsumerState<AdminLecturesScreen> {
     final depth = path.length;
     final key = depth == 3 ? 'title' : 'label';
     final initial = item ?? {'id': legacyUid('lecture'), 'published': true};
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
+    final result = await showGlassSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -2195,7 +2197,7 @@ class _LecturesState extends ConsumerState<AdminLecturesScreen> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: edit,
-          icon: const Icon(Icons.add),
+          icon: const Icon(Iconsax.add_copy),
           label: Text('Add ${labels[path.length]}'),
         ),
         body: a.when(
@@ -2228,14 +2230,14 @@ class _LecturesState extends ConsumerState<AdminLecturesScreen> {
                 const Gap(16),
                 if (list.isEmpty)
                   const EmptyState(
-                    icon: Icons.video_library_outlined,
+                    icon: Iconsax.video_play_copy,
                     title: 'No content yet',
                   ),
                 for (final node in list)
                   ResourceTile(
                     icon: path.length == 3
-                        ? Icons.play_circle_outline
-                        : Icons.folder_outlined,
+                        ? Iconsax.play_circle_copy
+                        : Iconsax.folder_copy,
                     color: HColors.primary,
                     eyebrow: node['published'] == false
                         ? 'Hidden'

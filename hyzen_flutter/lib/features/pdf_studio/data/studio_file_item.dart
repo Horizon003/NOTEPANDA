@@ -35,7 +35,22 @@ class StudioFileItem {
   final DateTime? lastOpenedAt;
   final String operationBadge;
 
+  bool get isOfficePresentation =>
+      internalFilePath.toLowerCase().endsWith('.pptx');
+  bool get isEditableOffice =>
+      isOfficePresentation || internalFilePath.toLowerCase().endsWith('.docx');
+  bool get isPresentation => internalFilePath.endsWith('.npslides');
+  bool get isProject => isPresentation || internalFilePath.endsWith('.npdoc');
+  String get visibleTitle => isProject
+      ? displayName.replaceFirst(
+          RegExp(r'\.np(doc|slides)$', caseSensitive: false),
+          '',
+        )
+      : displayName;
+
   StudioFileItem copyWith({
+    int? fileSizeBytes,
+    String? thumbnailPath,
     String? displayName,
     int? pageCount,
     bool? isStarred,
@@ -43,25 +58,24 @@ class StudioFileItem {
     int? lastOpenedPage,
     DateTime? lastOpenedAt,
     String? operationBadge,
-  }) =>
-      StudioFileItem(
-        id: id,
-        originalFileName: originalFileName,
-        displayName: displayName ?? this.displayName,
-        internalFilePath: internalFilePath,
-        editStateJsonPath: editStateJsonPath,
-        thumbnailPath: thumbnailPath,
-        sourceType: sourceType,
-        fileCategory: fileCategory,
-        fileSizeBytes: fileSizeBytes,
-        pageCount: pageCount ?? this.pageCount,
-        isStarred: isStarred ?? this.isStarred,
-        createdAt: createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-        lastOpenedPage: lastOpenedPage ?? this.lastOpenedPage,
-        lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
-        operationBadge: operationBadge ?? this.operationBadge,
-      );
+  }) => StudioFileItem(
+    id: id,
+    originalFileName: originalFileName,
+    displayName: displayName ?? this.displayName,
+    internalFilePath: internalFilePath,
+    editStateJsonPath: editStateJsonPath,
+    thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+    sourceType: sourceType,
+    fileCategory: fileCategory,
+    fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+    pageCount: pageCount ?? this.pageCount,
+    isStarred: isStarred ?? this.isStarred,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    lastOpenedPage: lastOpenedPage ?? this.lastOpenedPage,
+    lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+    operationBadge: operationBadge ?? this.operationBadge,
+  );
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -87,7 +101,10 @@ class StudioFileItem {
     final path = map['internal_file_path'];
     final created = DateTime.tryParse('${map['created_at']}');
     final updated = DateTime.tryParse('${map['updated_at']}');
-    if (id is! String || path is! String || created == null || updated == null) {
+    if (id is! String ||
+        path is! String ||
+        created == null ||
+        updated == null) {
       return null;
     }
     return StudioFileItem(

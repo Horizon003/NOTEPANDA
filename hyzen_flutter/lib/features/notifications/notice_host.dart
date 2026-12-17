@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -221,7 +222,7 @@ class _NoticeCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'Close notice',
                       onPressed: onClose,
-                      icon: const Icon(Icons.close_rounded, size: 20),
+                      icon: const Icon(Iconsax.close_circle_copy, size: 20),
                     ),
                   ],
                 ),

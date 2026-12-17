@@ -8,9 +8,6 @@ class HomeAtmosphere extends ConsumerWidget {
   final bool content;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(gradient: hPageGradient),
-      child: child,
-    );
+    return DecoratedBox(decoration: pageDecoration(context), child: child);
   }
 }

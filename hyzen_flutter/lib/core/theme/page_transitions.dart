@@ -9,10 +9,10 @@ class HyzenPageTransitions extends PageTransitionsBuilder {
   const HyzenPageTransitions();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 220);
+  Duration get transitionDuration => const Duration(milliseconds: 280);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 180);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 210);
 
   @override
   Widget buildTransitions<T>(
@@ -32,7 +32,7 @@ class HyzenPageTransitions extends PageTransitionsBuilder {
               opacity: eased,
               child: SlideTransition(
                 position: eased.drive(
-                  Tween(begin: const Offset(.02, 0), end: Offset.zero),
+                  Tween(begin: const Offset(.065, .008), end: Offset.zero),
                 ),
                 child: child,
               ),

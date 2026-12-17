@@ -1,19 +1,19 @@
+import 'panda_icon.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/content/data/content_providers.dart';
 import '../theme/tokens.dart';
-import 'polish_ui.dart';
 import 'soft_pill_bar.dart';
-import 'display_preferences.dart';
 
 enum DockDestination {
-  home('Home', '/home', 0, Icons.home_outlined),
-  study('Study', '/study', 1, Icons.grid_view_rounded),
-  office('Office Workspace', '/pdf-studio', 3, Icons.description_outlined),
-  shop('Shop', '/shop', 6, Icons.shopping_bag_outlined),
-  downloads('Downloads', '/downloads', 4, Icons.file_download_outlined);
+  home('Home', '/home', 0, Iconsax.home_2_copy),
+  study('Study', '/study', 1, Iconsax.element_3_copy),
+  office('Office Workspace', '/pdf-studio', 3, Iconsax.document_text_copy),
+  shop('Shop', '/shop', 6, Iconsax.bag_2_copy),
+  downloads('Downloads', '/downloads', 4, Iconsax.document_download_copy);
 
   const DockDestination(this.label, this.route, this.branchIndex, this.icon);
   final String label, route;
@@ -22,13 +22,13 @@ enum DockDestination {
   bool matches(String path) => path == route || path.startsWith('$route/');
 }
 
-/// Compact pill dock from the reference. Navigation stacks stay in the shell.
+/// Floating, expanding destination dock. Navigation stacks stay in the shell.
 class MainDock extends ConsumerWidget {
   const MainDock({super.key, required this.path, required this.onSelected});
   final String path;
   final ValueChanged<DockDestination> onSelected;
   static double height(BuildContext context) =>
-      (48 * UiDensity.of(context)).clamp(48.0, 56.0) + 12;
+      SoftPillBar.expandingHeight(context) + 12;
   static double contentInset(BuildContext context) =>
       height(context) +
       16 +
@@ -38,10 +38,19 @@ class MainDock extends ConsumerWidget {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
     }
-    final selected = DockDestination.values.indexWhere((d) => d.matches(path));
+    final shop = ref.watch(sectionEnabledProvider('shop'));
+    final destinations = DockDestination.values
+        .where((d) => shop || d != DockDestination.shop)
+        .toList();
+    final selected = destinations.indexWhere((d) => d.matches(path));
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      minimum: EdgeInsets.fromLTRB(
+        MediaQuery.sizeOf(context).width < 350 ? 8 : 16,
+        0,
+        MediaQuery.sizeOf(context).width < 350 ? 8 : 16,
+        10,
+      ),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
@@ -49,20 +58,26 @@ class MainDock extends ConsumerWidget {
           child: SoftPillBar(
             key: const ValueKey('main-dock'),
             selectedIndex: selected,
+            expandSelected: true,
             items: [
-              for (final d in DockDestination.values)
+              for (final d in destinations)
                 SoftPillItem(
+                  icon: PandaIcon(switch (d) {
+                    DockDestination.home => PandaMark.home,
+                    DockDestination.study => PandaMark.study,
+                    DockDestination.office => PandaMark.workspace,
+                    DockDestination.shop => PandaMark.shop,
+                    DockDestination.downloads => PandaMark.downloads,
+                  }),
+                  shortLabel: d == DockDestination.office ? 'Workspace' : null,
+                  onTap: () => onSelected(d),
                   key: ValueKey('dock-${d.name}'),
                   label: d.label,
-                  shortLabel: d == DockDestination.office ? 'Office' : null,
-                  icon: HAssetIcon(switch (d) {
-                    DockDestination.home => 'icon-home',
-                    DockDestination.study => 'action-notes',
-                    DockDestination.office => 'action-scan',
-                    DockDestination.shop => 'icon-shop',
-                    DockDestination.downloads => 'action-downloads',
-                  }, size: 24),
-                  onTap: () => onSelected(d),
+                  compactLabel: switch (d) {
+                    DockDestination.office => 'Office',
+                    DockDestination.downloads => 'Saved',
+                    _ => null,
+                  },
                 ),
             ],
           ),
@@ -101,7 +116,7 @@ Future<void> showStudyMenu(BuildContext context) {
             child: Padding(
               padding: EdgeInsets.only(
                 left: (MediaQuery.sizeOf(c).width * .16).clamp(12, 150),
-                bottom: 92,
+                bottom: MainDock.contentInset(c) + 6,
                 right: 16,
               ),
               child: StatefulBuilder(
@@ -128,7 +143,7 @@ Future<void> showStudyMenu(BuildContext context) {
                             if (settings.sectionEnabled('notes')) ...[
                               _StudyRow(
                                 'Notes',
-                                Icons.menu_book_rounded,
+                                Iconsax.book_1_copy,
                                 Theme.of(context).colorScheme.primary,
                                 () => setState(() => expanded = !expanded),
                                 expanded: expanded,
@@ -149,7 +164,7 @@ Future<void> showStudyMenu(BuildContext context) {
                                     children: [
                                       _StudyRow(
                                         'Regular',
-                                        Icons.description_outlined,
+                                        Iconsax.document_text_copy,
                                         t.colorScheme.onSurfaceVariant,
                                         () {
                                           Navigator.pop(c);
@@ -160,7 +175,7 @@ Future<void> showStudyMenu(BuildContext context) {
                                       if (settings.sectionEnabled('special'))
                                         _StudyRow(
                                           'Special',
-                                          Icons.auto_stories_outlined,
+                                          Iconsax.book_1_copy,
                                           t.colorScheme.onSurfaceVariant,
                                           () {
                                             Navigator.pop(c);
@@ -176,7 +191,7 @@ Future<void> showStudyMenu(BuildContext context) {
                             if (settings.sectionEnabled('mcqs'))
                               _StudyRow(
                                 'MCQs',
-                                Icons.quiz_rounded,
+                                Iconsax.task_square_copy,
                                 HColors.mcqs,
                                 () {
                                   Navigator.pop(c);
@@ -186,7 +201,7 @@ Future<void> showStudyMenu(BuildContext context) {
                             if (settings.sectionEnabled('papers'))
                               _StudyRow(
                                 'PPS',
-                                Icons.assignment_rounded,
+                                Iconsax.clipboard_text_copy,
                                 HColors.special,
                                 () {
                                   Navigator.pop(c);
@@ -245,8 +260,8 @@ class _StudyRow extends StatelessWidget {
           if (!small)
             Icon(
               expanded == true
-                  ? Icons.expand_more_rounded
-                  : Icons.chevron_right_rounded,
+                  ? Iconsax.arrow_down_1_copy
+                  : Iconsax.arrow_right_3_copy,
               size: 18,
             ),
         ],

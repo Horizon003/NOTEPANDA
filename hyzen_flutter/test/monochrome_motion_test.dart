@@ -5,7 +5,7 @@ import 'package:hyzen_pharmd/core/widgets/press_feedback.dart';
 import 'package:hyzen_pharmd/core/widgets/common.dart';
 
 void main() {
-  test('reference palette remains light and preserves readable contrast', () {
+  test('light and dark palettes preserve readable contrast', () {
     double contrast(Color a, Color b) {
       final light = a.computeLuminance();
       final dark = b.computeLuminance();
@@ -18,12 +18,12 @@ void main() {
       AppTheme.light().colorScheme,
     );
     expect(AppTheme.dark(Colors.blue).colorScheme, AppTheme.dark().colorScheme);
-    expect(AppTheme.dark().brightness, Brightness.light);
+    expect(AppTheme.dark().brightness, Brightness.dark);
     expect(AppTheme.light().textTheme.bodyMedium?.fontFamily, 'Outfit');
     for (final theme in [AppTheme.light(), AppTheme.dark()]) {
       final scheme = theme.colorScheme;
       for (final surface in [
-        const Color(0xFFFAFAFC),
+        scheme.surfaceContainerLowest,
         scheme.surface,
         scheme.surfaceContainer,
       ]) {

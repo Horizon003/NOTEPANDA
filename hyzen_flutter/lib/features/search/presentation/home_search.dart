@@ -1,10 +1,11 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../../app/providers.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
-import '../../../core/widgets/polish_ui.dart';
+
 import '../../../core/utils/links.dart';
 import '../../downloads/data/downloads_controller.dart';
 import '../../downloads/domain/download_record.dart';
@@ -52,9 +53,14 @@ class SearchScopePills extends StatelessWidget {
           label: Text(scope.label),
           selected: scope == value,
           onSelected: (_) => onChanged(scope),
-          selectedColor: HColors.ink,
+          showCheckmark: false,
+          padding: EdgeInsets.zero,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 11),
+          selectedColor: Theme.of(context).colorScheme.primary,
           labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: scope == value ? Colors.white : HColors.ink,
+            color: scope == value
+                ? Theme.of(context).colorScheme.onPrimary
+                : Theme.of(context).colorScheme.onSurface,
           ),
           checkmarkColor: Colors.white,
         ),
@@ -158,18 +164,24 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
             ),
             style: Theme.of(context).textTheme.bodyLarge,
             decoration: InputDecoration(
-              hintText: 'Search notes, books, lectures…',
+              hintText:
+                  MediaQuery.textScalerOf(context).scale(240) >
+                      MediaQuery.sizeOf(context).width - 80
+                  ? 'Search'
+                  : 'Search notes, books, lectures…',
               filled: true,
-              fillColor: const Color(0xF2FFFFFF),
+              fillColor: Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.surface
+                  : const Color(0xF2FFFFFF),
               prefixIcon: const Padding(
                 padding: EdgeInsets.all(12),
-                child: HAssetIcon('icon-search', size: 23),
+                child: Icon(Iconsax.search_normal_1_copy, size: 21),
               ),
               suffixIcon: _controller.text.isEmpty
                   ? null
                   : IconButton(
                       tooltip: 'Clear search',
-                      icon: const Icon(Icons.close_rounded, size: 18),
+                      icon: const Icon(Iconsax.close_circle_copy, size: 18),
                       onPressed: () {
                         _controller.clear();
                         _debounce?.cancel();
@@ -191,13 +203,20 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
             ),
           ),
         ),
-        if (_focus.hasFocus || searching) ...[
-          const SizedBox(height: 6),
-          SearchScopePills(
-            value: _scope,
-            onChanged: (scope) => setState(() => _scope = scope),
-          ),
-        ],
+        AnimatedSize(
+          duration: HMotion.duration(context, HMotion.medium),
+          alignment: Alignment.topCenter,
+          curve: HMotion.curve,
+          child: _focus.hasFocus || searching
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: SearchScopePills(
+                    value: _scope,
+                    onChanged: (scope) => setState(() => _scope = scope),
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
         if (searching) ...[
           if (hits.isEmpty)
             const Padding(
@@ -220,7 +239,7 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: const Icon(Icons.arrow_forward_rounded, size: 16),
+              trailing: const Icon(Iconsax.arrow_right_3_copy, size: 16),
               onTap: () => openSearchHit(context, hit),
             ),
           Align(

@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,7 +46,7 @@ class _BlogScreenState extends ConsumerState<BlogScreen> {
             children: [
               if (!enabled)
                 const EmptyState(
-                  icon: Icons.lock_rounded,
+                  icon: Iconsax.lock_copy,
                   title: 'Blog is temporarily unavailable',
                 )
               else ...[
@@ -62,13 +63,13 @@ class _BlogScreenState extends ConsumerState<BlogScreen> {
                   ),
                 if (posts.hasValue && list.isEmpty)
                   EmptyState(
-                    icon: Icons.article_outlined,
+                    icon: Iconsax.note_text_copy,
                     title: _query.isEmpty ? 'No articles yet' : 'No matches',
                     message: 'New articles will appear here.',
                   ),
                 for (final p in list)
                   ResourceTile(
-                    icon: Icons.article_rounded,
+                    icon: Iconsax.note_text_copy,
                     color: HColors.info,
                     title: p.title,
                     eyebrow: p.author,
@@ -104,7 +105,7 @@ class BlogPostScreen extends ConsumerWidget {
             children: [
               if (!ref.watch(sectionEnabledProvider('blog')))
                 const EmptyState(
-                  icon: Icons.lock_rounded,
+                  icon: Iconsax.lock_copy,
                   title: 'Blog is temporarily unavailable',
                 )
               else if (!async.hasValue && async.isLoading)
@@ -116,7 +117,7 @@ class BlogPostScreen extends ConsumerWidget {
                 )
               else if (post == null)
                 const EmptyState(
-                  icon: Icons.article_outlined,
+                  icon: Iconsax.note_text_copy,
                   title: 'Article unavailable',
                   message: 'It may have been moved or unpublished.',
                 )
@@ -174,7 +175,7 @@ IconData _socialIcon(String platform, String url) {
   if (p.contains('twitter') || p.contains('x.com')) {
     return FontAwesomeIcons.xTwitter;
   }
-  return Icons.language_rounded;
+  return Iconsax.global_copy;
 }
 
 class AboutScreen extends ConsumerWidget {
@@ -213,7 +214,7 @@ class AboutScreen extends ConsumerWidget {
             children: [
               if (!ref.watch(sectionEnabledProvider('about')))
                 const EmptyState(
-                  icon: Icons.lock_rounded,
+                  icon: Iconsax.lock_copy,
                   title: 'About is temporarily unavailable',
                 )
               else ...[
@@ -250,7 +251,7 @@ class AboutScreen extends ConsumerWidget {
                               child: owner != null && owner.photo.isNotEmpty
                                   ? NetImage(owner.photo, height: 78)
                                   : Icon(
-                                      Icons.person_rounded,
+                                      Iconsax.user_copy,
                                       size: 46,
                                       color: scheme.primary,
                                     ),
@@ -333,9 +334,9 @@ class AboutScreen extends ConsumerWidget {
                   ),
                 if (data != null) ...[
                   for (final section in [
-                    ('The story', data.about, Icons.auto_stories_outlined),
-                    ('Our vision', data.vision, Icons.visibility_outlined),
-                    ('Our mission', data.mission, Icons.school_outlined),
+                    ('The story', data.about, Iconsax.book_1_copy),
+                    ('Our vision', data.vision, Iconsax.eye_copy),
+                    ('Our mission', data.mission, Iconsax.teacher_copy),
                   ])
                     if (HtmlText.plain(section.$2).isNotEmpty) ...[
                       PanelBlock(
@@ -371,7 +372,7 @@ class AboutScreen extends ConsumerWidget {
                   const Gap(10),
                   for (final c in credits.skip(1))
                     ResourceTile(
-                      icon: Icons.person_outline_rounded,
+                      icon: Iconsax.user_copy,
                       color: scheme.primary,
                       title: c.name,
                       subtitle: c.designation,
@@ -484,14 +485,14 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             const Gap(HSpace.lg),
             if (settings.email.isNotEmpty)
               ResourceTile(
-                icon: Icons.email_outlined,
+                icon: Iconsax.sms_copy,
                 color: HColors.primary,
                 title: settings.email,
                 onTap: () => openLink(context, 'mailto:${settings.email}'),
               ),
             if (settings.whatsapp.isNotEmpty)
               ResourceTile(
-                icon: Icons.chat_outlined,
+                icon: Iconsax.message_copy,
                 color: HColors.teal,
                 title: 'WhatsApp',
                 onTap: () => openLink(context, whatsappUrl(settings.whatsapp)),
@@ -539,7 +540,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             const Gap(HSpace.lg),
             HButton(
               label: 'Send message',
-              icon: Icons.send_rounded,
+              icon: Iconsax.send_2_copy,
               loading: _busy,
               onPressed: _busy ? null : _send,
             ),

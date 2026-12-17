@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'display_preferences.dart';
 import 'dart:ui' as ui;
@@ -55,15 +56,33 @@ class HGlassButton extends StatelessWidget {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .65),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surface.withValues(alpha: .84),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: const Color(0xE6FFFFFF),
+                            color: Theme.of(context).colorScheme.outlineVariant,
                             width: 1.2,
                           ),
                         ),
                         alignment: Alignment.center,
-                        child: HAssetIcon(icon, size: 19),
+                        child: switch (icon) {
+                          'icon-search' => const Icon(
+                            Iconsax.search_normal_1_copy,
+                            size: 20,
+                          ),
+                          'icon-bell' => AnimatedSwitcher(
+                            duration: HMotion.duration(context),
+                            child: Icon(
+                              badge > 0
+                                  ? Iconsax.notification_bing_copy
+                                  : Iconsax.notification_copy,
+                              key: ValueKey(badge),
+                              size: 20,
+                            ),
+                          ),
+                          _ => HAssetIcon(icon, size: 19),
+                        },
                       ),
                     ),
                   ),
@@ -251,7 +270,7 @@ Future<void> showCardPreview(
                         IconButton(
                           tooltip: 'Close preview',
                           onPressed: () => Navigator.pop(dialog),
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const Icon(Iconsax.close_circle_copy),
                         ),
                       ],
                     ),

@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'support/workspace_motion.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_calendar.dart';
 import 'package:hyzen_pharmd/features/study_progress/reward_controller.dart';
 import 'package:hyzen_pharmd/core/widgets/workspace_icons.dart';
@@ -9,6 +11,8 @@ import 'package:hyzen_pharmd/core/widgets/ui_kit.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hyzen_pharmd/features/academics/presentation/library_screens.dart';
 import 'package:hyzen_pharmd/features/downloads/presentation/downloads_screen.dart';
+import 'package:hyzen_pharmd/features/pdf_studio/data/pdf_studio_repository.dart';
+import 'package:hyzen_pharmd/features/pdf_studio/presentation/office_ui.dart';
 import 'package:hyzen_pharmd/features/pdf_studio/presentation/scan_pdf_screen.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_progress_screen.dart';
 import 'dart:io';
@@ -72,6 +76,8 @@ void main() {
   late ProviderContainer container;
   late List<Map<String, dynamic>> fixtureTree;
   String? accountPhoto;
+  bool shopEnabled = true;
+  final catalog = <Map<String, dynamic>>[];
   var qaClock = DateTime(2026, 1, 1, 18);
   setUpAll(() async {
     final fonts = FontLoader('Outfit');
@@ -82,9 +88,16 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
+    final sax = FontLoader('packages/iconsax_flutter/FlutterIconsax')
+      ..addFont(
+        rootBundle.load('packages/iconsax_flutter/fonts/FlutterIconsax.ttf'),
+      );
+    await sax.load();
   });
   setUp(() async {
     accountPhoto = null;
+    shopEnabled = true;
+    catalog.clear();
     qaClock = DateTime(2026, 1, 1, 18);
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
@@ -150,7 +163,9 @@ void main() {
               value: key == 'pw_notes_tree'
                   ? tree
                   : key == 'pw_settings'
-                  ? {'shopComingSoon': false}
+                  ? {'shopComingSoon': false, 'shopEnabled': shopEnabled}
+                  : key == 'pw_products'
+                  ? catalog
                   : key == 'pw_announcement'
                   ? {'enabled': true, 'text': 'Test academic announcement'}
                   : key == 'pw_about'
@@ -197,6 +212,158 @@ void main() {
     container.read(routerProvider).go(path);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Hidden Shop keeps Downloads selected at its original route', (
+    tester,
+  ) async {
+    shopEnabled = false;
+    await open(tester, '/home');
+    expect(find.byKey(const ValueKey('dock-shop')), findsNothing);
+    final downloads = find.byKey(const ValueKey('dock-downloads'));
+    await tester.tap(downloads);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(downloads).properties.selected, isTrue);
+    expect(find.byType(DownloadsScreen), findsOneWidget);
+  });
+
+  testWidgets('Shop recovers from an empty query at large text sizes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    catalog.add({
+      'id': 'lab',
+      'name': 'Pharmacy lab notebook',
+      'category': 'Books',
+      'stockCount': 0,
+      'price': 1200,
+      'compareAtPrice': 1450,
+    });
+    await open(tester, '/shop');
+    expect(find.text('Pharmacy lab notebook'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'missing');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final reset = find.text('Reset search and filters');
+    await Scrollable.ensureVisible(tester.element(reset), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(find.text('Pharmacy lab notebook'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Dashboard opens the nearest upcoming event and rolls forward', (
+    tester,
+  ) async {
+    await open(tester, '/home');
+    for (final minutes in [12, -30, 1]) {
+      await container
+          .read(calendarProvider)
+          .put(
+            PlannerEvent(
+              id: 'class-$minutes',
+              title: 'Session $minutes',
+              at: qaClock.add(Duration(minutes: minutes)),
+              color: 0xFF624BA0,
+            ),
+          );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Session 1'), findsOneWidget);
+    expect(find.text('Session -30'), findsNothing);
+    qaClock = qaClock.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Session 12'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-next-event')));
+    await tester.pumpAndSettle();
+    expect(find.byType(StudyCalendarScreen), findsOneWidget);
+    expect(
+      GoRouterState.of(
+        tester.element(find.byType(StudyCalendarScreen)),
+      ).uri.queryParameters['date'],
+      calendarDay(qaClock),
+    );
+  });
+
+  testWidgets('Study resumes the last file and responds to cleared history', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => container
+          .read(recentProvider.notifier)
+          .touch(
+            const FileRef(
+              kind: LibraryKind.notes,
+              title: 'Insulin overview',
+              url: 'https://example.org/notes.pdf',
+            ),
+          ),
+    );
+    await open(tester, '/study');
+    expect(find.text('Continue reading'), findsOneWidget);
+    expect(find.text('Insulin overview'), findsOneWidget);
+    await tester.runAsync(
+      () => container.read(recentProvider.notifier).clear(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Continue reading'), findsNothing);
+    expect(find.text('Study library'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Search can broaden a zero-result scope without losing the query',
+    (tester) async {
+      await open(tester, '/search?q=Insulin&scope=downloads');
+      await tester.ensureVisible(find.text('Search all resources'));
+      await tester.tap(find.text('Search all resources'));
+      await tester.pumpAndSettle();
+      expect(find.text('Insulin Notes'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Insulin',
+      );
+      await tester.tap(find.byTooltip('Clear'));
+      await tester.pumpAndSettle();
+      expect(find.text('Browse categories'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Office resets both the document query and the selected filter', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => JsonBox(Boxes.pdfStudioHistory).put('file', {
+        'id': 'file',
+        'display_name': 'Medicinal chemistry.pdf',
+        'internal_file_path': '${temp.path}/chemistry.pdf',
+        'created_at': qaClock.toIso8601String(),
+        'updated_at': qaClock.toIso8601String(),
+      }),
+    );
+    await open(tester, '/pdf-studio');
+    await tester.ensureVisible(find.text('Starred'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Starred'));
+    await tester.enterText(find.byType(TextField).first, 'xyz');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final reset = find.text('Reset search and filters');
+    await Scrollable.ensureVisible(tester.element(reset), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      isEmpty,
+    );
+    expect(find.text('Medicinal chemistry.pdf'), findsOneWidget);
+  });
 
   testWidgets(
     'display sizes change, persist on rebuild, and reset to Android defaults',
@@ -258,6 +425,30 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Home prioritizes the name and short search hint at 200% text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, '/home');
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('home-greeting'))).data,
+      'Ali',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('home-search-input')))
+          .decoration
+          ?.hintText,
+      'Search',
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Home plan cards keep words intact at 320 and 360dp', (
     tester,
@@ -363,10 +554,10 @@ void main() {
   );
 
   testWidgets(
-    'Home, shared, and Office headers use the signed-in account photo',
+    'Home and shared account headers use the signed-in account photo',
     (tester) async {
       accountPhoto = 'https://example.org/avatar.png';
-      for (final route in ['/home', '/study', '/downloads', '/pdf-studio']) {
+      for (final route in ['/home', '/study', '/downloads']) {
         await open(tester, route);
         final avatars = tester.widgetList<ProfileAvatar>(
           find.byType(ProfileAvatar),
@@ -459,7 +650,7 @@ void main() {
     expect(homeGreeting(DateTime(2026, 1, 1, 17)), 'Good evening');
   });
   testWidgets(
-    'HOME-01 reference artwork, real date and personalized light-only header',
+    'HOME-01 reference artwork, real date and personalized header follows appearance',
     (tester) async {
       for (final mode in [ThemeMode.dark, ThemeMode.light]) {
         container.read(themeModeProvider.notifier).set(mode);
@@ -482,17 +673,27 @@ void main() {
         expect(find.text('About Hyzen'), findsNothing);
         expect(find.text('Contact us'), findsNothing);
         final search = find.byTooltip('Search academic resources');
-        expect(Theme.of(tester.element(search)).brightness, Brightness.light);
+        expect(
+          Theme.of(tester.element(search)).brightness,
+          mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
+        );
         expect(tester.takeException(), isNull);
       }
     },
   );
-  testWidgets('Light Home profile action preserves the light Account sheet', (
+  testWidgets('Avatar opens Profile and Settings returns to the same profile', (
     tester,
   ) async {
     container.read(themeModeProvider.notifier).set(ThemeMode.light);
     await open(tester, '/home');
     await tester.tap(find.byTooltip('Profile & settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.text('My orders'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(
@@ -880,8 +1081,22 @@ void main() {
         matching: find.byType(Material),
       );
       expect(
-        tester.widget<Material>(surface.first).color,
-        const Color(0xFFF0F0F2),
+        tester.widget<Material>(surface.first).shape,
+        isA<StadiumBorder>(),
+      );
+      expect(
+        find.descendant(of: dock, matching: find.text('Home')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dock, matching: find.text('Study')),
+        findsNothing,
+      );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('dock-home'))).width,
+        greaterThan(
+          tester.getSize(find.byKey(const ValueKey('dock-study'))).width,
+        ),
       );
     },
   );
@@ -1186,26 +1401,44 @@ void main() {
     },
   );
 
-  testWidgets(
-    'account remains light while preserving legacy theme preferences',
-    (tester) async {
-      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-        container.read(themeModeProvider.notifier).set(mode);
-        for (final path in ['/profile', '/profile/info', '/settings']) {
-          await open(tester, path);
-          final context = tester.element(find.byType(AccountPage));
-          expect(Theme.of(context).brightness, Brightness.light);
-          final cards = find.descendant(
-            of: find.byType(SettingsCard).first,
-            matching: find.byType(Material),
+  testWidgets('account surfaces follow the selected light or dark appearance', (
+    tester,
+  ) async {
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      container.read(themeModeProvider.notifier).set(mode);
+      for (final path in ['/profile', '/profile/info', '/settings']) {
+        await open(tester, path);
+        final context = tester.element(find.byType(AccountPage));
+        expect(
+          Theme.of(context).brightness,
+          mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
+        );
+        if (path == '/profile') {
+          expect(find.text('Focus this week'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.byType(SettingsCard),
+            160,
+            scrollable: find.byType(Scrollable).first,
           );
-          expect(tester.widget<Material>(cards.first).color, HColors.surface);
-          expect(prefs.getString('theme_mode'), mode.name);
-          expect(tester.takeException(), isNull);
         }
+        final cards = find.descendant(
+          of: find.byType(SettingsCard).first,
+          matching: find.byType(Material),
+        );
+        final raised = tester
+            .widget<SettingsCard>(find.byType(SettingsCard).first)
+            .raised;
+        expect(
+          tester.widget<Material>(cards.first).color,
+          mode == ThemeMode.dark
+              ? (raised ? AccountStyle.raised : AccountStyle.card)
+              : HColors.surface,
+        );
+        expect(prefs.getString('theme_mode'), mode.name);
+        expect(tester.takeException(), isNull);
       }
-    },
-  );
+    }
+  });
   testWidgets('narrow phone layouts and large text remain usable', (
     tester,
   ) async {
@@ -1730,10 +1963,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
     );
-    expect(
-      find.text('Thrilled to join\nyour learning\njourney!'),
-      findsOneWidget,
-    );
+    expect(find.text('Study at your\nown pace.'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -1809,7 +2039,7 @@ void main() {
         final showPassword = find.byTooltip('Show password');
         await tester.ensureVisible(showPassword);
         final eye = tester.widget<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.visibility_outlined),
+          find.widgetWithIcon(IconButton, Iconsax.eye_copy),
         );
         expect(eye.style!.side!.resolve({}), BorderSide.none);
         expect(eye.style!.backgroundColor!.resolve({}), Colors.transparent);
@@ -1845,16 +2075,30 @@ void main() {
           await open(tester, path);
           expect(
             find.byType(HyzenBanner),
-            (path == '/study/notes' || path == '/pdf-studio')
+            (path == '/study' ||
+                    path == '/study/notes' ||
+                    path == '/pdf-studio')
                 ? findsNothing
                 : findsOneWidget,
           );
           if (path == '/pdf-studio') {
-            expect(find.text('Gallery'), findsOneWidget);
-            expect(find.text('Your workspace'), findsOneWidget);
+            expect(find.text('Your Workspace'), findsOneWidget);
+            expect(find.text('Office Workspace'), findsNothing);
+            expect(
+              find.byKey(const ValueKey('workspace-tools')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(const ValueKey('workspace-files')),
+              findsOneWidget,
+            );
+            expect(find.byTooltip('Scan document'), findsOneWidget);
           }
           expect(find.byType(HomeAtmosphere), findsWidgets);
-          expect(find.byTooltip('Profile & settings'), findsOneWidget);
+          expect(
+            find.byTooltip('Profile & settings'),
+            path == '/pdf-studio' ? findsNothing : findsOneWidget,
+          );
           expect(tester.takeException(), isNull);
         }
       }
@@ -2191,6 +2435,169 @@ void main() {
           expect(tester.takeException(), isNull);
         }
       }
+    });
+  }
+  if (const bool.fromEnvironment('PANDA_WORKSPACE_QA')) {
+    testWidgets('Workspace review captures', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const samples = [
+        ('Community pharmacy access.npdoc', 'report', 1),
+        ('Pharmacology revision notes.pdf', null, 14),
+        ('Study Desk.npslides', 'startup', 10),
+        ('Peer study circles.docx', 'proposal', 1),
+        ('Clinical case review.pdf', null, 7),
+        ('Weekly revision plan.pdf', null, 3),
+      ];
+      Future<void> seed() async {
+        for (final (index, (name, cover, pages)) in samples.indexed) {
+          final ext = name.split('.').last;
+          final id = 'sample-$index';
+          await tester.runAsync(() async {
+            String? thumbnail;
+            if (cover != null) {
+              final preview = File('qa/workspace/exports/$cover-preview.png');
+              thumbnail = (await preview.copy(
+                '${temp.path}/${id}_preview.png',
+              )).path;
+            }
+            await JsonBox(Boxes.pdfStudioHistory).put(id, {
+              'id': id,
+              'display_name': name,
+              'file_category': ext == 'pdf' ? 'PDF' : 'DOC',
+              'internal_file_path': '${temp.path}/$id.$ext',
+              'thumbnail_path': thumbnail,
+              'is_starred': index == 2,
+              'page_count': pages,
+              'file_size_bytes': (index + 2) * 120312,
+              'created_at': qaClock
+                  .subtract(Duration(days: index))
+                  .toIso8601String(),
+              'updated_at': qaClock
+                  .subtract(Duration(days: index))
+                  .toIso8601String(),
+            });
+          });
+        }
+        container.invalidate(pdfStudioHistoryProvider);
+      }
+
+      Future<void> capture(String name) async {
+        await tester.pumpAndSettle();
+        // File reads, decoding, and the next image frame cross the test clock.
+        final decoded = find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is OfficeFileThumbnail && w.contain,
+          ),
+          matching: find.byWidgetPredicate(
+            (w) => w is RawImage && w.image != null,
+          ),
+        );
+        final waitForPreviews =
+            name == 'workspace-light' || name == 'workspace-dark';
+        for (var i = 0; i < (waitForPreviews ? 24 : 3); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 95)),
+          );
+          await tester.pumpAndSettle();
+          if (waitForPreviews && decoded.evaluate().length == 3) break;
+        }
+        if (waitForPreviews) expect(decoded, findsNWidgets(3));
+        await expectLater(
+          find.byKey(const ValueKey('qa-app')),
+          matchesGoldenFile('../qa/workspace/$name.png'),
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        container.read(themeModeProvider.notifier).set(mode);
+        await open(tester, '/pdf-studio');
+        await capture('workspace-empty-${mode.name}');
+      }
+      await seed();
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        container.read(themeModeProvider.notifier).set(mode);
+        await open(tester, '/pdf-studio');
+        await capture('workspace-${mode.name}');
+        if (mode == ThemeMode.light &&
+            const bool.fromEnvironment('PANDA_MOTION_QA')) {
+          try {
+            await recordWorkspaceMotion(tester);
+          } finally {
+            debugDisableShadows = true;
+          }
+          return;
+        }
+        for (final panel in ['tools', 'files']) {
+          await tester.tap(find.byKey(ValueKey('workspace-$panel')));
+          await capture('$panel-${mode.name}');
+          if (panel == 'tools') {
+            await tester.tap(find.text('Split PDF'));
+            await capture('sources-${mode.name}');
+            await tester.tap(find.text('From Workspace'));
+            await capture('select-pdf-${mode.name}');
+            expect(find.text('Study Desk.npslides'), findsNothing);
+            await tester.tapAt(const Offset(20, 20));
+          } else {
+            await tester.tap(find.byTooltip('Close'));
+          }
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Projects'));
+        await capture('projects-${mode.name}');
+        expect(find.text('Workspace files (2)'), findsOneWidget);
+        await tester.tap(find.text('All'));
+        await tester.pumpAndSettle();
+        for (final page in ['search', 'home', 'study', 'downloads', 'shop']) {
+          await open(tester, '/$page');
+          await capture('$page-${mode.name}');
+        }
+      }
+      container.read(themeModeProvider.notifier).set(ThemeMode.light);
+      await open(tester, '/pdf-studio');
+      for (final (label, size, scale) in [
+        ('landscape', const Size(844, 390), 1.0),
+        ('tablet', const Size(768, 1024), 1.0),
+        ('narrow', const Size(280, 844), 2.0),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await capture('workspace-$label');
+        final heading = find.text('Your Workspace');
+        final headingRect = tester.getRect(heading);
+        expect(
+          headingRect.bottom,
+          lessThan(
+            tester.getRect(find.byKey(const ValueKey('workspace-scan'))).top,
+          ),
+        );
+        if (label == 'narrow') {
+          expect(find.text('Tools'), findsOneWidget);
+          expect(find.text('Files'), findsOneWidget);
+          final scrollable = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+          await tester.pumpAndSettle();
+          final lastTitle = find.text('Weekly revision plan.pdf');
+          await tester.ensureVisible(lastTitle);
+          scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(lastTitle).bottom,
+            lessThan(
+              tester.getRect(find.byKey(const ValueKey('dock-home'))).top,
+            ),
+          );
+        }
+      }
+      debugDisableShadows = true;
     });
   }
   testWidgets('reference responsive matrix', (tester) async {

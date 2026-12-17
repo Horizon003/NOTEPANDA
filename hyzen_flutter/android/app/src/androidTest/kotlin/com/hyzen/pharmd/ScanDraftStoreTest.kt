@@ -90,6 +90,24 @@ class ScanDraftStoreTest {
         try { store.finishCapture(true); fail("Invalid image accepted") } catch (_: IllegalArgumentException) {}
         assertEquals(1, ScanDraftStore(context).recover().size)
     }
+    @Test fun scanPdfContainsAllTwentyEmbeddedPages() {
+        val source = File.createTempFile("scan_source_", ".jpg", context.cacheDir)
+        var output: File? = null
+        try {
+            image(source, Color.BLUE)
+            val original = source.readBytes()
+            output = File(StudioDocumentOps(context).imagesToPdf(List(20) { source.path }))
+            com.tom_roush.pdfbox.pdmodel.PDDocument.load(output).use { doc ->
+                assertEquals(20, doc.numberOfPages)
+                for (page in doc.pages) {
+                    assertTrue(page.hasContents())
+                    assertTrue(page.resources.xObjectNames.any { page.resources.isImageXObject(it) })
+                }
+            }
+            assertArrayEquals(original, source.readBytes())
+        } finally { source.delete(); output?.delete() }
+    }
+
     @Test fun multipageScanSavesAReadablePdfWithoutChangingImages() {
         val source = File.createTempFile("pages_", ".jpg", context.cacheDir)
         var output: String? = null

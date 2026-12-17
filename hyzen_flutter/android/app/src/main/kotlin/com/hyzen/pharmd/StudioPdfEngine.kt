@@ -1,14 +1,10 @@
 package com.hyzen.pharmd
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -20,7 +16,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import java.util.concurrent.Executors
 
-/** Local PDF operations. Pages are rasterized so input documents are never modified. */
+/** Dispatch PDF tools on a worker. Rasterize only for explicit flattened copies. */
 class StudioPdfEngine(private val activity: MainActivity, engine: FlutterEngine) {
     private val worker = Executors.newSingleThreadExecutor()
     private val documentOps = StudioDocumentOps(activity)
@@ -67,7 +63,8 @@ class StudioPdfEngine(private val activity: MainActivity, engine: FlutterEngine)
                             )
                             "renderPage" -> renderPage(
                                 call.argument<String>("path") ?: error("Missing PDF"),
-                                call.argument<Int>("index") ?: 0
+                                call.argument<Int>("index") ?: 0,
+                                (call.argument<Int>("maxDimension") ?: 1800).coerceIn(128, 1800)
                             )
                             "getEditState" -> stateFile(call.argument<String>("path") ?: error("Missing state")).readText()
                             "setEditState" -> {
@@ -149,7 +146,7 @@ class StudioPdfEngine(private val activity: MainActivity, engine: FlutterEngine)
                                 canvas.restore()
                                 @Suppress("UNCHECKED_CAST")
                                 val marks = spec["annotations"] as? List<Map<String, Any?>> ?: emptyList()
-                                paintAnnotations(canvas, marks, width.toFloat(), height.toFloat())
+                                StudioPdfMarks.paint(canvas, marks, width.toFloat(), height.toFloat())
                                 document.finishPage(target)
                             } finally { bitmap.recycle() }
                         }
@@ -296,12 +293,12 @@ class StudioPdfEngine(private val activity: MainActivity, engine: FlutterEngine)
         return target
     }
 
-    private fun renderPage(path: String, index: Int): Map<String, Any> {
+    private fun renderPage(path: String, index: Int, maxDimension: Int): Map<String, Any> {
         ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             PdfRenderer(fd).use { renderer ->
                 require(index in 0 until renderer.pageCount) { "Page out of range" }
                 renderer.openPage(index).use { page ->
-                    val factor = minOf(2f, 1800f / maxOf(page.width, page.height))
+                    val factor = minOf(2f, maxDimension.toFloat() / maxOf(page.width, page.height))
                     val bitmap = Bitmap.createBitmap(maxOf(1, (page.width * factor).toInt()),
                         maxOf(1, (page.height * factor).toInt()), Bitmap.Config.ARGB_8888)
                     try {
@@ -311,59 +308,6 @@ class StudioPdfEngine(private val activity: MainActivity, engine: FlutterEngine)
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
                         return mapOf("bytes" to output.toByteArray(), "width" to bitmap.width, "height" to bitmap.height)
                     } finally { bitmap.recycle() }
-                }
-            }
-        }
-    }
-
-    private fun paintAnnotations(canvas: Canvas, marks: List<Map<String, Any?>>, width: Float, height: Float) {
-        for (mark in marks.take(200)) {
-            val type = mark["tool"] as? String ?: continue
-            val raw = mark["points"] as? List<*> ?: continue
-            val points = raw.mapNotNull { pair ->
-                val values = pair as? List<*> ?: return@mapNotNull null
-                if (values.size != 2) return@mapNotNull null
-                val x = (values[0] as? Number)?.toFloat() ?: return@mapNotNull null
-                val y = (values[1] as? Number)?.toFloat() ?: return@mapNotNull null
-                if (!x.isFinite() || !y.isFinite()) return@mapNotNull null
-                (x.coerceIn(0f, 1f) * width) to (y.coerceIn(0f, 1f) * height)
-            }
-            if (points.isEmpty()) continue
-            val color = (mark["color"] as? Number)?.toInt() ?: Color.rgb(103, 49, 210)
-            val stroke = ((mark["stroke"] as? Number)?.toFloat() ?: 3f).coerceIn(1f, 32f)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = if (type == "highlight") (color and 0x00FFFFFF) or 0x66000000 else color
-                style = Paint.Style.STROKE
-                strokeWidth = if (type == "highlight") stroke * 5f else stroke
-                strokeCap = Paint.Cap.ROUND
-                strokeJoin = Paint.Join.ROUND
-            }
-            val first = points.first()
-            val last = points.last()
-            when (type) {
-                "ink", "highlight", "underline", "strike", "arrow" -> {
-                    val line = Path().apply {
-                        moveTo(first.first, first.second)
-                        points.drop(1).forEach { lineTo(it.first, it.second) }
-                    }
-                    canvas.drawPath(line, paint)
-                    if(type=="arrow") {
-                        val angle=kotlin.math.atan2(last.second-first.second,last.first-first.first)
-                        val head=maxOf(10f,stroke*4)
-                        canvas.drawLine(last.first,last.second,last.first-head*kotlin.math.cos(angle-.5f),last.second-head*kotlin.math.sin(angle-.5f),paint)
-                        canvas.drawLine(last.first,last.second,last.first-head*kotlin.math.cos(angle+.5f),last.second-head*kotlin.math.sin(angle+.5f),paint)
-                    }
-                }
-                "rectangle" -> canvas.drawRect(minOf(first.first, last.first), minOf(first.second, last.second),
-                    maxOf(first.first, last.first), maxOf(first.second, last.second), paint)
-                "circle" -> canvas.drawOval(RectF(minOf(first.first, last.first), minOf(first.second, last.second),
-                    maxOf(first.first, last.first), maxOf(first.second, last.second)), paint)
-                "text", "signature", "note" -> {
-                    val label = (mark["text"] as? String ?: "").take(90)
-                    paint.style = Paint.Style.FILL
-                    paint.textSize = if (type == "signature") 24f else 14f
-                    if (type == "signature") paint.typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-                    canvas.drawText(label, first.first, first.second + paint.textSize, paint)
                 }
             }
         }

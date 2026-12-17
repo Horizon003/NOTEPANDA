@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hyzen_pharmd/core/widgets/polish_ui.dart';
@@ -25,7 +26,7 @@ void main() {
       ),
     );
     final track = find.byKey(const ValueKey('onboarding-slide'));
-    final thumb = find.byIcon(Icons.arrow_forward_rounded);
+    final thumb = find.byIcon(Iconsax.arrow_right_3_copy);
     final start = tester.getCenter(thumb);
     final shortDrag = await tester.startGesture(start);
     await shortDrag.moveBy(const Offset(42, 0));

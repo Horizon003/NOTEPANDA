@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../../core/widgets/reward_art.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/polish_ui.dart';
@@ -41,7 +42,10 @@ class HomeScreen extends ConsumerWidget {
     final user = ref.watch(authStateProvider).valueOrNull;
     final name =
         profile?.firstName ?? user?.displayName?.split(' ').first ?? 'there';
-    final recent = ref.watch(recentProvider);
+    final settings = ref.watch(siteSettingsProvider);
+    final recent = ref
+        .watch(recentProvider)
+        .where((item) => settings.sectionEnabled(item.file.kind.sectionId));
     final slides = ref.watch(announcementSlidesProvider);
     final downloads = ref.watch(downloadsProvider).values;
     final saved = downloads.where((r) => r.isAvailableOffline).length;
@@ -58,7 +62,10 @@ class HomeScreen extends ConsumerWidget {
     ];
     return TabPage(
       title: 'Home',
-      headerExtent: 88 + MediaQuery.textScalerOf(context).scale(12),
+      headerExtent: (26 + MediaQuery.textScalerOf(context).scale(42)).clamp(
+        68.0,
+        200.0,
+      ),
       integratedHeader: true,
       header: _HomeHeader(
         name: name,
@@ -74,7 +81,7 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
-              HomeDashboardTop(year: profile?.professionalYear),
+              const HEntrance(child: HomeDashboardTop()),
               const SizedBox(height: 16),
               const HomeSearch(),
               const SizedBox(height: 12),
@@ -99,9 +106,9 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              const _PlanCards(),
+              const HEntrance(order: 2, child: _PlanCards()),
               const SizedBox(height: 14),
-              const _StudyStats(),
+              const HEntrance(order: 3, child: _StudyStats()),
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -124,7 +131,7 @@ class HomeScreen extends ConsumerWidget {
               ],
               if (recent.isNotEmpty) ...[
                 SectionHeader(
-                  title: 'Last lessons',
+                  title: 'Recently opened',
                   action: 'Clear',
                   onAction: () async {
                     if (await confirmDialog(
@@ -162,7 +169,7 @@ class _PlanCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final large = MediaQuery.textScalerOf(context).scale(22) > 22 * 1.3;
-    Widget planCard({required bool library}) {
+    Widget planCard({required bool library, bool paired = false}) {
       final title = library ? 'Study library' : 'Office workspace';
       final semantic = library ? 'Study Library' : 'Office Workspace';
       final route = library ? '/study' : '/pdf-studio';
@@ -175,9 +182,13 @@ class _PlanCards extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: library
-              ? [const Color(0xffffc47c), const Color(0xffffe4cf)]
-              : [const Color(0xffa9c9f4), const Color(0xffe0e8f9)],
+          colors: t.brightness == Brightness.dark
+              ? (library
+                    ? const [Color(0xff473429), Color(0xff352c2c)]
+                    : const [Color(0xff303b56), Color(0xff272c3b)])
+              : library
+              ? [const Color(0xffd9d1ff), const Color(0xffeee6fc)]
+              : [const Color(0xffc5e8df), const Color(0xffe7f5f1)],
         ),
         padding: const EdgeInsets.all(14),
         onTap: () => context.go(route),
@@ -194,69 +205,55 @@ class _PlanCards extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _PlanTag(library ? 'Learn' : 'Create'),
-            const SizedBox(height: 10),
             Text(
               title,
               style: t.textTheme.headlineSmall?.copyWith(
-                fontSize: 19,
+                fontSize: 17,
                 height: 1.18,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              library ? 'Notes, MCQs & past papers' : 'Scan · PDF · Documents',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              library
+                  ? 'Notes, MCQs & past papers'
+                  : 'Scan, edit & create PDFs',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
             ),
+            if (paired) const Spacer(),
             Align(
               alignment: Alignment.centerRight,
-              child: RewardArt(
-                library ? 0 : 1,
-                size: large
-                    ? 116
-                    : library
-                    ? 140
-                    : 112,
-              ),
+              child: HAssetIcon(library ? 'study-kit' : 'office-kit', size: 70),
             ),
           ],
         ),
       );
     }
 
-    Widget library() => planCard(library: true);
-    Widget office() => planCard(library: false);
-    Widget goals() => const _HomeQuickActions();
     return LayoutBuilder(
-      builder: (context, constraints) {
-        if (large || constraints.maxWidth < 340) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              library(),
-              const SizedBox(height: 10),
-              office(),
-              const SizedBox(height: 10),
-              goals(),
-            ],
-          );
-        }
-
-        // Reserve space for the three 48dp controls in the side column.
-        final rightWidth = (constraints.maxWidth * .45).clamp(156.0, 260.0);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (context, box) {
+        final stack =
+            large || box.maxWidth < MediaQuery.textScalerOf(context).scale(326);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: library()),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: rightWidth,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [office(), const SizedBox(height: 10), goals()],
+            if (stack) ...[
+              planCard(library: true),
+              const SizedBox(height: 12),
+              planCard(library: false),
+            ] else
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: planCard(library: true, paired: true)),
+                    const SizedBox(width: 12),
+                    Expanded(child: planCard(library: false, paired: true)),
+                  ],
+                ),
               ),
-            ),
+            const SizedBox(height: 12),
+            const _HomeQuickActions(),
           ],
         );
       },
@@ -264,69 +261,63 @@ class _PlanCards extends StatelessWidget {
   }
 }
 
-class _HomeQuickActions extends StatelessWidget {
+class _HomeQuickActions extends ConsumerWidget {
   const _HomeQuickActions();
   @override
-  Widget build(BuildContext context) => Material(
-    color: HColors.pink,
-    borderRadius: BorderRadius.circular(24),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notes = ref.watch(
+      sectionEnabledProvider(LibraryKind.notes.sectionId),
+    );
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          for (final action in const [
-            ('notes', 'Open notes', '/study/notes'),
-            ('scan', 'Scan a document', '/create-pdf?source=camera'),
-            ('downloads', 'Open downloads', '/downloads'),
+          for (final action in [
+            if (notes) ('notes', 'Open notes', 'Notes', '/study/notes'),
+            ('scan', 'Scan a document', 'Scan', '/create-pdf?source=camera'),
+            ('downloads', 'Open downloads', 'Downloads', '/downloads'),
           ])
-            IconButton(
-              key: ValueKey('home-action-${action.$1}'),
-              tooltip: action.$2,
-              onPressed: () => context.push(action.$3),
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                maximumSize: const Size(48, 48),
-                padding: const EdgeInsets.all(4),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
-              icon: Ink(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: Color(0xB3FFFFFF),
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: Image.asset(
-                    'assets/reference/action-${action.$1}.png',
-                    cacheWidth: 120,
-                    excludeFromSemantics: true,
+            Expanded(
+              child: Tooltip(
+                message: action.$2,
+                child: InkWell(
+                  key: ValueKey('home-action-${action.$1}'),
+                  onTap: () => context.push(action.$4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 2,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(switch (action.$1) {
+                          'notes' => Iconsax.note_text_copy,
+                          'scan' => Iconsax.scan_copy,
+                          _ => Iconsax.document_download_copy,
+                        }, size: 24),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            action.$3,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
         ],
       ),
-    ),
-  );
-}
-
-class _PlanTag extends StatelessWidget {
-  const _PlanTag(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .35),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      child: Text(text, style: const TextStyle(fontSize: 10)),
-    ),
-  );
+    );
+  }
 }
 
 class _StudyStats extends ConsumerWidget {
@@ -334,23 +325,24 @@ class _StudyStats extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(studyTrackerProvider);
-    final board = ref.watch(campusBoardProvider('week')).valueOrNull;
+    final streak = ref.watch(rewardProvider).streak;
+    final board = ref.watch(campusBoardProvider('semester')).valueOrNull;
     final entries = [
       (
-        '${ref.watch(rewardProvider).streak} days',
+        "$streak ${streak == 1 ? "day" : "days"}",
         'Streak',
         '/study-streak',
         'icon-streak',
       ),
       (
         '${p.weekSeconds ~/ 3600}h ${(p.weekSeconds ~/ 60) % 60}m',
-        'Time spent',
+        'This week',
         '/study-progress',
         'icon-time',
       ),
       (
         board?.mine?.rank == null ? '—' : '#${board!.mine!.rank}',
-        'Prof. Rank',
+        'Overall rank',
         '/campus-rank',
         'icon-rank',
       ),
@@ -374,7 +366,11 @@ class _StudyStats extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      HAssetIcon(e.$4, size: 30),
+                      Icon(switch (e.$4) {
+                        'icon-streak' => Iconsax.flash_copy,
+                        'icon-time' => Iconsax.timer_1_copy,
+                        _ => Iconsax.cup_copy,
+                      }, size: 24),
                       const SizedBox(height: 6),
                       Text(
                         e.$1,
@@ -440,113 +436,125 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
   @override
   Widget build(BuildContext context) {
     final reward = ref.watch(rewardProvider);
+    final theme = Theme.of(context);
+    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Stack(
-          alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
           children: [
-            Positioned(
-              top: 12,
-              left: 96,
-              right: 96,
-              child: Text(
-                'Hello, ${widget.name}',
-                key: const ValueKey('home-greeting'),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+            Tooltip(
+              message: 'Profile & settings',
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => showAccountMenu(context),
+                child: SizedBox.square(
+                  dimension: 48,
+                  child: Center(
+                    child: ProfileAvatar(
+                      photoUrl: widget.photoUrl,
+                      radius: 21,
+                      fallback: widget.name,
+                    ),
+                  ),
                 ),
               ),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                SizedBox(
-                  width: 88,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Tooltip(
-                        message: 'Profile & settings',
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => showAccountMenu(context),
-                          child: SizedBox.square(
-                            dimension: 48,
-                            child: Center(
-                              child: ProfileAvatar(
-                                photoUrl: widget.photoUrl,
-                                radius: 21,
-                                fallback: widget.name,
-                              ),
-                            ),
-                          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (large && MediaQuery.sizeOf(context).width < 480)
+                    Tooltip(
+                      message: widget.name,
+                      child: Text(
+                        widget.name,
+                        key: const ValueKey('home-greeting'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (reward.badges.isNotEmpty)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (final day in reward.badges.take(3))
-                              RewardArt(
-                                10 + rewardMilestones.indexOf(day),
-                                size: 16,
-                              ),
-                          ],
-                        ),
-                      if (showPoints)
-                        InkWell(
-                          onTap: () => setState(() => showPoints = false),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xfff4e3d8),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              'My Points ${reward.points}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
+                    )
+                  else
+                    Text(
+                      'Hello, ${widget.name}',
+                      key: const ValueKey('home-greeting'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.4,
+                      ),
+                    ),
+                  if (showPoints || reward.badges.isNotEmpty)
+                    Row(
+                      children: [
+                        if (showPoints)
+                          Flexible(
+                            child: InkWell(
+                              onTap: () => setState(() => showPoints = false),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
+                                child: TweenAnimationBuilder<int>(
+                                  tween: IntTween(begin: 0, end: reward.points),
+                                  duration: HMotion.duration(
+                                    context,
+                                    HMotion.slow,
+                                  ),
+                                  curve: HMotion.curve,
+                                  builder: (context, points, _) => Text(
+                                    'My Points $points',
+                                    semanticsLabel:
+                                        'My Points ${reward.points}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color:
+                                              theme.brightness ==
+                                                  Brightness.dark
+                                              ? theme.colorScheme.primary
+                                              : const Color(0xFF645989),
+                                        ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-                Row(
-                  children: [
-                    HGlassButton(
-                      icon: 'icon-search',
-                      label: 'Search academic resources',
-                      onTap: () => context.go('/search', extra: true),
+                        if (!large)
+                          for (final day in reward.badges.take(3))
+                            RewardArt(
+                              10 + rewardMilestones.indexOf(day),
+                              size: 18,
+                            ),
+                      ],
                     ),
-                    HGlassButton(
-                      icon: 'icon-bell',
-                      label: 'Notifications',
-                      badge: ref
-                          .watch(notificationsProvider)
-                          .where((m) => m['read'] != true)
-                          .length,
-                      onTap: () => context.push('/notifications'),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
+            ),
+            HGlassButton(
+              icon: 'icon-search',
+              label: 'Search academic resources',
+              onTap: () => context.go('/search', extra: true),
+            ),
+            HGlassButton(
+              icon: 'icon-bell',
+              label: 'Notifications',
+              badge: ref
+                  .watch(notificationsProvider)
+                  .where((m) => m['read'] != true)
+                  .length,
+              onTap: () => context.push('/notifications'),
             ),
           ],
         ),

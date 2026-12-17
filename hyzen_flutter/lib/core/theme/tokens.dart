@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 /// Semantic status colors and document annotation ink remain meaningful.
 class HColors {
   HColors._();
+  static const focusInk = Color(0xFF282444);
   // Brand
   static const primary = Color(0xFF18181B);
   static const primaryDeep = Color(0xFF121216);
@@ -22,9 +23,9 @@ class HColors {
   static const ink3 = Color(0xFF76767C);
 
   // Surfaces (light)
-  static const background = Color(0xFFFAFAFC);
+  static const background = Color(0xFFEEEFF5);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF1F1F4);
+  static const surfaceAlt = Color(0xFFE9E9F2);
   static const outline = Color(0xFFE7E7EB);
   static const outlineStrong = Color(0xFFC5C5CC);
 
@@ -46,12 +47,12 @@ class HColors {
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF171411);
-  static const darkSurface = Color(0xFF231F1B);
-  static const darkSurfaceAlt = Color(0xFF322B25);
-  static const darkInk = Color(0xFFF7EFE5);
-  static const darkInk2 = Color(0xFFC3B6A7);
-  static const darkPrimary = Color(0xFFE7D2BC);
+  static const darkBackground = Color(0xFF0F131D);
+  static const darkSurface = Color(0xFF1B2230);
+  static const darkSurfaceAlt = Color(0xFF252E40);
+  static const darkInk = Color(0xFFF4F6FF);
+  static const darkInk2 = Color(0xFFC1CBDE);
+  static const darkPrimary = Color(0xFFC4BCFF);
 
   /// Restrained module accents – used on small icon badges only.
   static const notes = Color(0xFF487866);
@@ -136,9 +137,14 @@ Color adaptiveAccent(BuildContext context, Color color) {
 const hPageGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFF0EBFA), Color(0xFFFFF4E9), Color(0xFFEBF5F5)],
+  colors: [Color(0xFFEDEAF6), Color(0xFFF0EFF4), Color(0xFFE8ECF3)],
   stops: [0, .48, 1],
 );
+BoxDecoration pageDecoration(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest)
+    : const BoxDecoration(gradient: hPageGradient);
+
 const hStudyGradient = LinearGradient(
   begin: Alignment.centerLeft,
   end: Alignment.bottomRight,
@@ -153,4 +159,18 @@ const hLessonGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
   colors: [Color(0xFFFCD9EA), Color(0xFFF8C5DF)],
+);
+
+/// Preserve the module hue without putting light text on a pastel background.
+Color studyTint(BuildContext context, Color tint) {
+  final scheme = Theme.of(context).colorScheme;
+  return scheme.brightness == Brightness.light
+      ? tint
+      : Color.alphaBlend(tint.withValues(alpha: .105), scheme.surface);
+}
+
+const darkStudyGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xff353259), Color(0xff203748)],
 );

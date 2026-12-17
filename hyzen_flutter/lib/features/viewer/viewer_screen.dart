@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -154,7 +155,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       return Scaffold(
         appBar: const HTopBar(title: 'Document'),
         body: EmptyState(
-          icon: Icons.description_outlined,
+          icon: Iconsax.document_text_copy,
           title: 'Nothing to show',
           action: HButton(
             label: 'Go home',
@@ -191,7 +192,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                 : downloading
                 ? 'Downloading…'
                 : 'Save offline',
-            ready ? Icons.offline_pin_rounded : Icons.download_rounded,
+            ready ? Iconsax.tick_circle_copy : Iconsax.document_download_copy,
             () {
               if (!ready && !downloading) _save(f);
             },
@@ -199,7 +200,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         if (downloading)
           ReaderAction(
             'Pause download',
-            Icons.pause_rounded,
+            Iconsax.pause_copy,
             () => ref
                 .read(downloadsProvider.notifier)
                 .cancel(DriveLinks.offlineKey(f.url)),
@@ -207,7 +208,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         if (ready) ...[
           ReaderAction(
             'Save As',
-            Icons.save_alt_rounded,
+            Iconsax.document_download_copy,
             () => MediaUpload.exportDocument(
               rec!.localPath!,
               _savedName(f, rec.localPath!),
@@ -216,39 +217,39 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           ),
           ReaderAction(
             'Read offline',
-            Icons.offline_pin_rounded,
+            Iconsax.tick_circle_copy,
             () => setState(() => _preferOnline = false),
           ),
         ],
         ReaderAction(
           'Pages view',
-          Icons.grid_view_rounded,
+          Iconsax.element_3_copy,
           () => _tools.run('pages', context),
         ),
         ReaderAction(
           'Search PDF',
-          Icons.search_rounded,
+          Iconsax.search_normal_1_copy,
           () => _tools.run('search', context),
         ),
         ReaderAction(
           'Zoom in',
-          Icons.zoom_in_rounded,
+          Iconsax.search_zoom_in_copy,
           () => _tools.run('in', context),
         ),
         ReaderAction(
           'Zoom out',
-          Icons.zoom_out_rounded,
+          Iconsax.search_zoom_out_copy,
           () => _tools.run('out', context),
         ),
         ReaderAction(
           'Open in browser',
-          Icons.open_in_new_rounded,
+          Iconsax.export_3_copy,
           () => openLink(context, f.url),
         ),
         if (ready && rec!.localPath!.toLowerCase().endsWith('.pdf')) ...[
           ReaderAction(
             'Edit a copy / PDF tools',
-            Icons.edit_outlined,
+            Iconsax.edit_2_copy,
             () => _editCopy(f, rec),
             group: 'File actions',
           ),
@@ -266,7 +267,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           ),
           ReaderAction(
             'Organize / rotate pages',
-            Icons.rotate_right_rounded,
+            Iconsax.rotate_right_copy,
             () => _editCopy(f, rec, StudioTool.organize),
             group: 'Quick edits',
           ),

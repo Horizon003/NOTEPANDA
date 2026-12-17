@@ -1,3 +1,6 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
+import 'workspace_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/utils/media_upload.dart';
 import '../../../core/widgets/soft_pill_bar.dart';
+import '../../../core/widgets/panda_icon.dart';
 import '../../../core/widgets/workspace_icons.dart';
 import '../../viewer/document_bytes.dart';
 import '../../viewer/document_flow.dart';
@@ -17,7 +21,7 @@ import 'scan_filter_sheet.dart';
 
 Future<void> showCreatePdf(BuildContext context) async {
   final router = GoRouter.of(context);
-  final source = await showModalBottomSheet<String>(
+  final source = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
@@ -30,13 +34,13 @@ Future<void> showCreatePdf(BuildContext context) async {
             Text('Create PDF', style: Theme.of(c).textTheme.titleLarge),
             const SizedBox(height: 12),
             ListTile(
-              leading: const Icon(Icons.camera_alt_rounded),
+              leading: const Icon(Iconsax.camera_copy),
               title: const Text('Scan with camera'),
               subtitle: const Text('Capture and add pages'),
               onTap: () => Navigator.pop(c, 'camera'),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const Icon(Iconsax.gallery_edit_copy),
               title: const Text('From gallery images'),
               subtitle: const Text('Select photos, arrange and save'),
               onTap: () => Navigator.pop(c, 'gallery'),
@@ -235,22 +239,14 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
     if (mounted && paths != null) setState(() => _pages = paths);
   });
   Future<void> _gallery() => _work(() async {
-    final files = await StudioPdfEngine.pickFiles();
-    final paths = files
-        .where(
-          (f) => RegExp(
-            r'\.(jpe?g|png|webp)$',
-            caseSensitive: false,
-          ).hasMatch(f.path),
-        )
-        .map((f) => f.path)
-        .toList();
-    if (files.isNotEmpty && paths.isEmpty) {
-      throw PlatformException(
-        code: 'images',
-        message: 'Choose JPG, PNG or WebP images.',
-      );
-    }
+    final files = await pickWorkspaceInputs(
+      context,
+      ref,
+      kind: StudioInput.image,
+      multiple: true,
+    );
+    if (!mounted) return;
+    final paths = [for (final file in files) file.internalFilePath];
     if (paths.isEmpty) return;
     final next = _android
         ? await _camera.invokeListMethod<String>('addImages', {'paths': paths})
@@ -292,23 +288,20 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
   });
   Future<void> _save() => _work(() async {
     if (_pages.isEmpty) return;
+    final count = _pages.length;
     final path = await StudioPdfEngine.imagesToPdf(_pages);
-    final count = await StudioPdfEngine.pageCount(path);
-    if (count != _pages.length) throw const FormatException('Incomplete PDF');
     final name = _cleanFileName(
       _name.text,
     ).replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
     final item = await ref
         .read(pdfStudioHistoryProvider.notifier)
-        .importFile(
+        .saveToolResult(
           path,
+          expectedPages: count,
           originalFileName: '${name.isEmpty ? 'Scanned notes' : name}.pdf',
           sourceType: 'IMAGE_SCAN',
           operationBadge: 'SCANNED',
         );
-    await ref
-        .read(pdfStudioHistoryProvider.notifier)
-        .updatePageCount(item.id, count);
     if (_android) await _camera.invokeMethod<bool>('clear');
     if (mounted) {
       // The PDF is durable now. Do not let a cancelled/failed share reuse pages
@@ -319,7 +312,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
         _crop = false;
         _busy = false;
       });
-      final action = await showModalBottomSheet<String>(
+      final action = await showGlassSheet<String>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -334,7 +327,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
               children: [
                 ListTile(
                   leading: const Icon(
-                    Icons.check_circle_rounded,
+                    Iconsax.tick_circle_copy,
                     color: Colors.green,
                   ),
                   title: Text('Saved ${item.displayName}'),
@@ -343,17 +336,17 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.menu_book_rounded),
+                  leading: const Icon(Iconsax.book_1_copy),
                   title: const Text('Open PDF'),
                   onTap: () => Navigator.pop(sheet, 'open'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.ios_share_rounded),
+                  leading: const Icon(Iconsax.share_copy),
                   title: const Text('Share PDF'),
                   onTap: () => Navigator.pop(sheet, 'share'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.save_alt_rounded),
+                  leading: const Icon(Iconsax.document_download_copy),
                   title: const Text('Save a copy to device'),
                   onTap: () => Navigator.pop(sheet, 'locate'),
                 ),
@@ -539,29 +532,29 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
         children: [
           if (_android)
             OfficeSheetItem(
-              icon: Icons.cameraswitch_outlined,
+              icon: Iconsax.camera_copy,
               label: 'Retake page',
               onTap: () => Navigator.pop(sheet, 'retake'),
             ),
           if (i > 0)
             OfficeSheetItem(
-              icon: Icons.arrow_back_rounded,
+              icon: Iconsax.arrow_left_2_copy,
               label: 'Move page earlier',
               onTap: () => Navigator.pop(sheet, 'left'),
             ),
           if (i + 1 < _pages.length)
             OfficeSheetItem(
-              icon: Icons.arrow_forward_rounded,
+              icon: Iconsax.arrow_right_3_copy,
               label: 'Move page later',
               onTap: () => Navigator.pop(sheet, 'right'),
             ),
           OfficeSheetItem(
-            icon: Icons.rotate_right_rounded,
+            icon: Iconsax.rotate_right_copy,
             label: 'Rotate page',
             onTap: () => Navigator.pop(sheet, 'rotate'),
           ),
           OfficeSheetItem(
-            icon: Icons.delete_outline_rounded,
+            icon: Iconsax.trash_copy,
             label: 'Delete page ${i + 1}',
             destructive: true,
             onTap: () => Navigator.pop(sheet, 'delete'),
@@ -591,7 +584,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
     if (_busy || _pages.isEmpty) return;
     if (_crop && !await _applyCrop()) return;
     if (!mounted) return;
-    final name = await showModalBottomSheet<String>(
+    final name = await showGlassSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -663,12 +656,12 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
               FilledButton.icon(
                 key: const ValueKey('scan-more'),
                 onPressed: _busy ? null : (_android ? _scan : _gallery),
-                icon: const WorkspaceIcon(WorkspaceGlyph.scan, size: 24),
+                icon: const PandaIcon(PandaMark.scan),
                 label: Text(_android ? 'Scan' : 'Add images'),
               ),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _gallery,
-                icon: const WorkspaceIcon(WorkspaceGlyph.gallery, size: 24),
+                icon: const PandaIcon(PandaMark.images),
                 label: const Text('Gallery'),
               ),
             ],
@@ -690,27 +683,27 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
     final tools = [
       SoftPillItem(
         label: 'Crop',
-        icon: const WorkspaceIcon(WorkspaceGlyph.crop, size: 26),
+        icon: const PandaIcon(PandaMark.crop, size: 22),
         onTap: idle && _android ? _toggleCrop : null,
       ),
       SoftPillItem(
         label: 'Rotate',
-        icon: const ControlIcon(ControlGlyph.rotate, size: 26),
+        icon: const PandaIcon(PandaMark.rotate, size: 22),
         onTap: idle && !_crop && _android ? () => _rotate(_pages[sel]) : null,
       ),
       SoftPillItem(
         label: 'Filters',
-        icon: const WorkspaceIcon(WorkspaceGlyph.settings, size: 26),
+        icon: const PandaIcon(PandaMark.filters, size: 22),
         onTap: idle && !_crop && _android ? _filters : null,
       ),
       SoftPillItem(
         label: 'Annotate',
-        icon: const WorkspaceIcon(WorkspaceGlyph.edit, size: 26),
+        icon: const PandaIcon(PandaMark.annotate, size: 22),
         onTap: idle && !_crop && _android ? _annotate : null,
       ),
       SoftPillItem(
         label: 'Delete',
-        icon: const ControlIcon(ControlGlyph.delete, size: 26),
+        icon: const PandaIcon(PandaMark.trash, size: 22),
         onTap: idle && !_crop
             ? () => _replace([..._pages]..removeAt(sel))
             : null,
@@ -722,9 +715,10 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF0EBFA),
+        backgroundColor: OfficeColors.page(context),
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFFF4E9),
+          backgroundColor: OfficeColors.sheet(context),
+          foregroundColor: OfficeColors.ink(context),
           title: Text(
             _crop ? 'Adjust corners' : 'Review scan',
             maxLines: 1,
@@ -733,7 +727,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
           leading: IconButton(
             tooltip: 'Back',
             onPressed: _busy ? null : _back,
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const PandaIcon(PandaMark.back),
           ),
           actions: [
             if (MediaQuery.sizeOf(context).width < 360 ||
@@ -741,13 +735,13 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
               IconButton(
                 tooltip: 'Add Images',
                 onPressed: _busy || _crop ? null : _gallery,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
+                icon: const PandaIcon(PandaMark.images),
               ),
               IconButton(
                 key: const ValueKey('save-scan-pdf'),
                 tooltip: 'Save PDF',
                 onPressed: _busy || !has ? null : _finish,
-                icon: const Icon(Icons.save_outlined),
+                icon: const PandaIcon(PandaMark.save),
               ),
             ] else ...[
               TextButton(
@@ -766,12 +760,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
           children: [
             SizedBox(
               height: 2,
-              child: _busy
-                  ? const LinearProgressIndicator(
-                      minHeight: 2,
-                      color: OfficeColors.blue,
-                    )
-                  : null,
+              child: _busy ? const LinearProgressIndicator(minHeight: 2) : null,
             ),
             if (_error != null)
               Padding(
@@ -788,7 +777,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                     if (_android)
                       TextButton.icon(
                         onPressed: _busy ? null : _capture,
-                        icon: const Icon(Icons.camera_alt_outlined),
+                        icon: const PandaIcon(PandaMark.scan),
                         label: const Text('Use basic camera'),
                       ),
                   ],
@@ -829,7 +818,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                 padding: const EdgeInsets.only(bottom: 14),
                 child: ScanPill(
                   label: 'Auto detect',
-                  icon: Icons.grid_on_rounded,
+                  icon: Iconsax.grid_1_copy,
                   onTap: _busy || !_android ? null : _autoDetect,
                 ),
               ),
@@ -933,8 +922,8 @@ class _ScanPageImageState extends State<ScanPageImage> {
             s.data!,
             cacheWidth: 180,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined),
+            errorBuilder: (_, __, ___) => const Icon(Iconsax.gallery_copy),
           )
-        : const Icon(Icons.image_outlined),
+        : const Icon(Iconsax.gallery_copy),
   );
 }

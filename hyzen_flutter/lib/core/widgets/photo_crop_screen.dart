@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -98,7 +99,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
         SafeArea(
           child: TextButton.icon(
             onPressed: () => _transform.value = Matrix4.identity(),
-            icon: const Icon(Icons.restart_alt),
+            icon: const Icon(Iconsax.refresh_left_square_copy),
             label: const Text('Reset crop'),
           ),
         ),

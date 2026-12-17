@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/refinement_art.dart';
 import '../../../core/utils/links.dart';
@@ -87,7 +88,7 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel> {
                   IconButton(
                     tooltip: 'Previous announcement',
                     onPressed: () => move(-1),
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const Icon(Iconsax.arrow_left_2_copy),
                   ),
                   Expanded(
                     child: Text(
@@ -100,7 +101,7 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel> {
                   IconButton(
                     tooltip: 'Next announcement',
                     onPressed: () => move(1),
-                    icon: const Icon(Icons.chevron_right),
+                    icon: const Icon(Iconsax.arrow_right_3_copy),
                   ),
                 ],
               ),

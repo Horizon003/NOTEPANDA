@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,18 +26,23 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   LibraryKind? _kind;
   String _q = '';
+  int _searchGeneration = 0;
   _Sort _sort = _Sort.newest;
 
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(downloadsProvider).values.toList();
-    final opened = ref
-        .watch(externalHistoryProvider)
+    final external = ref.watch(externalHistoryProvider);
+    final opened = external
         .where(
           (item) =>
-              _q.isEmpty || item.title.toLowerCase().contains(_q.toLowerCase()),
+              _kind == null &&
+              (_q.isEmpty ||
+                  item.title.toLowerCase().contains(_q.toLowerCase())),
         )
         .toList();
+    final saved = all.where((r) => r.isReady).length;
+    final empty = all.isEmpty && external.isEmpty;
     final used = all.where((r) => r.isReady).fold(0, (s, r) => s + r.sizeBytes);
     var list = all
         .where(
@@ -62,17 +68,18 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       title: 'Downloads',
       subtitle: 'Read anywhere, even offline',
       actions: [
-        PopupMenuButton<_Sort>(
-          tooltip: 'Sort',
-          icon: const Icon(Icons.sort_rounded),
-          initialValue: _sort,
-          onSelected: (s) => setState(() => _sort = s),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: _Sort.newest, child: Text('Newest first')),
-            PopupMenuItem(value: _Sort.name, child: Text('Name A\u2013Z')),
-            PopupMenuItem(value: _Sort.size, child: Text('Largest first')),
-          ],
-        ),
+        if (all.length > 1)
+          PopupMenuButton<_Sort>(
+            tooltip: 'Sort',
+            icon: const Icon(Iconsax.sort_copy),
+            initialValue: _sort,
+            onSelected: (s) => setState(() => _sort = s),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: _Sort.newest, child: Text('Newest first')),
+              PopupMenuItem(value: _Sort.name, child: Text('Name A\u2013Z')),
+              PopupMenuItem(value: _Sort.size, child: Text('Largest first')),
+            ],
+          ),
       ],
       slivers: [
         SliverPadding(
@@ -82,7 +89,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               HyzenBanner(
                 title: 'Your offline library',
                 subtitle:
-                    '${all.where((r) => r.isReady).length} saved files · ${formatBytes(used)}',
+                    "$saved saved ${saved == 1 ? "file" : "files"} · ${formatBytes(used)}",
                 art: 'downloads',
               ),
               const SizedBox(height: 10),
@@ -92,31 +99,35 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   style: t.textTheme.bodySmall,
                 ),
               const Gap(HSpace.md),
-              HSearchField(
-                hint: 'Search downloads',
-                onChanged: (v) => setState(() => _q = v),
-              ),
-              const Gap(HSpace.sm),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final k in [null, ...LibraryKind.values])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(k == null ? 'All' : k.shortTitle),
-                          selected: _kind == k,
-                          onSelected: (_) => setState(() => _kind = k),
-                        ),
-                      ),
-                  ],
+              if (!empty) ...[
+                HSearchField(
+                  key: ValueKey(_searchGeneration),
+                  hint: 'Search downloads',
+                  onChanged: (v) => setState(() => _q = v),
                 ),
-              ),
-              const Gap(HSpace.md),
-              if (list.isEmpty && all.isEmpty) ...[
+                const Gap(HSpace.sm),
+                if (all.isNotEmpty)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final k in [null, ...LibraryKind.values])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(k == null ? 'All' : k.shortTitle),
+                              selected: _kind == k,
+                              onSelected: (_) => setState(() => _kind = k),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                const Gap(HSpace.md),
+              ],
+              if (empty) ...[
                 EmptyState(
-                  icon: Icons.cloud_download_outlined,
+                  icon: Iconsax.cloud_change_copy,
                   title: 'No downloads yet',
                   message: 'Open any file and tap “Save offline”.',
                   action: HButton(
@@ -125,10 +136,19 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   ),
                 ),
               ],
-              if (list.isEmpty && all.isNotEmpty)
+              if (list.isEmpty && opened.isEmpty && !empty)
                 EmptyState(
-                  icon: Icons.cloud_download_outlined,
+                  icon: Iconsax.cloud_change_copy,
                   title: 'No matches',
+                  action: TextButton.icon(
+                    icon: const Icon(Iconsax.refresh_left_square_copy),
+                    label: const Text('Reset search and filters'),
+                    onPressed: () => setState(() {
+                      _q = '';
+                      _kind = null;
+                      _searchGeneration++;
+                    }),
+                  ),
                 ),
               for (final r in list) _DownloadRow(r: r),
               if (opened.isNotEmpty) ...[
@@ -141,7 +161,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 const Gap(HSpace.sm),
                 for (final item in opened)
                   ResourceTile(
-                    icon: Icons.picture_as_pdf_outlined,
+                    icon: Iconsax.document_1_copy,
                     color: t.colorScheme.primary,
                     title: item.title,
                     subtitle:
@@ -158,7 +178,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     },
                     trailing: IconButton(
                       tooltip: 'Delete imported file',
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Iconsax.trash_copy),
                       onPressed: () async {
                         if (await confirmDialog(
                           context,
@@ -192,7 +212,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       await ref.read(downloadsProvider.notifier).removeAll();
                     }
                   },
-                  icon: const Icon(Icons.delete_sweep_rounded),
+                  icon: const Icon(Iconsax.trash_copy),
                   label: Text(
                     'Delete all local copies',
                     style: t.textTheme.labelLarge?.copyWith(
@@ -221,7 +241,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.history_rounded),
+                  icon: const Icon(Iconsax.clock_copy),
                   label: const Text('Clear reader history'),
                 ),
             ],
@@ -293,7 +313,7 @@ class _DownloadRow extends ConsumerWidget {
           : resume,
       trailing: PopupMenuButton<String>(
         tooltip: 'Download options',
-        icon: const Icon(Icons.more_vert_rounded),
+        icon: const Icon(Iconsax.more_circle_copy),
         itemBuilder: (_) => [
           if (downloading)
             const PopupMenuItem(value: 'pause', child: Text('Pause')),

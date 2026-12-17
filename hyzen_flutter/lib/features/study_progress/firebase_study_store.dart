@@ -120,8 +120,11 @@ class FirebaseStudyStore {
             controller.add({});
             final m = snapshot.data();
             if (!eligible(m)) return;
-            final period = topic.replaceFirst('rank:', ''),
-                day = epochDay(_now);
+            final parts = topic.split(':');
+            final count = parts.length > 2
+                ? int.tryParse(parts.last) ?? 30
+                : 30;
+            final period = parts[1], day = epochDay(_now);
             Query<Map<String, dynamic>> query = db
                 .collection('professionalRanks')
                 .where('rankScope', isEqualTo: 'overall')
@@ -136,11 +139,14 @@ class FirebaseStudyStore {
               );
             }
             rankSubscription = query
-                .where('${prefix}Points', isGreaterThan: 0)
+                .where(
+                  '${prefix}Points',
+                  isGreaterThanOrEqualTo: period == 'semester' ? 0 : 1,
+                )
                 .orderBy('${prefix}Points', descending: true)
                 .orderBy('${prefix}Minutes', descending: true)
                 .orderBy('uid')
-                .limit(30)
+                .limit(math.max(30, count))
                 .snapshots(includeMetadataChanges: true)
                 .where((s) => !s.metadata.hasPendingWrites)
                 .listen(
@@ -227,13 +233,40 @@ class FirebaseStudyStore {
     });
   }
 
+  // Roll out the app independently of the Firestore rule change. Old rules
+  // reject a wallet projection, but should never block a study pulse or claim.
+  bool _legacyRanks = false;
+  Future<void> _rankWrite(
+    Future<void> Function(Transaction, bool) update,
+  ) async {
+    try {
+      await db.runTransaction<void>((tx) => update(tx, !_legacyRanks));
+    } on FirebaseException catch (error) {
+      if (_legacyRanks || error.code != 'permission-denied') rethrow;
+      await db.runTransaction<void>((tx) => update(tx, false));
+      _legacyRanks = true;
+    }
+  }
+
+  Future<int> _accountPoints(
+    Transaction tx, {
+    int? wallet,
+    int? milliseconds,
+  }) async {
+    wallet ??= number((await tx.get(_state.doc('wallet'))).data()?['points']);
+    milliseconds ??= number(
+      (await tx.get(_state.doc('activity'))).data()?['totalMs'],
+    );
+    return wallet + milliseconds ~/ 36000;
+  }
+
   Future<Map<String, dynamic>> _claim(Map<String, dynamic> input) async {
     final now = await _serverTime(), day = epochDay(now);
     if (input['day'] != dateForDay(day)) {
       throw StateError('Refresh and claim today’s points.');
     }
     final ref = _state.doc('wallet');
-    await db.runTransaction((tx) async {
+    await _rankWrite((tx, account) async {
       final old =
           (await tx.get(ref)).data() ??
           {
@@ -274,6 +307,25 @@ class FirebaseStudyStore {
         });
       }
       next['updatedAt'] = FieldValue.serverTimestamp();
+      if (account) {
+        final member = (await tx.get(_member)).data();
+        if (eligible(member)) {
+          final ledger =
+              (await tx.get(_state.doc('rank_overall'))).data() ??
+              _emptyRank(0);
+          final score = await _accountPoints(
+            tx,
+            wallet: number(next['points']),
+          );
+          tx.set(_public, {
+            ...ledger,
+            'uid': uid,
+            'alias': member!['alias'],
+            'optOut': false,
+            'totalPoints': score,
+          });
+        }
+      }
       tx.set(ref, next);
     });
     return rewardState();
@@ -314,7 +366,7 @@ class FirebaseStudyStore {
 
   Future<void> _advance(String session, String action) async {
     final ref = _state.doc('activity');
-    await db.runTransaction((tx) async {
+    await _rankWrite((tx, account) async {
       final old = (await tx.get(ref)).data();
       final member = (await tx.get(_member)).data();
       if (old == null) {
@@ -395,6 +447,9 @@ class FirebaseStudyStore {
         'academicYear': 0,
         'rankScope': 'overall',
       };
+      final score = account && eligible(member) && (delta > 0 || completion > 0)
+          ? await _accountPoints(tx, milliseconds: number(next['totalMs']))
+          : null;
       tx.set(ref, next);
       if (delta == 0 && completion == 0) return;
       final beforeMs = number(dayRecord?['totalMs']),
@@ -452,6 +507,7 @@ class FirebaseStudyStore {
       tx.set(ledger, stats);
       tx.set(_public, {
         ...stats,
+        if (score != null) 'totalPoints': score,
         'uid': uid,
         'alias': member?['alias'] ?? 'Student',
         'optOut': false,
@@ -501,7 +557,7 @@ class FirebaseStudyStore {
     if (alias.isEmpty || alias.length > 40 || optOut is! bool) {
       throw StateError('Choose a valid ranking alias.');
     }
-    await db.runTransaction((tx) async {
+    await _rankWrite((tx, account) async {
       final member = (await tx.get(_member)).data();
       // Firestore transactions require every read to happen before the first
       // write. Read the overall ledger up front so first-time public users can
@@ -509,6 +565,7 @@ class FirebaseStudyStore {
       final ledger = optOut
           ? null
           : (await tx.get(_state.doc('rank_overall'))).data() ?? _emptyRank(0);
+      final score = account && !optOut ? await _accountPoints(tx) : null;
       final preferences = <String, dynamic>{
         'alias': alias,
         'optOut': optOut,
@@ -525,6 +582,7 @@ class FirebaseStudyStore {
       } else {
         tx.set(_public, {
           ...ledger!,
+          if (score != null) 'totalPoints': score,
           'uid': uid,
           'alias': alias,
           'optOut': false,
@@ -574,8 +632,7 @@ class FirebaseStudyStore {
         : period == 'month'
         ? monthForDay(day)
         : year;
-    final generation =
-        'overall:$period:$periodKey:${_now.millisecondsSinceEpoch ~/ 15000}';
+    final generation = 'overall:$period:$periodKey';
     if (input['generation'] != null && input['generation'] != generation) {
       return {'status': 'refresh', 'entries': [], 'mine': null};
     }
@@ -587,7 +644,10 @@ class FirebaseStudyStore {
       query = query.where('${prefix}Key', isEqualTo: periodKey);
     }
     final ordered = query
-        .where('${prefix}Points', isGreaterThan: 0)
+        .where(
+          '${prefix}Points',
+          isGreaterThanOrEqualTo: period == 'semester' ? 0 : 1,
+        )
         .orderBy('${prefix}Points', descending: true)
         .orderBy('${prefix}Minutes', descending: true)
         .orderBy('uid');
@@ -596,10 +656,11 @@ class FirebaseStudyStore {
     if (after > 0 && !cursors.containsKey(after)) {
       return {'status': 'refresh', 'entries': [], 'mine': null};
     }
+    final limit = after > 0 ? 30 : math.max(30, number(input['limit']));
     final page =
         await (after > 0
                 ? ordered.startAfterDocument(cursors[after]!).limit(30)
-                : ordered.limit(30))
+                : ordered.limit(limit))
             .get(const GetOptions(source: Source.server));
     Map<String, dynamic> entry(Map<String, dynamic> data, int rank) => {
       'uid': data['uid'],
@@ -624,7 +685,7 @@ class FirebaseStudyStore {
     if (own != null &&
         own['rankScope'] == 'overall' &&
         (period == 'semester' || own['${prefix}Key'] == periodKey) &&
-        number(own['${prefix}Minutes']) > 0) {
+        (period == 'semester' || number(own['${prefix}Points']) > 0)) {
       final points = number(own['${prefix}Points']),
           minutes = number(own['${prefix}Minutes']);
       final counts = await Future.wait([
@@ -646,6 +707,7 @@ class FirebaseStudyStore {
     _cursors.removeWhere((key, _) => key != generation);
     return {
       ...privacy,
+      'accountTotals': period == 'semester' && !_legacyRanks,
       'status': 'ready',
       'statusCode': 'ready',
       'academicYear': year,
@@ -653,21 +715,26 @@ class FirebaseStudyStore {
       'mine': mine,
       'updatedAt': _now.millisecondsSinceEpoch,
       'generation': generation,
-      'next': page.docs.length == 30 ? after + 30 : null,
+      'next': page.docs.length == limit ? after + limit : null,
     };
   }
 
-  Future<void> _ensureProjection() => db.runTransaction((tx) async {
+  Future<void> _ensureProjection() => _rankWrite((tx, account) async {
     final member = (await tx.get(_member)).data();
     if (!eligible(member)) return;
     final public = (await tx.get(_public)).data();
     final ledger = (await tx.get(_state.doc('rank_overall'))).data();
-    if (public?['rankScope'] == 'overall' &&
+    final score = account
+        ? await _accountPoints(tx)
+        : number(ledger?['totalPoints']);
+    if (public?['totalPoints'] == score &&
+        public?['rankScope'] == 'overall' &&
         public?['alias'] == (member?['alias'] ?? 'Student')) {
       return;
     }
     tx.set(_public, {
       ...ledger ?? _emptyRank(0),
+      'totalPoints': score,
       'uid': uid,
       'alias': member?['alias'] ?? 'Student',
       'optOut': false,

@@ -1,3 +1,5 @@
+import '../../core/theme/tokens.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,7 +82,7 @@ class StudyStreakScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(rewardProvider),
         study = ref.watch(studyTrackerProvider);
-    final rank = ref.watch(campusBoardProvider('week')).valueOrNull?.mine;
+    final rank = ref.watch(campusBoardProvider('semester')).valueOrNull?.mine;
     final today = DateTime.parse(r.today);
     final first = r.days.isEmpty ? today : DateTime.parse(r.days.first);
     final elapsed = today.difference(first).inDays;
@@ -90,7 +92,7 @@ class StudyStreakScreen extends ConsumerWidget {
     Widget panel(Widget child) => Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .82),
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(24),
       ),
       child: child,
@@ -103,7 +105,7 @@ class StudyStreakScreen extends ConsumerWidget {
           title: const Text('Your daily streak'),
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const Icon(Iconsax.arrow_left_2_copy),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go('/home'),
           ),
@@ -115,9 +117,11 @@ class StudyStreakScreen extends ConsumerWidget {
             children: [
               Container(
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xffffe2d0), Color(0xfff3d9ea)],
-                  ),
+                  gradient: Theme.of(context).brightness == Brightness.dark
+                      ? darkStudyGradient
+                      : const LinearGradient(
+                          colors: [Color(0xffffe2d0), Color(0xfff3d9ea)],
+                        ),
                   borderRadius: BorderRadius.circular(26),
                 ),
                 padding: const EdgeInsets.all(16),
@@ -222,7 +226,10 @@ class StudyStreakScreen extends ConsumerWidget {
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: isToday
-                                      ? const Color(0xffffeee3)
+                                      ? studyTint(
+                                          context,
+                                          const Color(0xffffeee3),
+                                        )
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(14),
                                   border: isToday
@@ -418,10 +425,7 @@ class StudyStreakScreen extends ConsumerWidget {
                     const SizedBox(height: 8),
                     Text(
                       '${study.highestStreak} days is your best study streak (15+ active minutes/day).',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.black54,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),

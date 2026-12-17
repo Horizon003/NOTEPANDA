@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -192,7 +193,7 @@ class _ScanPageEditorState extends State<ScanPageEditor> {
                                       ),
                                       child: Icon(
                                         i.isEven
-                                            ? Icons.crop_free_rounded
+                                            ? Iconsax.scan_copy
                                             : Icons.drag_handle_rounded,
                                         size: 14,
                                         color: Colors.white,
@@ -243,7 +244,7 @@ class _ScanPageEditorState extends State<ScanPageEditor> {
                   const SizedBox(width: 16),
                   FilterChip(
                     label: const Text('Crop'),
-                    avatar: const Icon(Icons.crop_rounded, size: 18),
+                    avatar: const Icon(Iconsax.crop_copy, size: 18),
                     selected: _crop,
                     onSelected: (v) => setState(() => _crop = v),
                   ),

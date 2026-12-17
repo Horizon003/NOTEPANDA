@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private val study by lazy { StudyActivityNotice(this) }
     private var externalFiles: HyzenExternalFiles? = null
     private var studioPdfEngine: StudioPdfEngine? = null
     private var documentScanner: HyzenDocumentScanner? = null
@@ -31,10 +32,21 @@ class MainActivity : FlutterActivity() {
     private var dataSelection=false
     private var pending: MethodChannel.Result? = null
     private var templateText: String? = null
+    private val staging by lazy { StudioFileStaging(applicationContext) }
     private val fileWorker = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        study.hide()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/study")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "show" -> study.show((call.arguments as? Number)?.toLong() ?: 0)
+                    "hide" -> study.hide()
+                    else -> return@setMethodCallHandler result.notImplemented()
+                }
+                result.success(null)
+            }
         sessionChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/session")
         HyzenUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
         externalFiles = HyzenExternalFiles(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -44,6 +56,14 @@ class MainActivity : FlutterActivity() {
         externalFiles?.receive(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/csv_files")
             .setMethodCallHandler { call, result ->
+                if (call.method == "releaseStudioFiles") {
+                    val paths = call.argument<List<String>>("paths").orEmpty()
+                    fileWorker.execute {
+                        val cleaned = runCatching { staging.release(paths) }.isSuccess
+                        runOnUiThread { result.success(cleaned) }
+                    }
+                    return@setMethodCallHandler
+                }
                 if (pending != null) {
                     result.error("busy", "Finish the current file selection first.", null)
                     return@setMethodCallHandler
@@ -86,11 +106,17 @@ class MainActivity : FlutterActivity() {
                         try {
                             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                                 addCategory(Intent.CATEGORY_OPENABLE)
-                                type = "*/*"
-                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                                    "application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain", "text/markdown", "application/rtf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                                ))
+                                val images = arrayOf("image/jpeg", "image/png", "image/webp")
+                                val types = when (call.argument<String>("kind")) {
+                                    "pdf" -> arrayOf("application/pdf")
+                                    "image" -> images
+                                    else -> images + arrayOf("application/pdf", "text/plain", "text/markdown",
+                                        "application/rtf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                        "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+                                }
+                                type = types.singleOrNull() ?: "*/*"
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, call.argument<Boolean>("multiple") ?: true)
+                                putExtra(Intent.EXTRA_MIME_TYPES, types)
                             }, studioPickCode)
                         } catch (e: Exception) { finishError("picker", "Could not open documents.") }
                     }
@@ -201,29 +227,7 @@ class MainActivity : FlutterActivity() {
                         if (clips.itemCount > 20) throw IllegalStateException("Choose at most 20 files.")
                         for (i in 0 until clips.itemCount) uris.add(clips.getItemAt(i).uri)
                     } else data?.data?.let { uris.add(it) }
-                    response = uris.map { uri ->
-                        val name = fileName(uri)
-                        val extension = name.substringAfterLast('.', "").lowercase()
-                        if (extension !in setOf("pdf", "jpg", "jpeg", "png", "webp", "txt", "md", "rtf", "docx"))
-                            throw IllegalStateException("Choose PDF, image or text files.")
-                        val copy = File.createTempFile("studio_pick_", ".$extension", cacheDir)
-                        try {
-                            var size = 0L
-                            (contentResolver.openInputStream(uri) ?: error("Could not read $name")).use { input ->
-                                copy.outputStream().use { target ->
-                                    val buffer = ByteArray(65536)
-                                    var count = input.read(buffer)
-                                    while (count != -1) {
-                                        size += count
-                                        if (size > 150L * 1024 * 1024) error("Files must be smaller than 150 MB.")
-                                        target.write(buffer, 0, count)
-                                        count = input.read(buffer)
-                                    }
-                                }
-                            }
-                            mapOf("name" to name, "path" to copy.absolutePath)
-                        } catch (e: Exception) { copy.delete(); throw e }
-                    }
+                    response = staging.stage(uris, ::fileName) { uri -> contentResolver.openInputStream(uri) }
                 } else if(requestCode==imageCode){
                     val uri=data?.data ?: throw IllegalStateException("No image selected.")
                     val input=contentResolver.openInputStream(uri) ?: throw IllegalStateException("Could not read photo.")
@@ -286,7 +290,13 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+    override fun onStop() {
+        study.hide()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        study.hide()
         externalFiles?.close()
         studioPdfEngine?.close()
         documentScanner?.close()

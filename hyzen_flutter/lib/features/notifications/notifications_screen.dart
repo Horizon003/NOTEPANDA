@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'notification_inbox_view.dart';
 import '../../core/widgets/polish_ui.dart';
 import '../../core/widgets/surfaces.dart';
@@ -169,7 +170,7 @@ class NotificationsScreen extends ConsumerWidget {
           actions: [
             IconButton(
               tooltip: 'Push notification preferences',
-              icon: const Icon(Icons.notifications_active_outlined),
+              icon: const Icon(Iconsax.notification_copy),
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (dialog) => Consumer(

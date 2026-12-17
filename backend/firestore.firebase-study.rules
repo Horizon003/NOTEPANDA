@@ -192,6 +192,13 @@ service cloud.firestore {
         && b.monthMinutes == (prior.monthKey == month ? prior.monthMinutes : 0)+minutes
         && b.totalPoints == prior.totalPoints+points && b.totalMinutes == prior.totalMinutes+minutes;
     }
+    function accountPoints(uid) {
+      let wallet = statePath(uid,'wallet');
+      let activity = statePath(uid,'activity');
+      let balance = existsAfter(wallet) ? getAfter(wallet).data.points : 0;
+      let elapsed = existsAfter(activity) ? getAfter(activity).data.totalMs : 0;
+      return balance + int(elapsed / 36000);
+    }
     function projectedRank(uid,b) {
       let m = getAfter(memberPath(uid)).data;
       let path = rankPath(uid,m.get('academicYear',0));
@@ -200,7 +207,9 @@ service cloud.firestore {
         && b.uid == uid && b.alias == m.get('alias','Student') && b.rankScope == 'overall' && b.academicYear == 0 && b.optOut == false
         && b.academicYear == ledger.academicYear && b.weekKey == ledger.weekKey && b.weekPoints == ledger.weekPoints && b.weekMinutes == ledger.weekMinutes
         && b.monthKey == ledger.monthKey && b.monthPoints == ledger.monthPoints && b.monthMinutes == ledger.monthMinutes
-        && b.totalPoints == ledger.totalPoints && b.totalMinutes == ledger.totalMinutes && b.sourceVersion == ledger.sourceVersion;
+        && b.totalPoints is int
+        && (b.totalPoints == accountPoints(uid) || b.totalPoints == ledger.totalPoints)
+        && b.totalMinutes == ledger.totalMinutes && b.sourceVersion == ledger.sourceVersion;
     }
     function settledRecords(uid,b) {
       let day = getAfter(dayPath(uid,b.creditYear,b.creditDay)).data;

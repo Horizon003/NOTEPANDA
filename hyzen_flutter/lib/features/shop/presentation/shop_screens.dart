@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/surfaces.dart';
+import '../../../core/widgets/polish_ui.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../content/data/content_providers.dart';
 import '../../content/data/content_source.dart';
@@ -26,7 +28,7 @@ class _CartButton extends ConsumerWidget {
       icon: Badge(
         isLabelVisible: n > 0,
         label: Text('$n'),
-        child: const Icon(Icons.shopping_bag_outlined),
+        child: const Icon(Iconsax.bag_2_copy),
       ),
     );
   }
@@ -41,6 +43,7 @@ class ShopScreen extends ConsumerStatefulWidget {
 class _ShopScreenState extends ConsumerState<ShopScreen> {
   String _cat = 'All';
   String _q = '';
+  int _searchGeneration = 0;
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(siteSettingsProvider);
@@ -58,52 +61,23 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                   padding: const EdgeInsets.all(HSpace.xl),
                   child: Column(
                     children: [
-                      const IconBadge(
-                        icon: Icons.shopping_bag_rounded,
-                        color: HColors.special,
-                        size: 72,
-                      ),
-                      const Gap(HSpace.md),
+                      const HAssetIcon('icon-shop', size: 90),
+                      const Gap(16),
                       Text(
-                        'THE PHARMACY EDIT',
-                        style: t.textTheme.labelSmall?.copyWith(
-                          color: HColors.special,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      const Gap(6),
-                      Text(
-                        'Good things.\nWorth the wait.',
+                        'Shop coming soon',
                         style: t.textTheme.headlineMedium,
                         textAlign: TextAlign.center,
                       ),
-                      const Gap(HSpace.sm),
+                      const Gap(8),
                       Text(
-                        'Thoughtful essentials for your labs, classes and clinical days.',
-                        style: t.textTheme.bodyMedium,
+                        'Lab and study supplies will be available here.',
+                        style: t.textTheme.bodyLarge,
                         textAlign: TextAlign.center,
                       ),
-                      const Gap(HSpace.md),
-                      const StatusPill(
-                        label: 'Shop coming soon',
-                        color: HColors.special,
-                        icon: Icons.schedule_rounded,
-                      ),
-                      const Gap(HSpace.md),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: const [
-                          Chip(label: Text('Lab essentials')),
-                          Chip(label: Text('Study companions')),
-                          Chip(label: Text('Everyday care')),
-                        ],
-                      ),
-                      const Gap(HSpace.lg),
+                      const Gap(24),
                       HButton(
-                        label: 'Explore notes',
-                        onPressed: () => context.go('/study/notes'),
+                        label: 'Browse study resources',
+                        onPressed: () => context.go('/study'),
                       ),
                     ],
                   ),
@@ -129,11 +103,12 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           if (p.category.isNotEmpty) p.category,
       },
     ];
+    final category = cats.contains(_cat) ? _cat : 'All';
     final list =
         products
             .where(
               (p) =>
-                  (_cat == 'All' || p.category == _cat) &&
+                  (category == 'All' || p.category == category) &&
                   (_q.isEmpty ||
                       p.name.toLowerCase().contains(_q.toLowerCase())),
             )
@@ -145,38 +120,41 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       actions: const [_CartButton()],
       onRefresh: () => refreshContent(ref, ['pw_products', 'pw_delivery']),
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HSearchField(
-                  hint: 'Search products',
-                  onChanged: (v) => setState(() => _q = v),
-                ),
-                const Gap(HSpace.sm),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final c in cats)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(c),
-                            selected: _cat == c,
-                            onSelected: (_) => setState(() => _cat = c),
-                          ),
-                        ),
-                    ],
+        if (products.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  HSearchField(
+                    key: ValueKey(_searchGeneration),
+                    hint: 'Search products',
+                    onChanged: (v) => setState(() => _q = v),
                   ),
-                ),
-                const Gap(HSpace.md),
-              ],
+                  const Gap(HSpace.sm),
+                  if (cats.length > 1)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final c in cats)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(c),
+                                selected: category == c,
+                                onSelected: (_) => setState(() => _cat = c),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const Gap(HSpace.md),
+                ],
+              ),
             ),
           ),
-        ),
         if (async.isLoading && products.isEmpty)
           const SliverToBoxAdapter(
             child: Padding(
@@ -192,10 +170,23 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             ),
           )
         else if (list.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: EmptyState(
-              icon: Icons.inventory_2_outlined,
-              title: 'No products yet',
+              icon: Iconsax.box_copy,
+              title: products.isEmpty
+                  ? 'No products yet'
+                  : 'No matching products',
+              action: products.isEmpty
+                  ? null
+                  : TextButton.icon(
+                      icon: const Icon(Iconsax.refresh_left_square_copy),
+                      label: const Text('Reset search and filters'),
+                      onPressed: () => setState(() {
+                        _searchGeneration++;
+                        _cat = 'All';
+                        _q = '';
+                      }),
+                    ),
             ),
           )
         else
@@ -203,7 +194,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
             sliver: SliverGrid.builder(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.sizeOf(context).width < 600
+                crossAxisCount: MediaQuery.textScalerOf(context).scale(14) > 19
+                    ? 1
+                    : MediaQuery.sizeOf(context).width < 600
                     ? (int.tryParse('${catalog['mobileColumns']}') ?? 2).clamp(
                         1,
                         2,
@@ -219,7 +212,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                       ),
                 mainAxisSpacing: spacing,
                 crossAxisSpacing: spacing,
-                childAspectRatio: .66,
+                mainAxisExtent:
+                    156 + MediaQuery.textScalerOf(context).scale(116),
               ),
               itemCount: list.length,
               itemBuilder: (c, i) => _ProductCard(p: list[i]),
@@ -275,7 +269,7 @@ class _ProductCard extends ConsumerWidget {
                 p.image,
                 width: double.infinity,
                 radius: (radius - 4).clamp(0, 40).toDouble(),
-                icon: Icons.medication_rounded,
+                icon: Iconsax.health_copy,
               ),
             ),
             const Gap(8),
@@ -292,7 +286,8 @@ class _ProductCard extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
             const Gap(4),
-            Row(
+            Wrap(
+              spacing: 6,
               children: [
                 Text(
                   money(p.price),
@@ -301,7 +296,6 @@ class _ProductCard extends ConsumerWidget {
                   ),
                 ),
                 if (p.compareAtPrice != null) ...[
-                  const SizedBox(width: 6),
                   Text(
                     money(p.compareAtPrice!),
                     style: t.textTheme.bodySmall?.copyWith(
@@ -347,7 +341,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
       return const Scaffold(
         appBar: HTopBar(title: 'Product'),
         body: EmptyState(
-          icon: Icons.inventory_2_outlined,
+          icon: Iconsax.box_copy,
           title: 'Product not available',
         ),
       );
@@ -471,7 +465,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                         onPressed: _qty > 1
                             ? () => setState(() => _qty--)
                             : null,
-                        icon: const Icon(Icons.remove_rounded),
+                        icon: const Icon(Iconsax.minus_copy),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -481,7 +475,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                         onPressed: _qty < avail
                             ? () => setState(() => _qty++)
                             : null,
-                        icon: const Icon(Icons.add_rounded),
+                        icon: const Icon(Iconsax.add_copy),
                       ),
                     ],
                   ),
@@ -502,7 +496,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
             label: avail <= 0
                 ? 'Out of stock'
                 : 'Add to cart \u00b7 ${money(p.price * _qty)}',
-            icon: Icons.add_shopping_cart_rounded,
+            icon: Iconsax.shopping_cart_copy,
             onPressed: avail <= 0
                 ? null
                 : () {
@@ -558,7 +552,7 @@ class CartScreen extends ConsumerWidget {
             children: [
               if (cart.isEmpty)
                 EmptyState(
-                  icon: Icons.shopping_bag_outlined,
+                  icon: Iconsax.bag_2_copy,
                   title: 'Your cart is empty',
                   action: HButton(
                     label: 'Browse shop',
@@ -593,20 +587,20 @@ class CartScreen extends ConsumerWidget {
                           onPressed: () => ref
                               .read(cartProvider.notifier)
                               .setQty(i, i.qty - 1),
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
+                          icon: const Icon(Iconsax.minus_cirlce_copy),
                         ),
                         Text('${i.qty}', style: t.textTheme.titleMedium),
                         IconButton(
                           onPressed: () => ref
                               .read(cartProvider.notifier)
                               .setQty(i, i.qty + 1),
-                          icon: const Icon(Icons.add_circle_outline_rounded),
+                          icon: const Icon(Iconsax.add_circle_copy),
                         ),
                         IconButton(
                           tooltip: 'Remove',
                           onPressed: () =>
                               ref.read(cartProvider.notifier).remove(i),
-                          icon: const Icon(Icons.delete_outline_rounded),
+                          icon: const Icon(Iconsax.trash_copy),
                         ),
                       ],
                     ),
@@ -630,7 +624,7 @@ class CartScreen extends ConsumerWidget {
                 const Gap(HSpace.md),
                 HButton(
                   label: 'Checkout',
-                  icon: Icons.lock_rounded,
+                  icon: Iconsax.lock_copy,
                   onPressed: () => context.push('/checkout'),
                 ),
               ],
@@ -1019,13 +1013,13 @@ class MyOrdersScreen extends ConsumerWidget {
             children: [
               if (orders.isEmpty)
                 const EmptyState(
-                  icon: Icons.receipt_long_outlined,
+                  icon: Iconsax.receipt_item_copy,
                   title: 'No orders yet',
                   message: 'Orders you place will appear here.',
                 ),
               for (final o in orders)
                 ResourceTile(
-                  icon: Icons.receipt_long_rounded,
+                  icon: Iconsax.receipt_item_copy,
                   color: HColors.info,
                   eyebrow: '${o['status']} \u00b7 ${o['payment']}',
                   title: '${o['orderNumber']}',

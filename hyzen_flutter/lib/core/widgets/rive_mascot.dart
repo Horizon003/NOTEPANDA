@@ -86,8 +86,8 @@ class HyzenRiveMascot extends StatelessWidget {
 
   static Future<bool> _hasRiveAsset() async {
     try {
-      await rootBundle.load(assetPath);
-      return true;
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      return manifest.listAssets().contains(assetPath);
     } on FlutterError {
       return false;
     } on PlatformException {

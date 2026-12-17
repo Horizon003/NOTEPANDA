@@ -1,3 +1,5 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import '../../study_progress/document_study_scope.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -9,27 +11,41 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/soft_pill_bar.dart';
-import '../../../core/widgets/workspace_icons.dart';
+import '../../../core/widgets/panda_icon.dart';
+import '../data/annotation_history.dart';
+import 'annotation_label.dart';
 import '../data/pdf_studio_repository.dart';
 import '../data/studio_file_item.dart';
 import '../data/studio_pdf_engine.dart';
 
+enum AnnotationStart { ink, highlight, text }
+
 enum _MarkTool {
-  select,
-  arrow,
-  note,
-  ink,
-  highlight,
-  underline,
-  strike,
-  rectangle,
-  circle,
-  text,
-  signature,
+  select('Select', PandaMark.select),
+  line('Line', PandaMark.line),
+  arrow('Arrow', PandaMark.arrow),
+  note('Note', PandaMark.note),
+  ink('Draw', PandaMark.pen),
+  highlight('Highlight', PandaMark.highlight),
+  underline('Underline', PandaMark.underline),
+  strike('Strikethrough', PandaMark.strike),
+  rectangle('Rectangle', PandaMark.rectangle),
+  circle('Circle', PandaMark.circle),
+  text('Text', PandaMark.text),
+  signature('Signature', PandaMark.signature);
+
+  const _MarkTool(this.label, this.icon);
+  final String label;
+  final PandaMark icon;
 }
 
 class StudioAnnotationScreen extends ConsumerStatefulWidget {
-  const StudioAnnotationScreen({super.key, required this.file});
+  const StudioAnnotationScreen({
+    super.key,
+    required this.file,
+    this.start = AnnotationStart.ink,
+  });
+  final AnnotationStart start;
   final StudioFileItem file;
 
   @override
@@ -46,12 +62,89 @@ class _StudioAnnotationScreenState
   int _total = 0;
   int _color = 0xFF6D35D4;
   double _stroke = 3;
-  _MarkTool _tool = _MarkTool.ink;
+  late _MarkTool _tool = _MarkTool.values.byName(widget.start.name);
   bool _working = true;
   int? _selected;
   Offset? _dragPoint;
+  PageMarks? _beforeDrag;
+  final _history = AnnotationHistory();
 
-  void _selectMark(Offset point) {
+  void _modify(VoidCallback change) {
+    setState(() {
+      _history.remember(_page, _marks);
+      change();
+    });
+    unawaited(_persist());
+  }
+
+  void _changeTool(_MarkTool tool) {
+    setState(() {
+      _tool = tool;
+      _selected = null;
+      _pending.clear();
+      _dragPoint = null;
+      _beforeDrag = null;
+    });
+  }
+
+  void _restore(bool redo) {
+    final page = _history.restore(_all, redo: redo);
+    if (page == null) return;
+    final switchPage = page != _page;
+    setState(() {
+      _page = page;
+      _selected = null;
+      _pending.clear();
+      _dragPoint = null;
+      _beforeDrag = null;
+    });
+    if (switchPage) unawaited(_showPage());
+    unawaited(_persist());
+  }
+
+  void _changeColor(int value) {
+    final index = _selected;
+    if (index == null) {
+      setState(() => _color = value);
+      return;
+    }
+    if (_marks[index]['color'] == value) return;
+    _modify(() {
+      _color = value;
+      _marks[index] = {..._marks[index], 'color': value};
+    });
+  }
+
+  void _changeWidth(double value) {
+    final index = _selected;
+    if (index == null || _marks[index]['stroke'] == value) return;
+    _modify(() => _marks[index] = {..._marks[index], 'stroke': value});
+  }
+
+  void _deleteSelected() {
+    final index = _selected;
+    if (index == null) return;
+    _modify(() {
+      _marks.removeAt(index);
+      _selected = null;
+    });
+  }
+
+  void _endDrag({bool cancelled = false}) {
+    final before = _beforeDrag;
+    _dragPoint = null;
+    _beforeDrag = null;
+    if (before == null) return;
+    if (cancelled) {
+      setState(() => _all['$_page'] = before);
+    } else if (_selected != null &&
+        !identical(before[_selected!], _marks[_selected!])) {
+      setState(() => _history.remember(_page, before));
+      unawaited(_persist());
+    }
+  }
+
+  void _selectMark(Offset point, Size view) {
     _selected = null;
     for (var i = _marks.length - 1; i >= 0; i--) {
       final raw = _marks[i]['points'] as List? ?? const [];
@@ -68,8 +161,24 @@ class _StudioAnnotationScreenState
           points.map((p) => p.dx).reduce((a, b) => a > b ? a : b) + .15;
       final bottom =
           points.map((p) => p.dy).reduce((a, b) => a > b ? a : b) + .05;
-      if (Rect.fromLTRB(left, top, right, bottom).contains(point)) {
+      final label = _marks[i]['text'] == null
+          ? null
+          : AnnotationLabel.layout(_marks[i], view);
+      final hit =
+          label?.bounds
+              .inflate(10)
+              .contains(
+                Offset(point.dx * view.width, point.dy * view.height),
+              ) ??
+          Rect.fromLTRB(left, top, right, bottom).contains(point);
+      label?.dispose();
+      if (hit) {
         _selected = i;
+        _stroke = (_marks[i]['stroke'] as num? ?? 3).toDouble().clamp(
+          1.0,
+          10.0,
+        );
+        _color = _marks[i]['color'] as int? ?? _color;
         break;
       }
     }
@@ -105,7 +214,12 @@ class _StudioAnnotationScreenState
   }
 
   Future<void> _showPage() async {
-    if (mounted) setState(() => _working = true);
+    if (mounted) {
+      setState(() {
+        _working = true;
+        _image = null;
+      });
+    }
     try {
       _selected = null;
       final result = await StudioPdfEngine.renderPage(
@@ -153,14 +267,14 @@ class _StudioAnnotationScreenState
     (point.dy / size.height).clamp(0.0, 1.0).toDouble(),
   );
 
-  void _finishStroke() {
+  void _finishStroke(Size view) {
     if (_pending.isEmpty) return;
     if (_marks.length >= 100) {
       setState(() => _pending.clear());
       showHSnack(context, 'This page has reached the edit limit.', error: true);
       return;
     }
-    setState(() {
+    _modify(() {
       _marks.add({
         'tool': _tool.name,
         'points': [
@@ -168,19 +282,25 @@ class _StudioAnnotationScreenState
         ],
         'color': _color,
         'stroke': _stroke,
+        'viewWidth': view.width,
       });
       _pending.clear();
     });
-    unawaited(_persist());
   }
 
-  Future<void> _placeText(Offset point) async {
-    final controller = TextEditingController();
+  Future<void> _placeText(Offset point, {int? editing, Size? view}) async {
+    final controller = TextEditingController(
+      text: editing == null ? '' : _marks[editing]['text'] as String?,
+    );
     final value = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(
-          _tool == _MarkTool.signature ? 'Typed signature' : 'Page text note',
+          editing != null
+              ? 'Edit text'
+              : _tool == _MarkTool.signature
+              ? 'Typed signature'
+              : 'Page text note',
         ),
         content: TextField(
           controller: controller,
@@ -195,18 +315,26 @@ class _StudioAnnotationScreenState
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, controller.text),
-            child: const Text('Place'),
+            child: Text(editing == null ? 'Place' : 'Apply'),
           ),
         ],
       ),
     );
-    controller.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
     if (value == null || value.trim().isEmpty || !mounted) return;
+    if (editing != null) {
+      if (_marks[editing]['text'] != value.trim()) {
+        _modify(
+          () => _marks[editing] = {..._marks[editing], 'text': value.trim()},
+        );
+      }
+      return;
+    }
     if (_marks.length >= 100) {
       showHSnack(context, 'This page has reached the edit limit.', error: true);
       return;
     }
-    setState(
+    _modify(
       () => _marks.add({
         'tool': _tool.name,
         'points': [
@@ -215,9 +343,10 @@ class _StudioAnnotationScreenState
         'color': _color,
         'stroke': _stroke,
         'text': value.trim(),
+        if (view != null) 'viewWidth': view.width,
+        if (view != null) 'viewHeight': view.height,
       }),
     );
-    await _persist();
   }
 
   Future<void> _export() async {
@@ -230,7 +359,11 @@ class _StudioAnnotationScreenState
           StudioPage(
             source.internalFilePath,
             index,
-            annotations: _all['${index + 1}'] ?? const [],
+            annotations: [
+              for (final mark
+                  in _all['${index + 1}'] ?? const <Map<String, dynamic>>[])
+                await AnnotationLabel.forExport(mark),
+            ],
           ),
       ];
       final path = await StudioPdfEngine.compose(pages);
@@ -240,8 +373,9 @@ class _StudioAnnotationScreenState
       );
       final output = await ref
           .read(pdfStudioHistoryProvider.notifier)
-          .importFile(
+          .saveToolResult(
             path,
+            expectedPages: _total,
             originalFileName: name,
             sourceType: 'CREATED',
             operationBadge: 'EDITED',
@@ -282,25 +416,18 @@ class _StudioAnnotationScreenState
         title: Text('Annotate · ${widget.file.displayName}', maxLines: 1),
         actions: [
           IconButton(
-            tooltip: _selected == null
-                ? 'Undo last mark'
-                : 'Delete selected mark',
-            onPressed: _marks.isEmpty
+            tooltip: 'Undo edit',
+            onPressed: _working || !_history.canUndo
                 ? null
-                : () {
-                    setState(() {
-                      if (_selected != null && _selected! < _marks.length) {
-                        _marks.removeAt(_selected!);
-                        _selected = null;
-                      } else {
-                        _marks.removeLast();
-                      }
-                    });
-                    unawaited(_persist());
-                  },
-            icon: _selected == null
-                ? const Icon(Icons.undo_rounded)
-                : const ControlIcon(ControlGlyph.delete, size: 28),
+                : () => _restore(false),
+            icon: const PandaIcon(PandaMark.undo),
+          ),
+          IconButton(
+            tooltip: 'Redo edit',
+            onPressed: _working || !_history.canRedo
+                ? null
+                : () => _restore(true),
+            icon: const PandaIcon(PandaMark.redo),
           ),
           IconButton(
             tooltip: 'Save edit layer',
@@ -320,7 +447,7 @@ class _StudioAnnotationScreenState
                       }
                     }
                   },
-            icon: const Icon(Icons.save_outlined),
+            icon: const PandaIcon(PandaMark.save),
           ),
         ],
       ),
@@ -328,28 +455,20 @@ class _StudioAnnotationScreenState
         top: false,
         minimum: const EdgeInsets.fromLTRB(12, 4, 12, 10),
         child: SoftPillBar(
+          expandSelected: true,
           selectedIndex: moreSelected ? quickTools.length : quickToolIndex,
           items: [
             for (final tool in quickTools)
               SoftPillItem(
-                label: tool.name,
-                icon: WorkspaceIcon(switch (tool) {
-                  _MarkTool.signature => WorkspaceGlyph.signature,
-                  _MarkTool.text => WorkspaceGlyph.word,
-                  _MarkTool.select => WorkspaceGlyph.crop,
-                  _ => WorkspaceGlyph.edit,
-                }, size: 24),
-                onTap: () => setState(() => _tool = tool),
+                icon: PandaIcon(tool.icon),
+                label: tool.label,
+                onTap: () => _changeTool(tool),
+                compactLabel: tool == _MarkTool.signature ? 'Sign' : null,
               ),
             SoftPillItem(
-              label: 'More edit tools',
-              shortLabel: 'More',
-              icon: ControlIcon(
-                ControlGlyph.more,
-                size: 24,
-                color: moreSelected ? Colors.white : null,
-              ),
-              onTap: () => showModalBottomSheet<void>(
+              icon: PandaIcon(moreSelected ? _tool.icon : PandaMark.more),
+              shortLabel: moreSelected ? _tool.label : 'More',
+              onTap: () => showGlassSheet<void>(
                 context: context,
                 showDragHandle: true,
                 isScrollControlled: true,
@@ -360,11 +479,12 @@ class _StudioAnnotationScreenState
                       children: [
                         for (final tool in _MarkTool.values)
                           ListTile(
-                            title: Text(tool.name),
+                            leading: PandaIcon(tool.icon),
+                            title: Text(tool.label),
                             selected: tool == _tool,
                             onTap: () {
                               Navigator.pop(sheet);
-                              setState(() => _tool = tool);
+                              _changeTool(tool);
                             },
                           ),
                       ],
@@ -372,6 +492,8 @@ class _StudioAnnotationScreenState
                   ),
                 ),
               ),
+              compactLabel: 'More',
+              label: 'More edit tools',
             ),
           ],
         ),
@@ -379,19 +501,34 @@ class _StudioAnnotationScreenState
       body: Column(
         children: [
           if (_working) const LinearProgressIndicator(),
-          if (_tool == _MarkTool.select)
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                _selected == null
-                    ? 'Tap a mark to select it, then drag to move.'
-                    : 'Selected · drag to move, or delete using the top button.',
-              ),
+          if (_tool == _MarkTool.select &&
+              _selected == null &&
+              MediaQuery.sizeOf(context).height >= 540)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text('Tap a mark to edit it or drag it to move.'),
             ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                if (_selected != null) ...[
+                  IconButton(
+                    tooltip: 'Delete selected mark',
+                    onPressed: _deleteSelected,
+                    icon: PandaIcon(
+                      PandaMark.trash,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                  if (_marks[_selected!]['text'] != null)
+                    IconButton(
+                      tooltip: 'Edit selected text',
+                      onPressed: () =>
+                          _placeText(Offset.zero, editing: _selected),
+                      icon: const PandaIcon(PandaMark.text),
+                    ),
+                ],
                 for (final color in [
                   0xFF6D35D4,
                   0xFFEF4978,
@@ -400,8 +537,14 @@ class _StudioAnnotationScreenState
                   0xFF18203B,
                 ])
                   IconButton(
-                    tooltip: 'Ink color',
-                    onPressed: () => setState(() => _color = color),
+                    tooltip: switch (color) {
+                      0xFF6D35D4 => 'Purple ink',
+                      0xFFEF4978 => 'Pink ink',
+                      0xFF10886D => 'Green ink',
+                      0xFFE59A22 => 'Amber ink',
+                      _ => 'Black ink',
+                    },
+                    onPressed: () => _changeColor(color),
                     icon: Icon(
                       _color == color ? Icons.circle : Icons.circle_outlined,
                       color: Color(color),
@@ -414,15 +557,25 @@ class _StudioAnnotationScreenState
                     value: _stroke,
                     min: 1,
                     max: 10,
+                    semanticFormatterCallback: (v) =>
+                        'Stroke width ${v.toStringAsFixed(1)}',
                     onChanged: (v) => setState(() => _stroke = v),
+                    onChangeEnd: _changeWidth,
                   ),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: _working || image == null
+            child: _working
                 ? const Center(child: CircularProgressIndicator())
+                : image == null
+                ? Center(
+                    child: TextButton(
+                      onPressed: _total == 0 ? _load : _showPage,
+                      child: const Text('Retry opening page'),
+                    ),
+                  )
                 : LayoutBuilder(
                     builder: (context, constraints) {
                       final width =
@@ -448,7 +601,11 @@ class _StudioAnnotationScreenState
                                       setState(() {
                                         _selectMark(
                                           _normalized(d.localPosition, size),
+                                          size,
                                         );
+                                        _beforeDrag = _selected == null
+                                            ? null
+                                            : List.of(_marks);
                                         _dragPoint = _normalized(
                                           d.localPosition,
                                           size,
@@ -479,23 +636,12 @@ class _StudioAnnotationScreenState
                                           _dragPoint != null) {
                                         final delta = point - _dragPoint!;
                                         setState(() {
-                                          final mark =
-                                              Map<String, dynamic>.from(
+                                          _marks[_selected!] =
+                                              translateAnnotation(
                                                 _marks[_selected!],
+                                                delta.dx,
+                                                delta.dy,
                                               );
-                                          mark['points'] = [
-                                            for (final p
-                                                in mark['points'] as List)
-                                              [
-                                                ((p[0] as num).toDouble() +
-                                                        delta.dx)
-                                                    .clamp(0.0, 1.0),
-                                                ((p[1] as num).toDouble() +
-                                                        delta.dy)
-                                                    .clamp(0.0, 1.0),
-                                              ],
-                                          ];
-                                          _marks[_selected!] = mark;
                                           _dragPoint = point;
                                         });
                                       }
@@ -503,6 +649,7 @@ class _StudioAnnotationScreenState
                                     }
                                     setState(() {
                                       if (_tool == _MarkTool.rectangle ||
+                                          _tool == _MarkTool.line ||
                                           _tool == _MarkTool.arrow ||
                                           _tool == _MarkTool.circle ||
                                           _tool == _MarkTool.underline ||
@@ -520,11 +667,15 @@ class _StudioAnnotationScreenState
                                       }
                                     });
                                   },
+                            onPanCancel: () {
+                              _endDrag(cancelled: true);
+                              setState(() => _pending.clear());
+                            },
                             onPanEnd: (_) {
                               if (_tool == _MarkTool.select) {
-                                unawaited(_persist());
+                                _endDrag();
                               } else {
-                                _finishStroke();
+                                _finishStroke(size);
                               }
                             },
                             onTapDown:
@@ -533,11 +684,13 @@ class _StudioAnnotationScreenState
                                     _tool == _MarkTool.note)
                                 ? (details) => _placeText(
                                     _normalized(details.localPosition, size),
+                                    view: size,
                                   )
                                 : _tool == _MarkTool.select
                                 ? (d) => setState(
                                     () => _selectMark(
                                       _normalized(d.localPosition, size),
+                                      size,
                                     ),
                                   )
                                 : null,
@@ -547,11 +700,21 @@ class _StudioAnnotationScreenState
                                 Image.memory(image.bytes, fit: BoxFit.fill),
                                 CustomPaint(
                                   painter: _MarksPainter(
-                                    _marks,
+                                    _selected == null
+                                        ? _marks
+                                        : [
+                                            for (final (index, mark)
+                                                in _marks.indexed)
+                                              if (index == _selected)
+                                                {...mark, 'stroke': _stroke}
+                                              else
+                                                mark,
+                                          ],
                                     _pending,
                                     _tool,
                                     _color,
                                     _stroke,
+                                    _selected,
                                   ),
                                 ),
                               ],
@@ -574,7 +737,7 @@ class _StudioAnnotationScreenState
                           _page--;
                           _showPage();
                         },
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Icon(Iconsax.arrow_left_2_copy),
                 ),
                 Expanded(
                   child: Text(
@@ -591,7 +754,7 @@ class _StudioAnnotationScreenState
                           _page++;
                           _showPage();
                         },
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Icon(Iconsax.arrow_right_3_copy),
                 ),
               ],
             ),
@@ -603,8 +766,8 @@ class _StudioAnnotationScreenState
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _working ? null : _export,
-                  icon: const Icon(Icons.picture_as_pdf_rounded),
+                  onPressed: _working || image == null ? null : _export,
+                  icon: const PandaIcon(PandaMark.export, size: 20),
                   label: const Text('Export annotated PDF copy'),
                 ),
               ),
@@ -617,7 +780,15 @@ class _StudioAnnotationScreenState
 }
 
 class _MarksPainter extends CustomPainter {
-  _MarksPainter(this.marks, this.pending, this.tool, this.color, this.stroke);
+  _MarksPainter(
+    this.marks,
+    this.pending,
+    this.tool,
+    this.color,
+    this.stroke,
+    this.selected,
+  );
+  final int? selected;
   final List<Map<String, dynamic>> marks;
   final List<Offset> pending;
   final _MarkTool tool;
@@ -626,8 +797,8 @@ class _MarksPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final mark in marks) {
-      _draw(canvas, size, mark);
+    for (final (i, mark) in marks.indexed) {
+      _draw(canvas, size, mark, active: selected == i);
     }
     if (pending.isNotEmpty) {
       _draw(canvas, size, {
@@ -641,7 +812,12 @@ class _MarksPainter extends CustomPainter {
     }
   }
 
-  void _draw(Canvas canvas, Size size, Map<String, dynamic> mark) {
+  void _draw(
+    Canvas canvas,
+    Size size,
+    Map<String, dynamic> mark, {
+    bool active = false,
+  }) {
     final points = <Offset>[];
     for (final raw in mark['points'] as List? ?? const []) {
       if (raw is List && raw.length == 2 && raw[0] is num && raw[1] is num) {
@@ -654,6 +830,37 @@ class _MarksPainter extends CustomPainter {
       }
     }
     if (points.isEmpty) return;
+    if (mark['text'] != null) {
+      final label = AnnotationLabel.layout(mark, size);
+      if (active) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            label.bounds.inflate(3),
+            const Radius.circular(5),
+          ),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8
+            ..color = const Color(0xff7451ce),
+        );
+      }
+      label.paint(canvas);
+      label.dispose();
+      return;
+    }
+    if (active) {
+      var bounds = Rect.fromPoints(points.first, points.first);
+      for (final p in points.skip(1)) {
+        bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
+      }
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bounds.inflate(5), const Radius.circular(5)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..color = const Color(0xff7451ce),
+      );
+    }
     final type = mark['tool'] as String? ?? 'ink';
     final paint = Paint()
       ..color = Color(
@@ -662,6 +869,8 @@ class _MarksPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth =
           (mark['stroke'] as num? ?? 3).toDouble() *
+          size.width /
+          (mark['viewWidth'] as num? ?? size.width) *
           (type == 'highlight' ? 5 : 1)
       ..strokeCap = StrokeCap.round;
     final first = points.first;
@@ -673,21 +882,6 @@ class _MarksPainter extends CustomPainter {
       } else {
         canvas.drawOval(rect, paint);
       }
-    } else if (type == 'text' || type == 'signature' || type == 'note') {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: mark['text'] as String? ?? '',
-          style: TextStyle(
-            color: paint.color,
-            fontSize: type == 'signature' ? 24 : 14,
-            fontStyle: type == 'signature'
-                ? FontStyle.italic
-                : FontStyle.normal,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.width - first.dx);
-      tp.paint(canvas, first);
     } else {
       final path = Path()..moveTo(first.dx, first.dy);
       for (final point in points.skip(1)) {

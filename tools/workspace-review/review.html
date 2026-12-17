@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Note Panda · Workspace and editor review</title>
+<style>
+/* FONTS */
+:root{--ink:#191727;--muted:#545265;--line:#d8d4e4;--iris:#553e95;--paper:#f5f4fa;--sky:#ebf1f8}
+*{box-sizing:border-box}
+body,button,select{font:400 16px/1.45 Outfit,system-ui,sans-serif;color:var(--ink)}
+body{background:var(--paper);margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+button,select{border:none;background:none;cursor:pointer;padding:0}
+button:focus-visible,select:focus-visible{outline:3px solid #7652d8;outline-offset:3px}
+h1,h2,figure,p{margin:0}
+#controls{position:sticky;top:0;z-index:3;background:#fff;box-shadow:0 1px 0 #14102122;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px clamp(12px,4vw,64px)}
+#controls select{width:min(100%,390px);font-size:17px;height:46px;background:#f5f4fa;border-radius:10px;padding:0 12px;font-weight:500}
+#controls>div{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.nav{display:grid;place-content:center;background:var(--ink);color:white;width:46px;height:46px;border-radius:50%}
+.nav:disabled{background:#dedce8;color:#58546d;cursor:default}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#progress{font-size:15px;min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+#usage{font-size:14px;color:var(--muted)}
+.sheet{width:100%;max-width:1500px;min-height:calc(100svh - 66px);margin:auto;padding:24px clamp(24px,4.1vw,65px);display:flex;flex-direction:column}
+.sheet[hidden]{display:none}
+.mast,.foot{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.mast{border-bottom:1px solid var(--line);padding-bottom:18px}
+.brand{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:600;letter-spacing:-.045em}
+.brand img{width:38px;height:38px;border-radius:11px}
+.counter,.foot{font-size:14px;font-weight:500;color:#575367}
+.counter{display:flex;align-items:center;gap:15px}
+.counter span{font-variant-numeric:tabular-nums;color:var(--ink)}
+.foot{border-top:1px solid var(--line);padding-top:17px;line-height:1.4}
+.foot b{font-weight:500;white-space:nowrap}
+.stage{display:grid;align-items:center;gap:clamp(22px,2.6vw,46px);grid-template-columns:24% 1fr;flex:1;padding:26px 0}
+.label{font-size:14px;color:var(--iris);letter-spacing:.10em;text-transform:uppercase;font-weight:600}
+h1,h2{font-weight:600;letter-spacing:-.046em;line-height:1.01;margin:16px 0 24px;font-size:clamp(35px,3.6vw,56px);text-wrap:balance}
+.lead{font-size:clamp(18px,1.56vw,22px);line-height:1.42;letter-spacing:-.012em}
+.note{margin-top:28px;color:var(--muted);font-size:17px;line-height:1.52}
+.note::before{display:block;content:"";height:3px;width:36px;background:#8e78be;margin-bottom:16px;border-radius:3px}
+.frames{display:flex;align-items:center;justify-content:center;gap:clamp(14px,1.8vw,24px)}
+figure{flex:1;min-width:0;text-align:center}
+figcaption{font-weight:500;font-size:16px;line-height:1.25;color:#403b57;margin-bottom:14px;letter-spacing:-.012em}
+.open{cursor:zoom-in;display:inline-block;max-width:100%;border-radius:21px;line-height:0;box-shadow:0 12px 24px #25204213,0 1px 3px #1711281c,0 0 0 1px #27244220}
+.open img{height:auto;width:auto;display:block;max-width:100%;max-height:clamp(450px,calc(100svh - 300px),800px);border-radius:inherit}
+[data-tone="lavender"]{background:#ede8fa}
+[data-tone="blue"]{background:#edf3fc}
+[data-tone="mint"]{background:#edf5f3}
+[data-tone="mint"] .note::before{background:#3b8770}
+[data-tone="mint"] .label{color:#15624f}
+[data-tone="blue"] .note::before{background:#5685ba}
+[data-tone="blue"] .label{color:#375a87}
+[data-tone="ink"]{background:#211e34;color:#fff;--muted:#d8d5e8;--line:#ffffff36}
+[data-tone="ink"] :is(.label,.counter,.foot,figcaption){color:#dbd4f4}
+[data-tone="ink"] .counter span{color:white}
+[data-tone="ink"] .note::before{background:#b7a1ed}
+[data-tone="ink"] .open{box-shadow:0 12px 32px #110d2077,0 0 0 1px #ffffff28}
+.wide figure:first-child{flex:1.05}
+.wide figure:last-child{flex:1.4}
+dialog{padding:0;border:none;background:none;overflow:visible;text-align:center;max-width:100vw;max-height:100dvh}
+dialog::backdrop{background:#171425f5}
+dialog img{display:block;max-height:calc(100dvh - 76px);max-width:96vw;margin:auto;object-fit:contain}
+dialog button{height:48px;width:48px;background:white;color:var(--ink);font-size:28px;border-radius:50%}
+dialog header{height:68px;display:flex;align-items:center;justify-content:space-between;gap:14px;color:white;font-size:18px}
+dialog button[aria-label="Close image"]{flex-shrink:0}
+@media screen and (max-width:995px){
+  #usage{display:none}.stage{display:block}.text{max-width:750px;margin-bottom:32px}
+  .note{margin-top:14px}.note::before{display:none}.sheet{padding:24px}
+  h1,h2{margin-top:8px;margin-bottom:12px}.foot{margin-top:auto}
+}
+@media screen and (max-width:680px){
+  #controls{gap:8px;padding-block:8px}#controls>div{gap:6px}#progress{display:none}
+  #controls select{min-width:0;font-size:15px;padding-left:8px;width:100%}
+  .sheet{padding:16px;min-height:calc(100svh - 62px)}
+  .brand{font-size:19px;gap:8px;white-space:nowrap}.brand img{width:30px;height:30px;border-radius:8px}
+  .mast{padding-bottom:14px;gap:8px}.counter{font-size:13px}.counter b{display:none}
+  .label{font-size:12px}.note{font-size:16px}.text{margin-bottom:26px}
+  .frames{display:block}.frames figure+figure{margin-top:30px}
+  .open img{max-height:none;width:100%;max-width:390px}.open{max-width:100%;border-radius:18px}
+  .wide .open img{max-width:100%}.foot{flex-direction:column;align-items:flex-start;gap:8px;font-size:13px}
+  .stage{padding:22px 0}
+}
+@page{size:1280px 900px;margin:0}
+@media print{
+  #controls,dialog{display:none!important}
+  .open:focus-visible{outline:none}
+  .sheet,.sheet[hidden]{width:1280px;height:900px;min-height:0;max-width:none;margin:0;padding:32px 48px;display:flex;break-inside:avoid;break-after:page}
+  .sheet:last-child{break-after:auto}
+  .stage{grid-template-columns:278px 1fr;gap:36px;padding:22px 0}
+  .note{font-size:18px}.lead{font-size:21px}h1,h2{font-size:46px}
+  .frames{gap:21px}.open img{max-height:620px}
+  .wide .open img{max-height:560px}
+}
+</style>
+</head>
+<body>
+<nav id="controls" aria-label="Review sections">
+  <select id="index" aria-label="Choose a section"></select>
+  <span id="usage">Select a screen to enlarge it</span>
+  <div>
+    <button id="prev" class="nav" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M14 5 7 12l7 7M7 12h13"/></svg></button>
+    <span id="progress" aria-live="polite"></span>
+    <button id="next" class="nav" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7M4 12h13"/></svg></button>
+  </div>
+</nav>
+<main><!-- PAGES --></main>
+<dialog aria-label="Enlarged screen" id="viewer">
+  <header><span id="caption"></span><button aria-label="Close image">×</button></header>
+  <img alt="">
+</dialog>
+<script>
+const pages=Array.from(document.querySelectorAll('.sheet'))
+const select=document.querySelector('#index'), modal=document.querySelector('#viewer')
+const back=document.querySelector('#prev'), forward=document.querySelector('#next')
+let current=0
+function go(n){
+  current=Math.max(0,Math.min(n,pages.length-1))
+  pages.forEach((page,i)=>page.hidden=i!==current)
+  back.disabled=current===0
+  forward.disabled=current===pages.length-1
+  select.selectedIndex=current
+  document.querySelector('#progress').textContent=(current+1)+' / '+pages.length
+  window.scrollTo(0,0)
+}
+pages.forEach((page,i)=>{
+  const title=page.querySelector('h1,h2').textContent
+  select.add(new Option(String(i+1).padStart(2,'0')+'   '+title))
+  page.querySelectorAll('.open').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const screen=btn.querySelector('img')
+      const img=modal.querySelector('img')
+      img.src=screen.src
+      img.alt=screen.alt
+      modal.querySelector('#caption').textContent=screen.alt
+      modal.showModal()
+    })
+  })
+})
+modal.querySelector('button').onclick=()=>modal.close()
+modal.addEventListener('click',e=>{if(e.target===modal)modal.close()})
+select.onchange=()=>go(select.selectedIndex)
+back.onclick=()=>go(current-1)
+forward.onclick=()=>go(current+1)
+window.addEventListener('keydown',e=>{
+  if(modal.open||e.target===select||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='ArrowRight')go(current+1)
+  if(e.key==='ArrowLeft')go(current-1)
+})
+go(0)
+</script>
+</body></html>

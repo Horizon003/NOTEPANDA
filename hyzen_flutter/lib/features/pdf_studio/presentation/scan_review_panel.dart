@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'scan_pdf_screen.dart';
 
@@ -29,22 +30,25 @@ class ScanReviewPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                'Page ${selected + 1} of ${pages.length}',
-                style: theme.textTheme.labelLarge,
+              Expanded(
+                child: Text(
+                  'Page ${selected + 1} of ${pages.length}',
+                  style: theme.textTheme.labelLarge,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: 'Previous page',
                 onPressed: selected > 0 ? () => onSelected(selected - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const Icon(Iconsax.arrow_left_2_copy),
               ),
               IconButton(
                 tooltip: 'Next page',
                 onPressed: selected + 1 < pages.length
                     ? () => onSelected(selected + 1)
                     : null,
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const Icon(Iconsax.arrow_right_3_copy),
               ),
             ],
           ),
@@ -61,14 +65,22 @@ class ScanReviewPanel extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: ColoredBox(
                   color: theme.colorScheme.surface,
-                  child: Center(child: ScanPageImage(path: pages[selected])),
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    child: Center(
+                      key: ValueKey(pages[selected]),
+                      child: ScanPageImage(path: pages[selected]),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 40,
+            height: 48,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: pages.length,
@@ -76,8 +88,11 @@ class ScanReviewPanel extends StatelessWidget {
               itemBuilder: (context, index) => InkWell(
                 onTap: () => onSelected(index),
                 borderRadius: BorderRadius.circular(7),
-                child: Container(
-                  width: 34,
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  width: 48,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(7),
                     border: Border.all(

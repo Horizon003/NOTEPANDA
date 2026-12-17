@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../features/academics/presentation/lecture_player_screen.dart';
 import '../features/admin/presentation/professional_verification_screen.dart';
 import '../features/study_progress/study_calendar.dart';
@@ -305,7 +306,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) =>
             ScanPdfScreen(initialAction: s.uri.queryParameters['source']),
       ),
-      GoRoute(path: '/lecture-player', builder: (_, state) { final data = state.extra as Map<String, dynamic>? ?? {}; return LecturePlayerScreen(title: '${data['title'] ?? 'Lecture'}', url: '${data['url'] ?? ''}'); }),
+      GoRoute(
+        path: '/lecture-player',
+        builder: (_, state) {
+          final data = state.extra as Map<String, dynamic>? ?? {};
+          return LecturePlayerScreen(
+            title: '${data['title'] ?? 'Lecture'}',
+            url: '${data['url'] ?? ''}',
+          );
+        },
+      ),
       GoRoute(path: '/lectures', builder: (_, __) => const LecturesScreen()),
       GoRoute(
         path: '/notifications',
@@ -406,7 +416,7 @@ class _RouteError extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: const HTopBar(title: 'Page unavailable'),
     body: EmptyState(
-      icon: Icons.search_off_rounded,
+      icon: Iconsax.search_status_copy,
       title: 'This page could not be found',
       action: HButton(label: 'Go home', onPressed: () => context.go('/home')),
     ),

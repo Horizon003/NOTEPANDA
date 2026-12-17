@@ -138,6 +138,7 @@ class BoolPref extends FamilyNotifier<bool, String> {
     'pref_wifi_only': false,
     'pref_announcements': true,
     'pref_ambient_motion': true,
+    'pref_live_timer': true,
   };
   void set(bool v) {
     state = v;

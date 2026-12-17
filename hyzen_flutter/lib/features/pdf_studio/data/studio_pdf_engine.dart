@@ -13,6 +13,7 @@ class StudioPage {
     this.path,
     this.index, {
     this.rotation = 0,
+    this.crop,
     this.blank = false,
     this.annotations = const [],
   }) : id = _nextId++;
@@ -20,32 +21,42 @@ class StudioPage {
     : path = '',
       index = 0,
       rotation = 0,
+      crop = null,
       blank = true,
       annotations = const [],
       id = _nextId++;
-  StudioPage._rotated(
+  StudioPage._edited(
     this.path,
     this.index,
     this.rotation,
     this.id,
     this.annotations,
+    this.crop,
   ) : blank = false;
   static int _nextId = 0;
   final int id;
   final String path;
   final int index;
   final int rotation;
+
+  /// Normalized visible bounds before adding any user rotation.
+  final Rect? crop;
+
+  StudioPage cropped(Rect? bounds) => blank
+      ? this
+      : StudioPage._edited(path, index, rotation, id, annotations, bounds);
   final bool blank;
   final List<Map<String, dynamic>> annotations;
 
   StudioPage rotate() => blank
       ? this
-      : StudioPage._rotated(
+      : StudioPage._edited(
           path,
           index,
           (rotation + 90) % 360,
           id,
           annotations,
+          crop,
         );
 
   Map<String, Object> toMap() => {
@@ -54,6 +65,8 @@ class StudioPage {
     'rotation': rotation,
     'blank': blank,
     'annotations': annotations,
+    if (crop != null)
+      'crop': [crop!.left, crop!.top, crop!.right, crop!.bottom],
   };
 }
 
@@ -61,8 +74,14 @@ class StudioPdfEngine {
   static const _pdf = MethodChannel('com.hyzen.pharmd/pdf_studio');
   static const _files = MethodChannel('com.hyzen.pharmd/csv_files');
 
-  static Future<List<PickedStudioFile>> pickFiles() async {
-    final files = await _files.invokeListMethod<dynamic>('pickStudioFiles');
+  static Future<List<PickedStudioFile>> pickFiles({
+    String kind = 'any',
+    bool multiple = true,
+  }) async {
+    final files = await _files.invokeListMethod<dynamic>('pickStudioFiles', {
+      'kind': kind,
+      'multiple': multiple,
+    });
     return [
       for (final entry in files ?? const [])
         if (entry is Map && entry['name'] is String && entry['path'] is String)
@@ -70,11 +89,27 @@ class StudioPdfEngine {
     ];
   }
 
+  static Future<void> releasePickerCopies(List<PickedStudioFile> picked) async {
+    if (picked.isEmpty) return;
+    try {
+      await _files.invokeMethod<bool>('releaseStudioFiles', {
+        'paths': [for (final file in picked) file.path],
+      });
+    } on PlatformException {
+      // A pending cleanup can be retried by the next picker session.
+    } on MissingPluginException {
+      // The host may not implement staging cleanup on other platforms.
+    }
+  }
+
   static Future<int> pageCount(String path) async =>
       await _pdf.invokeMethod<int>('pageCount', {'path': path}) ?? 0;
 
   /// Page import preserves text and vectors; flatten is an explicit image export.
-  static Future<String> compose(List<StudioPage> pages, {bool flatten = false}) async =>
+  static Future<String> compose(
+    List<StudioPage> pages, {
+    bool flatten = false,
+  }) async =>
       await _pdf.invokeMethod<String>('compose', {
         'pages': [for (final page in pages) page.toMap()],
         'flatten': flatten,
@@ -82,23 +117,43 @@ class StudioPdfEngine {
       '';
 
   static Future<String> protect(String path, String password) async =>
-      await _pdf.invokeMethod<String>('protect', {'path': path, 'password': password}) ?? '';
+      await _pdf.invokeMethod<String>('protect', {
+        'path': path,
+        'password': password,
+      }) ??
+      '';
 
-  static Future<String> richDocument(List<Map<String,Object>> blocks,String format) async =>
-      await _pdf.invokeMethod<String>('richDocument',{'blocks':blocks,'format':format}) ?? '';
+  static Future<String> richDocument(
+    List<Map<String, Object>> blocks,
+    String format,
+  ) async =>
+      await _pdf.invokeMethod<String>('richDocument', {
+        'blocks': blocks,
+        'format': format,
+      }) ??
+      '';
 
   static Future<String> compress(String path, String preset) async =>
-      await _pdf.invokeMethod<String>('compress', {'path': path, 'preset': preset}) ?? '';
+      await _pdf.invokeMethod<String>('compress', {
+        'path': path,
+        'preset': preset,
+      }) ??
+      '';
 
   static Future<({String path, String text, List<String> pages})> ocr(
     String path,
   ) async {
-    final result = await _pdf.invokeMapMethod<String, dynamic>('ocr', {'path': path});
-    if (result == null || result['path'] is! String || result['text'] is! String) {
+    final result = await _pdf.invokeMapMethod<String, dynamic>('ocr', {
+      'path': path,
+    });
+    if (result == null ||
+        result['path'] is! String ||
+        result['text'] is! String) {
       throw const FormatException('Recognition did not finish.');
     }
     final pages = [
-      for (final page in result['pages'] is List ? result['pages'] as List : const [])
+      for (final page
+          in result['pages'] is List ? result['pages'] as List : const [])
         if (page is String) page,
     ];
     return (
@@ -132,9 +187,11 @@ class StudioPdfEngine {
 
   static Future<({Uint8List bytes, int width, int height})> renderPage(
     String path,
-    int index,
-  ) async {
+    int index, {
+    int maxDimension = 1800,
+  }) async {
     final data = await _pdf.invokeMapMethod<String, dynamic>('renderPage', {
+      if (maxDimension != 1800) 'maxDimension': maxDimension.clamp(128, 1800),
       'path': path,
       'index': index,
     });

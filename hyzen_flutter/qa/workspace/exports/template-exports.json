@@ -1,0 +1,231 @@
+[
+  {
+    "template": "Professional CV",
+    "file": "word-01.docx",
+    "kind": "word",
+    "paragraphs": 20,
+    "tables": 0,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Modern Resume",
+    "file": "word-02.docx",
+    "kind": "word",
+    "paragraphs": 20,
+    "tables": 0,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Academic Assignment",
+    "file": "word-03.docx",
+    "kind": "word",
+    "paragraphs": 16,
+    "tables": 0,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Academic Report",
+    "file": "word-04.docx",
+    "kind": "word",
+    "paragraphs": 12,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Research Document",
+    "file": "word-05.docx",
+    "kind": "word",
+    "paragraphs": 12,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Business Letter",
+    "file": "word-06.docx",
+    "kind": "word",
+    "paragraphs": 14,
+    "tables": 0,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Cover Letter",
+    "file": "word-07.docx",
+    "kind": "word",
+    "paragraphs": 14,
+    "tables": 0,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Meeting Notes",
+    "file": "word-08.docx",
+    "kind": "word",
+    "paragraphs": 14,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Project Proposal",
+    "file": "word-09.docx",
+    "kind": "word",
+    "paragraphs": 15,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Professional Report",
+    "file": "word-10.docx",
+    "kind": "word",
+    "paragraphs": 12,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Simple Invoice",
+    "file": "word-11.docx",
+    "kind": "word",
+    "paragraphs": 12,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Personal Notes",
+    "file": "word-12.docx",
+    "kind": "word",
+    "paragraphs": 14,
+    "tables": 1,
+    "pdf_pages": 1,
+    "libreoffice_pages": 1
+  },
+  {
+    "template": "Modern Minimal",
+    "file": "slides-01.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 2,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Corporate Business",
+    "file": "slides-02.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Startup Pitch Deck",
+    "file": "slides-03.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Academic Presentation",
+    "file": "slides-04.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 52,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Educational Presentation",
+    "file": "slides-05.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 51,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Creative Portfolio",
+    "file": "slides-06.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Marketing Presentation",
+    "file": "slides-07.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Technology Presentation",
+    "file": "slides-08.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Project Presentation",
+    "file": "slides-09.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Professional Report",
+    "file": "slides-10.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 49,
+    "charts": 1,
+    "images": 3,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  },
+  {
+    "template": "Data Presentation",
+    "file": "slides-11.pptx",
+    "kind": "slides",
+    "slides": 10,
+    "text_boxes": 50,
+    "charts": 1,
+    "images": 2,
+    "pdf_pages": 10,
+    "libreoffice_pages": 10
+  }
+]

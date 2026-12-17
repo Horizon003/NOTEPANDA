@@ -1,3 +1,5 @@
+import '../../../core/widgets/surfaces.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/workspace_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,9 +8,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../app/providers.dart';
 import '../../auth/domain/reference_data.dart';
+import '../../home/data/recent_controller.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/ui_kit.dart';
-import '../../../core/widgets/hyzen_art.dart';
+
 import '../../content/data/content_providers.dart';
 import '../../downloads/data/downloads_controller.dart';
 import '../../downloads/domain/download_record.dart';
@@ -24,10 +27,10 @@ Color kindColor(LibraryKind k) => switch (k) {
 };
 
 IconData kindIcon(LibraryKind k) => switch (k) {
-  LibraryKind.notes => Icons.menu_book_rounded,
-  LibraryKind.mcqs => Icons.quiz_rounded,
-  LibraryKind.papers => Icons.history_edu_rounded,
-  LibraryKind.special => Icons.auto_stories_rounded,
+  LibraryKind.notes => Iconsax.book_1_copy,
+  LibraryKind.mcqs => Iconsax.task_square_copy,
+  LibraryKind.papers => Iconsax.teacher_copy,
+  LibraryKind.special => Iconsax.book_1_copy,
 };
 
 /// Study tab: all libraries (only enabled sections, CONFIRMED sectionEnabled).
@@ -39,8 +42,13 @@ class StudyHubScreen extends ConsumerWidget {
         .where((k) => ref.watch(sectionEnabledProvider(k.sectionId)))
         .toList();
     final lectures = ref.watch(sectionEnabledProvider('lectures'));
+    final recent = ref
+        .watch(recentProvider)
+        .where((item) => kinds.contains(item.file.kind))
+        .firstOrNull
+        ?.file;
     return TabPage(
-      title: 'Study',
+      title: 'Study library',
       subtitle: ReferenceData.yearLabel(ref.watch(professionalYearProvider)),
       onRefresh: () => refreshContent(ref, [
         'pw_settings',
@@ -52,39 +60,85 @@ class StudyHubScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
           sliver: SliverList.list(
             children: [
-              if (kinds.isNotEmpty) ...[
-                HyzenBanner(
-                  title: "Today's study",
-                  subtitle: 'Notes, MCQs & past papers',
-                  art: 'study-kit',
-                  eyebrow: ReferenceData.yearLabel(
-                    ref.watch(professionalYearProvider),
-                  ),
-                  actionLabel: 'Open library',
-                  action: () => context.push('/study/${kinds.first.name}'),
-                ),
-                const Gap(18),
-              ],
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Your libraries',
-                      style: Theme.of(context).textTheme.titleLarge,
+                  if (kinds.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => context.go('/search', extra: true),
+                      icon: const Icon(Iconsax.search_normal_1_copy, size: 18),
+                      label: const Text('Search'),
                     ),
-                  ),
                   TextButton.icon(
                     onPressed: () => context.open('/profile/edit'),
-                    icon: const Icon(Icons.tune_rounded, size: 14),
+                    icon: const Icon(Iconsax.setting_4_copy, size: 17),
                     label: const Text('Change year'),
                   ),
                 ],
               ),
-              const Gap(8),
-              for (final k in kinds) _LibraryCard(kind: k),
+              if (recent != null)
+                HCard(
+                  onTap: () => context.push('/viewer', extra: recent),
+                  child: Row(
+                    children: [
+                      const Icon(Iconsax.book_1_copy),
+                      const Gap(12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Continue reading',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            Text(
+                              recent.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Iconsax.arrow_right_3_copy),
+                    ],
+                  ),
+                ),
+              const Gap(10),
+              LayoutBuilder(
+                builder: (context, c) {
+                  final columns =
+                      (c.maxWidth / MediaQuery.textScalerOf(context).scale(145))
+                          .floor()
+                          .clamp(
+                            c.maxWidth >= 275 &&
+                                    MediaQuery.textScalerOf(context).scale(14) <
+                                        20
+                                ? 2
+                                : 1,
+                            4,
+                          );
+                  final width = (c.maxWidth - 12 * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final (index, k) in kinds.indexed)
+                        SizedBox(
+                          width: width,
+                          child: HEntrance(
+                            order: index,
+                            child: _LibraryCard(kind: k),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              const Gap(14),
               if (lectures)
                 ResourceTile(
-                  icon: Icons.play_circle_rounded,
+                  icon: Iconsax.play_circle_copy,
                   color: HColors.lectures,
                   eyebrow: 'Video',
                   title: 'Lectures',
@@ -93,7 +147,7 @@ class StudyHubScreen extends ConsumerWidget {
                 ),
               if (kinds.isEmpty && !lectures)
                 const EmptyState(
-                  icon: Icons.lock_clock_rounded,
+                  icon: Iconsax.lock_circle_copy,
                   title: 'Libraries are closed',
                   message: 'The admin has temporarily hidden all libraries.',
                 ),
@@ -112,27 +166,75 @@ class _LibraryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lib = ref.watch(libraryProvider(kind));
     final n = lib.valueOrNull?.data.fileCount;
-    return ResourceTile(
-      icon: kindIcon(kind),
-      leading: WorkspaceIcon(switch (kind) {
-        LibraryKind.notes => WorkspaceGlyph.notes,
-        LibraryKind.papers => WorkspaceGlyph.papers,
-        LibraryKind.special => WorkspaceGlyph.books,
-        LibraryKind.mcqs => WorkspaceGlyph.mcqs,
-      }, size: 42),
-      surfaceColor: switch (kind) {
-        LibraryKind.notes => const Color(0xFFE8DFF8),
-        LibraryKind.papers => const Color(0xFFFFE5CB),
-        LibraryKind.special => const Color(0xFFDDEEE2),
-        LibraryKind.mcqs => const Color(0xFFDCE8FF),
+    final t = Theme.of(context);
+    final tint = switch (kind) {
+      LibraryKind.notes => const Color(0xffded5ff),
+      LibraryKind.mcqs => const Color(0xffcce4ff),
+      LibraryKind.special => const Color(0xffc3eddd),
+      LibraryKind.papers => const Color(0xffffdfc2),
+    };
+    final glyph = switch (kind) {
+      LibraryKind.notes => WorkspaceGlyph.notes,
+      LibraryKind.mcqs => WorkspaceGlyph.mcqs,
+      LibraryKind.special => WorkspaceGlyph.books,
+      LibraryKind.papers => WorkspaceGlyph.papers,
+    };
+    return LayoutBuilder(
+      builder: (context, c) {
+        final compact = c.maxWidth < 145;
+        return HCard(
+          radius: 24,
+          padding: EdgeInsets.all(compact ? 10 : 16),
+          color: t.brightness == Brightness.dark
+              ? Color.alphaBlend(
+                  tint.withValues(alpha: .12),
+                  t.colorScheme.surface,
+                )
+              : tint,
+          onTap: () => context.push('/study/${kind.name}'),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (c.maxWidth * 1.25 - 32).clamp(146, 220),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: WorkspaceIcon(glyph, size: compact ? 54 : 72),
+                      ),
+                    ),
+                    const Icon(Iconsax.arrow_right_3_copy, size: 18),
+                  ],
+                ),
+                const Gap(12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(kind.title, style: t.textTheme.titleLarge),
+                    const Gap(4),
+                    Text(
+                      n == null
+                          ? (lib.isLoading ? 'Loading…' : 'Library')
+                          : n == 1
+                          ? '1 file'
+                          : '$n files',
+                      style: t.textTheme.bodySmall?.copyWith(
+                        color: t.colorScheme.onSurface.withValues(alpha: .77),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
       },
-      color: kindColor(kind),
-      eyebrow: n == null
-          ? (lib.isLoading ? 'Loading\u2026' : 'Library')
-          : '$n files',
-      title: kind.title,
-      subtitle: kind.blurb,
-      onTap: () => context.push('/study/${kind.name}'),
     );
   }
 }
@@ -165,7 +267,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
       body = const SliverFillRemaining(
         hasScrollBody: false,
         child: EmptyState(
-          icon: Icons.lock_clock_rounded,
+          icon: Iconsax.lock_circle_copy,
           title: 'Temporarily unavailable',
           message: 'This library has been hidden by the admin.',
         ),
@@ -231,7 +333,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
             if (r.notFound)
               const SliverToBoxAdapter(
                 child: EmptyState(
-                  icon: Icons.search_off_rounded,
+                  icon: Iconsax.search_status_copy,
                   title: 'Not found',
                   message: 'This item was moved or unpublished.',
                 ),
@@ -239,7 +341,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
             else if (items.isEmpty)
               SliverToBoxAdapter(
                 child: EmptyState(
-                  icon: Icons.inbox_rounded,
+                  icon: Iconsax.direct_inbox_copy,
                   title: q.isEmpty ? 'Nothing published yet' : 'No matches',
                   message: q.isEmpty
                       ? 'Check back soon \u2014 new material is added regularly.'
@@ -279,7 +381,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (y) => _Item(
                 y.label,
                 (c, col) => ResourceTile(
-                  icon: Icons.workspace_premium_rounded,
+                  icon: Iconsax.medal_star_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -308,7 +410,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (s) => _Item(
                 s.label,
                 (c, col) => ResourceTile(
-                  icon: Icons.calendar_month_rounded,
+                  icon: Iconsax.calendar_1_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -340,7 +442,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (su) => _Item(
                 su.label,
                 (c, col) => ResourceTile(
-                  icon: Icons.science_rounded,
+                  icon: Iconsax.glass_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -369,7 +471,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (sec) => _Item(
                 sec.title,
                 (c, col) => ResourceTile(
-                  icon: Icons.folder_copy_rounded,
+                  icon: Iconsax.folder_add_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -402,7 +504,7 @@ class _LibraryLevelScreenState extends ConsumerState<LibraryLevelScreen> {
               (tp) => _Item(
                 tp.title,
                 (c, col) => ResourceTile(
-                  icon: Icons.topic_rounded,
+                  icon: Iconsax.folder_2_copy,
                   color: col,
                   surfaceColor: Color.alphaBlend(
                     col.withValues(alpha: .12),
@@ -492,13 +594,13 @@ class FileTile extends ConsumerWidget {
       badge = const StatusPill(
         label: 'Saved offline',
         color: HColors.success,
-        icon: Icons.download_done_rounded,
+        icon: Iconsax.archive_tick_copy,
       );
     } else if (rec?.status == DownloadStatus.downloading) {
       badge = const StatusPill(
         label: 'Downloading\u2026',
         color: HColors.info,
-        icon: Icons.downloading_rounded,
+        icon: Iconsax.import_2_copy,
       );
     }
     return ResourceTile(
@@ -508,7 +610,7 @@ class FileTile extends ConsumerWidget {
       subtitle: !compact && file.trail.isNotEmpty ? file.trail.last : null,
       badge: compact ? null : badge,
       compact: compact,
-      trailing: Icon(Icons.open_in_full_rounded, size: 20, color: color),
+      trailing: Icon(Iconsax.maximize_copy, size: 20, color: color),
       onTap: () => context.push('/viewer', extra: file),
     );
   }
@@ -566,14 +668,17 @@ class LecturesScreen extends ConsumerWidget {
             for (final l in su.lectures) {
               rows.add(
                 ResourceTile(
-                  icon: Icons.play_circle_fill_rounded,
+                  icon: Iconsax.play_circle_copy,
                   color: HColors.lectures,
                   title: l.title,
                   subtitle: se.label,
-                  trailing: const Icon(Icons.play_arrow_rounded, size: 20),
+                  trailing: const Icon(Iconsax.play_copy, size: 20),
                   onTap: () => l.uri == null
                       ? showHSnack(context, 'Link missing', error: true)
-                      : context.push('/lecture-player', extra: {'title': l.title, 'url': l.uri.toString()}),
+                      : context.push(
+                          '/lecture-player',
+                          extra: {'title': l.title, 'url': l.uri.toString()},
+                        ),
                 ),
               );
             }
@@ -587,13 +692,13 @@ class LecturesScreen extends ConsumerWidget {
             const HeroPanel(
               eyebrow: 'Video',
               title: 'Lectures',
-              icon: Icons.play_circle_rounded,
+              icon: Iconsax.play_circle_copy,
               color: HColors.lectures,
             ),
             ...rows.isEmpty
                 ? [
                     const EmptyState(
-                      icon: Icons.video_library_outlined,
+                      icon: Iconsax.video_play_copy,
                       title: 'No lectures yet',
                     ),
                   ]

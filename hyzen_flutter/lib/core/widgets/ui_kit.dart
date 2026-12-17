@@ -1,3 +1,4 @@
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'workspace_icons.dart';
 import 'refinement_art.dart';
@@ -12,31 +13,31 @@ import 'hyzen_art.dart';
 IconData documentIconForName(String name) {
   final lower = name.toLowerCase();
   if (lower.endsWith('.pdf') || lower.contains('pdf')) {
-    return Icons.picture_as_pdf_rounded;
+    return Iconsax.document_1_copy;
   }
   if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
-    return Icons.article_rounded;
+    return Iconsax.note_text_copy;
   }
   if (lower.endsWith('.ppt') || lower.endsWith('.pptx')) {
-    return Icons.slideshow_rounded;
+    return Iconsax.monitor_copy;
   }
   if (lower.endsWith('.xls') ||
       lower.endsWith('.xlsx') ||
       lower.endsWith('.csv')) {
-    return Icons.table_chart_rounded;
+    return Iconsax.grid_1_copy;
   }
   if (lower.endsWith('.txt') ||
       lower.endsWith('.md') ||
       lower.endsWith('.rtf')) {
-    return Icons.text_snippet_rounded;
+    return Iconsax.document_normal_copy;
   }
   if (lower.endsWith('.jpg') ||
       lower.endsWith('.jpeg') ||
       lower.endsWith('.png') ||
       lower.endsWith('.webp')) {
-    return Icons.image_rounded;
+    return Iconsax.gallery_copy;
   }
-  return Icons.description_rounded;
+  return Iconsax.document_text_copy;
 }
 
 Color documentColorForName(String name) {
@@ -103,11 +104,11 @@ class ResourceTile extends StatelessWidget {
         child: Row(
           children: [
             leading ??
-                (icon == Icons.description_rounded
+                (icon == Iconsax.document_text_copy
                     ? const RefinementArt(RefinementGlyph.document, size: 40)
-                    : (icon == Icons.play_circle_fill_rounded ||
-                          icon == Icons.play_circle_rounded ||
-                          icon == Icons.video_library_outlined)
+                    : (icon == Iconsax.play_circle_copy ||
+                          icon == Iconsax.play_circle_copy ||
+                          icon == Iconsax.video_play_copy)
                     ? const RefinementArt(RefinementGlyph.lecture, size: 40)
                     : glyphForIcon(icon) != null
                     ? WorkspaceIcon(
@@ -154,7 +155,7 @@ class ResourceTile extends StatelessWidget {
             const SizedBox(width: 6),
             trailing ??
                 const Icon(
-                  Icons.chevron_right_rounded,
+                  Iconsax.arrow_right_3_copy,
                   size: 18,
                   color: HColors.ink2,
                 ),
@@ -183,6 +184,7 @@ class HSearchField extends StatefulWidget {
 }
 
 class _HSearchFieldState extends State<HSearchField> {
+  bool _focused = false;
   late final _c = TextEditingController(text: widget.initial);
   Timer? _t;
   @override
@@ -192,35 +194,52 @@ class _HSearchFieldState extends State<HSearchField> {
     super.dispose();
   }
 
-  void _emit(String v) {
+  void _emit(String v, {bool immediate = false}) {
     _t?.cancel();
-    _t = Timer(
-      const Duration(milliseconds: 250),
-      () => widget.onChanged(v.trim()),
-    );
+    if (immediate || v.trim().isEmpty) {
+      widget.onChanged(v.trim());
+    } else {
+      _t = Timer(
+        const Duration(milliseconds: 250),
+        () => widget.onChanged(v.trim()),
+      );
+    }
     setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _c,
-      autofocus: widget.autofocus,
-      textInputAction: TextInputAction.search,
-      onChanged: _emit,
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: _c.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () {
-                  _c.clear();
-                  _emit('');
-                },
-              ),
+    return Focus(
+      onFocusChange: (v) => setState(() => _focused = v),
+      child: AnimatedContainer(
+        duration: HMotion.duration(context),
+        curve: HMotion.curve,
+        margin: EdgeInsets.symmetric(horizontal: _focused ? 0 : 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: _focused ? HShadow.lifted : null,
+        ),
+        child: TextField(
+          controller: _c,
+          autofocus: widget.autofocus,
+          textInputAction: TextInputAction.search,
+          onChanged: _emit,
+          onSubmitted: (v) => _emit(v, immediate: true),
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            prefixIcon: const Icon(Iconsax.search_normal_1_copy),
+            suffixIcon: _c.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Iconsax.close_circle_copy),
+                    onPressed: () {
+                      _c.clear();
+                      _emit('');
+                    },
+                  ),
+          ),
+        ),
       ),
     );
   }
@@ -249,9 +268,9 @@ class HeroPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final artwork = icon == Icons.school_rounded
+    final artwork = icon == Iconsax.teacher_copy
         ? 'library'
-        : icon == Icons.download_done_rounded
+        : icon == Iconsax.archive_tick_copy
         ? 'downloads-card'
         : null;
     if (artwork != null) {
@@ -433,7 +452,7 @@ class NetImage extends StatelessWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.radius = 0,
-    this.icon = Icons.image_outlined,
+    this.icon = Iconsax.gallery_copy,
   });
   final String? url;
   final double? width;

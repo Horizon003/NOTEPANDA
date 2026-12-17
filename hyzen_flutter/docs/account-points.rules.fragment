@@ -1,0 +1,17 @@
+    function accountPoints(uid) {
+      let wallet = statePath(uid,'wallet');
+      let activity = statePath(uid,'activity');
+      let balance = existsAfter(wallet) ? getAfter(wallet).data.points : 0;
+      let elapsed = existsAfter(activity) ? getAfter(activity).data.totalMs : 0;
+      return balance + int(elapsed / 36000);
+    }
+    function projectedRank(uid,b) {
+      let m = getAfter(memberPath(uid)).data;
+      let path = rankPath(uid,m.get('academicYear',0));
+      let ledger = existsAfter(path) ? getAfter(path).data : emptyRank(0);
+      return rankEligible(m) && b.keys().hasOnly(['uid','alias','optOut','rankScope','academicYear','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
+        && b.uid == uid && b.alias == m.get('alias','Student') && b.rankScope == 'overall' && b.academicYear == 0 && b.optOut == false
+        && b.academicYear == ledger.academicYear && b.weekKey == ledger.weekKey && b.weekPoints == ledger.weekPoints && b.weekMinutes == ledger.weekMinutes
+        && b.monthKey == ledger.monthKey && b.monthPoints == ledger.monthPoints && b.monthMinutes == ledger.monthMinutes
+        && b.totalPoints == accountPoints(uid) && b.totalMinutes == ledger.totalMinutes && b.sourceVersion == ledger.sourceVersion;
+    }

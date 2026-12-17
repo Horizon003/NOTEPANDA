@@ -50,6 +50,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ScanFilterSheet), findsOneWidget);
         expect(calls.last.arguments['filter'], 'gray');
+        final brightness = find.byType(Slider).at(1);
+        final drag = await tester.startGesture(tester.getCenter(brightness));
+        await drag.moveBy(const Offset(50, 0));
+        await tester.pump();
+        expect(calls.last.arguments['brightness'], greaterThan(0));
+        await drag.up();
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(SwitchListTile));
         await tester.pumpAndSettle();
         await tester.tap(
