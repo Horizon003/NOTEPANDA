@@ -1,3 +1,4 @@
+import {motion,effectNames} from './effects.js'
 import { el, button } from './ui.js'
 import { slideSurface } from './render.js'
 
@@ -27,6 +28,26 @@ export function slideshow(session) {
     el.style.transform =
       'translate(-50%,-50%) scale(' + Math.min(stage.clientWidth / w, stage.clientHeight / h) + ')'
   }
+  let pending=[]
+  function runBatch(scene,items,exit=false){
+    const order=[...new Set(items.map(t=>t.o.order||0))].sort((a,b)=>a-b)
+    const effects=[]
+    let offset=exit?0:200
+    for(const key of order){
+      let span=0
+      for(const {n,o} of items.filter(t=>(t.o.order||0)===key)){
+        const node=scene.children[n]
+        node.style.visibility=''
+        if(session.reduce)continue
+        const a=motion(node,o,exit,offset)
+        if(!a)continue
+        span=Math.max(span,a.effect.getTiming().duration+a.effect.getTiming().delay-offset)
+        effects.push(a)
+      }
+      offset+=span
+    }
+    return effects
+  }
   function show(i) {
     if (i < 0 || i >= slides.length) {
       close()
@@ -52,36 +73,28 @@ export function slideshow(session) {
           ],
           timing,
         )
-      for (const [n, o] of slide.objects.entries()) {
-        if (!['fade', 'rise'].includes(o.entrance)) continue
-        const node = scene.children[n]
-        const start = { opacity: 0 },
-          end = { opacity: o.opacity }
-        if (o.entrance === 'rise') {
-          start.transform = 'translateY(56px) ' + node.style.transform
-          end.transform = 'translateY(0px) ' + node.style.transform
-        }
-        node.animate([start, end], { ...timing, delay: 200, fill: 'backwards' })
-      }
     }
+    const items=slide.objects.map((o,n)=>({o,n})).filter(({o})=>!o.hidden&&effectNames.includes(o.entrance)&&o.entrance!=='none')
+    pending=items.filter(t=>t.o.trigger==='tap').sort((a,b)=>(a.o.order||0)-(b.o.order||0))
+    for(const {n} of pending)scene.children[n].style.visibility='hidden'
+    runBatch(scene,items.filter(t=>t.o.trigger!=='tap'))
     counter.textContent = i + 1 + ' / ' + slides.length
     prev.disabled = i === 0
   }
   async function advance() {
     if (leaving) return
+    if(pending.length){
+      const key=pending[0].o.order||0
+      runBatch(content.firstElementChild,pending.filter(t=>(t.o.order||0)===key))
+      pending=pending.filter(t=>(t.o.order||0)!==key)
+      return
+    }
     leaving = true
     const token = showing
     if (!session.reduce) {
       const scene = content.firstElementChild
-      const effects = []
-      for (const [i, o] of slides[index].objects.entries()) {
-        if (o.exit !== 'fade') continue
-        const node = scene.children[i]
-        const opacity = getComputedStyle(node).opacity
-        effects.push(
-          node.animate([{ opacity }, { opacity: '0' }], { duration: 260, fill: 'forwards' }).finished,
-        )
-      }
+      for(const a of scene.getAnimations({subtree:true}))a.cancel()
+      const effects=runBatch(scene,slides[index].objects.map((o,n)=>({o,n})).filter(t=>!t.o.hidden&&t.o.exit&&t.o.exit!=='none'),true).map(a=>a.finished)
       // Previous, Close and a new presentation can interrupt this wait.
       // An old completion must never advance a newly rendered slide.
       if (effects.length) await Promise.allSettled(effects)

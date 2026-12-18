@@ -1,5 +1,6 @@
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'notification_inbox_view.dart';
+import 'image_notice.dart';
 import '../../core/widgets/polish_ui.dart';
 import '../../core/widgets/surfaces.dart';
 import 'dart:async';
@@ -57,6 +58,7 @@ class NotificationsController extends Notifier<List<Map<String, dynamic>>> {
           'body': n.body,
           'url': n.primaryUrl,
           'image': n.image,
+          'imageOnly': n.type == 'image',
         });
       }
     }, fireImmediately: true);
@@ -279,6 +281,14 @@ class NotificationsScreen extends ConsumerWidget {
           items: list,
           onOpen: (m) {
             ref.read(notificationsProvider.notifier).read('${m['id']}');
+            if (m['imageOnly'] == true) {
+              showDialog<void>(
+                context: context,
+                builder: (_) =>
+                    ImageNotice(url: m['image'], description: m['title']),
+              );
+              return;
+            }
             if ('${m['url'] ?? ''}'.isNotEmpty) {
               if (m['url'] == '/study-progress') {
                 context.push('/study-progress');

@@ -211,4 +211,4 @@ async function write(session, progress) {
   return new Blob([await pdf.save()], { type: 'application/pdf' })
 }
 window.pandaWriters ??= {}
-window.pandaWriters.pdf = { write, preview }
+window.pandaWriters.pdf = { write, preview, proof }

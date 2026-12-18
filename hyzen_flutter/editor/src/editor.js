@@ -1,9 +1,10 @@
-import * as compatibility from './office97.js'
+import {block,normalizeGroups} from './hierarchy.js'
+import { exportView } from './table-layout.js'
 import { slideshow } from './playback.js'
 import {
   History,
   clone,
-  snapshot,
+  snapshot,usedAssets,
   slideSize,
   wordSize,
   GAP,
@@ -613,7 +614,13 @@ export class Session {
   selectObject(id) {
     const o = this.objects.find((o) => o.id === id)
     if (!o) return
-    const ids = o.group ? this.objects.filter((i) => i.group === o.group).map((i) => i.id) : [id]
+    const members=block(this.objects,o)
+    if(members.some(item=>item.hidden||item.locked)){
+      this.select([])
+      notice('Use Layers to show or unlock this selection.')
+      return
+    }
+    const ids=members.map(item=>item.id)
     if (this.multi) {
       if (this.word && this.object && this.object.page !== o.page) {
         notice('Select elements on the same page.')
@@ -642,8 +649,8 @@ export class Session {
     this.stopText()
     const { model, view } = restore
     this.model = model
-    this.selected = view.selected
     this.slideIndex = view.slide
+    this.selected = view.selected.filter(id=>this.objects.some(o=>o.id===id&&!o.locked&&!o.hidden))
     this.pageIndex = view.page
     this.setMove(false)
     this.render(view.editing ? null : view.cursor)
@@ -663,11 +670,33 @@ export class Session {
       for (let i = this.objects.length - 1; i >= 0; i--) {
         if (this.selected.includes(this.objects[i].id)) this.objects.splice(i, 1)
       }
+      normalizeGroups(this.objects)
     })
     this.select([])
   }
+  copyLayers(){
+    const objects=clone(this.activeObjects)
+    normalizeGroups(objects)
+    this.copied={objects,assets:usedAssets({...this.model,slides:[{objects}]})}
+    this.toolbar.refresh()
+    notice('Copied to this presentation')
+  }
+  pasteLayers(){
+    if(!this.copied)return
+    const copies=copyObjects(this.copied.objects)
+    const [w,h]=this.size
+    const dx=copies.every(o=>o.x+o.w+18<=w)?18:0
+    const dy=copies.every(o=>o.y+o.h+18<=h)?18:0
+    for(const o of copies){o.x+=dx;o.y+=dy}
+    this.edit(()=>{
+      Object.assign(this.model.assets,this.copied.assets)
+      this.objects.push(...copies)
+    })
+    this.select(copies.map(o=>o.id))
+  }
   duplicate() {
     const copies = copyObjects(this.activeObjects)
+    normalizeGroups(copies)
     for (const o of copies) {
       o.x += 18
       o.y += 18
@@ -789,70 +818,68 @@ export class Session {
 
   async exportFile() {
     if (this.exporting) return
-    const office = this.word ? 'docx' : 'pptx'
-    const legacy = this.word ? 'doc' : 'ppt'
-    let format = await choose('Export a copy', [
-      [
-        legacy,
-        this.word ? 'Word document (.doc)' : 'PowerPoint presentation (.ppt)',
-        this.word ? 'text' : 'layout',
-      ],
-      ['pdf', 'PDF (.pdf)', 'export'],
-      ['more', 'More formats', 'more'],
-    ])
-    if (format === 'more')
-      format = await choose('Keep images and formatting', [
-        [
-          office,
-          this.word ? 'Word document (.docx)' : 'PowerPoint presentation (.pptx)',
-          this.word ? 'text' : 'layout',
-        ],
-      ])
-    if (format === legacy) {
-      const ok = await choose(
-        this.word ? 'Export editable text only?' : 'Export to PowerPoint 97?',
-        [
-          [
-            'text',
-            this.word ? 'Continue with text only' : 'Export presentation',
-            this.word ? 'text' : 'layout',
-          ],
-          ['cancel', 'Cancel', 'close'],
-        ],
-        this.word
-          ? 'Images, shapes, fonts and layout are omitted. Your original project stays in Workspace.'
-          : 'Text boxes, photos and basic shapes stay editable. Charts and tables become text. Lines, effects and some formatting may be lost. Your original project stays in Workspace.',
+    const output = await dialog('Export a copy', (body, done) => {
+      const field = el('label', 'field', body, 'File name')
+      const name = el('input', '', field)
+      name.maxLength = 100
+      const stem = (value) => value.trim().replace(/(?:\.(?:pdf|docx?|pptx?))+$/i, '').trim()
+      name.value = stem(this.title)
+      const formats = el('div', 'export-formats', body)
+      formats.setAttribute('role', 'radiogroup')
+      formats.setAttribute('aria-label', 'File type')
+      for (const [ext, title] of [
+        ['pdf', 'PDF (Recommended)'],
+        this.word ? ['docx', 'Editable Word (.docx)'] : ['pptx', 'Editable PowerPoint (.pptx)'],
+      ]) {
+        const row = el('label', 'choice', formats)
+        const radio = el('input', '', row)
+        radio.type = 'radio'
+        radio.name = 'format'
+        radio.value = ext
+        radio.checked = ext === 'pdf'
+        el('span', '', row, title)
+      }
+      el(
+        'p',
+        '',
+        body,
+        'PDF is recommended for viewing, sharing, and printing. Some apps and file browsers may not preview Word or PowerPoint files. Open a DOCX in Word to edit it, or a PPTX in PowerPoint to present or edit it.',
       )
-      if (ok !== 'text') return
-    }
-    if (!format) return
-    const name = await ask('Export ' + format.toUpperCase(), this.title, 'File name', {
-      ok: 'Export',
+      if(!this.word&&this.model.slides.some(slide=>slide.objects.some(o=>o.hidden)))
+        el('p','',body,'Hidden layers will be omitted from this copy. They remain in your project.')
+      if(!this.word&&this.model.slides.some(slide=>slide.objects.some(o=>(o.entrance&&o.entrance!=='none')||(o.exit&&o.exit!=='none'))))
+        el('p','',body,'PDF shows the finished design. PowerPoint supports basic fade and rise effects here. Other effects, triggers and custom timing stay in NotePanda.')
+      const submit = button('Export', () => {
+        const value = stem(name.value)
+        if (value) done({ name: value, format: formats.querySelector(':checked').value })
+      }, 'export', 'primary', true)
+      body.append(submit)
+      name.oninput = () => { submit.disabled = !stem(name.value) }
+      name.oninput()
     })
-    if (!name) return
+    if (!output) return
+    const { name, format } = output
     this.exporting = true
     let file
     try {
       busy('Saving changes…')
       await nextPaint()
       await this.save()
-      const writer =
-        format === legacy
-          ? compatibility
-          : await loadWriter(format === 'pdf' ? 'pdf' : this.model.kind)
+      const writer = await loadWriter(format === 'pdf' ? 'pdf' : this.model.kind)
       busy('Preparing ' + format.toUpperCase() + '…')
       await nextPaint()
-      const blob = await writer.write(this, busy)
+      const outputSession = exportView(this)
+      const blob = await writer.write(outputSession, busy)
       if (!blob?.size) throw Error('The export is empty. Your project is still saved.')
       busy('Verifying and saving to Workspace…')
       // A derived thumbnail is optional. It must never block a valid export.
       const preview =
-        format === 'pdf' || format === legacy ? null : await this.coverImage().catch(() => null)
+        format === 'pdf' ? null : await this.coverImage().catch(() => null)
       file = await native('export', {
         extension: format,
         name,
         data: await base64(blob),
-        pages: this.pageTotal,
+        pages: outputSession.pageTotal,
         preview,
       })
     } finally {

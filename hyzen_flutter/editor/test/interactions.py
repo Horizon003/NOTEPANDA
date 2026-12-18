@@ -192,7 +192,7 @@ def table_case(p):
     click(p, "Redo")
     assert body(p).locator('[colspan="4"]').count()
     shot(p, "word-table")
-    export_file(p, "Word document (.docx)", OUTPUT / "table.docx")
+    export_file(p, "Editable Word (.docx)", OUTPUT / "table.docx")
     doc = Document(OUTPUT / "table.docx")
     assert len(doc.tables[0].rows) == 4
     assert "North" in " ".join(x.text for row in doc.tables[0].rows for x in row.cells)
@@ -229,8 +229,8 @@ def page_case(p):
     p.wait_for_timeout(700)
     show(p)
     assert p.locator("#app .rm-page-break").count() == 2
-    export_file(p, "Word document (.docx)", OUTPUT / "pagination.docx")
-    export_file(p, "PDF (.pdf)", OUTPUT / "pagination.pdf")
+    export_file(p, "Editable Word (.docx)", OUTPUT / "pagination.docx")
+    export_file(p, "PDF (Recommended)", OUTPUT / "pagination.pdf")
     with fitz.open(OUTPUT / "pagination.pdf") as pdf:
         assert len(pdf) == 2, len(pdf)
         print([page.get_text()[:160] for page in pdf], flush=True)
@@ -279,7 +279,7 @@ def auto_case(p):
     p.wait_for_timeout(450)
     assert p.locator("#app .rm-page-break").count() == count
     click(p, "Fit to screen")
-    export_file(p, "PDF (.pdf)", OUTPUT / "flow.pdf")
+    export_file(p, "PDF (Recommended)", OUTPUT / "flow.pdf")
     with fitz.open(OUTPUT / "flow.pdf") as pdf:
         assert len(pdf) == count
         for page in pdf:
@@ -358,10 +358,10 @@ def slide_edit_case(p):
     drag(p, p.locator(".handle.move"), -14, -13)
     after = snap(p)["slides"][0]["objects"]
     assert abs((after[0]["x"] - after[1]["x"]) - (grouped[0]["x"] - grouped[1]["x"])) < 0.001
-    export_file(p, "PowerPoint presentation (.pptx)", OUTPUT / "grouped.pptx")
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "grouped.pptx")
     deck = Presentation(OUTPUT / "grouped.pptx")
     assert len(deck.slides[0].shapes[0].shapes) == 2
-    export_file(p, "PDF (.pdf)", OUTPUT / "grouped.pdf")
+    export_file(p, "PDF (Recommended)", OUTPUT / "grouped.pdf")
     with fitz.open(OUTPUT / "grouped.pdf") as pdf:
         assert "My slide title" in pdf[0].get_text()
     click(p, "Delete selection")
@@ -420,7 +420,7 @@ def slide_management_case(p):
     tool(p, "Background image")
     until(p, "JSON.parse(host.saved.data).slides[3].image")
     shot(p, "slide-design")
-    export_file(p, "PowerPoint presentation (.pptx)", OUTPUT / "changed.pptx")
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "changed.pptx")
     deck = Presentation(OUTPUT / "changed.pptx")
     assert round(deck.slide_width / deck.slide_height, 3) == 1.333
     assert "daylight" in deck.slides[2].notes_slide.notes_text_frame.text
@@ -445,7 +445,10 @@ def word_objects_case(p):
     p.wait_for_selector(".handle.move")
     assert len(snap(p)["objects"]) == 2
     tool(p, "Crop")
-    p.locator("dialog input[type=range]").first.fill("21")
+    assert p.locator(".crop-grip").count() == 8
+    grip = p.locator('[data-edge="w"]')
+    for _ in range(21):
+        grip.press("ArrowRight")
     shot(p, "crop-image")
     apply(p)
     assert abs(snap(p)["objects"][-1]["crop"][0] - 0.21) < 0.001
@@ -481,8 +484,8 @@ def word_objects_case(p):
     tool(p, "Border")
     input_value(p, 4, 1)
     apply(p)
-    export_file(p, "Word document (.docx)", OUTPUT / "word-objects.docx")
-    export_file(p, "PDF (.pdf)", OUTPUT / "word-objects.pdf")
+    export_file(p, "Editable Word (.docx)", OUTPUT / "word-objects.docx")
+    export_file(p, "PDF (Recommended)", OUTPUT / "word-objects.pdf")
     with ZipFile(OUTPUT / "word-objects.docx") as z:
         x = z.read("word/document.xml")
         etree.fromstring(x)
@@ -498,10 +501,18 @@ def slide_media_case(p):
     tab(p, "Insert")
     tool(p, "Image")
     p.wait_for_selector(".handle.move")
+    tool(p, "Adjust")
+    p.locator("input[aria-label=Brightness]").fill("25")
+    choose(p, "Flip horizontal")
+    apply(p)
+    changed=snap(p)["slides"][0]["objects"][-1]
+    assert changed["adjustments"]["Brightness"]==25 and changed["asset"]!=changed["originalAsset"]
+    click(p, "Undo")
+    assert snap(p)["slides"][0]["objects"][-1]["asset"]==changed["originalAsset"]
     tool(p, "Replace")
     until(p, 'host.calls.filter(x=>x==="image").length===2 && document.querySelector("#busy").hidden')
     tool(p, "Crop")
-    p.locator("dialog input").nth(2).fill("25")
+    p.locator(".crop-ratios").select_option("4:3")
     apply(p)
     tab(p, "Insert")
     tool(p, "Table")
@@ -512,7 +523,7 @@ def slide_media_case(p):
     p.locator("dialog .grid-editor input").nth(1).fill("62")
     apply(p)
     assert [o["type"] for o in snap(p)["slides"][0]["objects"]] == ["image", "table", "chart"]
-    export_file(p, "PowerPoint presentation (.pptx)", OUTPUT / "media.pptx")
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "media.pptx")
     deck = Presentation(OUTPUT / "media.pptx")
     assert deck.slides[0].shapes[1].table.cell(0, 0).text == "Weeks"
     assert deck.slides[0].shapes[2].chart.series[0].values[0] == 62
@@ -523,7 +534,7 @@ def slide_media_case(p):
     p.wait_for_selector(".playback")
     click(p, "Close slideshow")
     assert snap(p)["slides"][0]["objects"][2]["exit"] == "fade"
-    export_file(p, "PowerPoint presentation (.pptx)", OUTPUT / "effects.pptx")
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "effects.pptx")
     with ZipFile(OUTPUT / "effects.pptx") as z:
         slide = etree.fromstring(z.read("ppt/slides/slide1.xml"))
         chart = slide.find(".//{*}graphicFrame/{*}graphic/{*}graphicData/{*}chart")
@@ -634,11 +645,11 @@ def multilingual_case(p):
     for paragraph in paragraphs:
         assert paragraph in text_values(data), (paragraph, text_values(data))
     shot(p, "multilingual-word")
-    export_file(p, "Word document (.docx)", OUTPUT / "languages.docx")
+    export_file(p, "Editable Word (.docx)", OUTPUT / "languages.docx")
     doc = Document(OUTPUT / "languages.docx")
     strings = [p.text for p in doc.paragraphs]
     assert strings == paragraphs, strings
-    export_file(p, "PDF (.pdf)", OUTPUT / "languages.pdf")
+    export_file(p, "PDF (Recommended)", OUTPUT / "languages.pdf")
     extracted = PdfReader(OUTPUT / "languages.pdf", strict=True).pages[0].extract_text()
     with fitz.open(OUTPUT / "languages.pdf") as pdf:
         assert len(pdf) == 1 and not pdf.is_repaired

@@ -168,6 +168,19 @@ export class TextTools {
   }
   async font() {
     const selected = await dialog('Font family', (body, done) => {
+      const search = el('input', '', body)
+      search.type = 'search'
+      search.placeholder = 'Search fonts'
+      search.setAttribute('aria-label', 'Search fonts')
+      search.oninput = () => {
+        for (const item of body.querySelectorAll('.font-sample')) {
+          item.style.display = item.textContent
+            .toLowerCase()
+            .includes(search.value.toLowerCase().trim())
+            ? ''
+            : 'none'
+        }
+      }
       for (const name of fontList) {
         const b = button(name, () => done(name), '', 'choice font-sample')
         b.style.fontFamily = name
@@ -188,7 +201,7 @@ export class TextTools {
     const value = await colorChoice(
       highlight ? 'Highlight' : 'Text color',
       e.getAttributes(highlight ? 'highlight' : 'textStyle').color || this.s.object?.color || ink,
-      true,
+      true,this.s,
     )
     if (value)
       this.run((c) =>

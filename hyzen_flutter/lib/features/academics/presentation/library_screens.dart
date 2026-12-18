@@ -77,6 +77,26 @@ class StudyHubScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (kinds.contains(LibraryKind.special))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x5549cda4), blurRadius: 15),
+                      ],
+                    ),
+                    child: ResourceTile(
+                      icon: kindIcon(LibraryKind.special),
+                      color: HColors.special,
+                      eyebrow: 'Featured',
+                      title: LibraryKind.special.title,
+                      subtitle: 'Explore the collection',
+                      onTap: () => context.push('/study/special'),
+                    ),
+                  ),
+                ),
               if (recent != null)
                 HCard(
                   onTap: () => context.push('/viewer', extra: recent),
@@ -123,7 +143,10 @@ class StudyHubScreen extends ConsumerWidget {
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      for (final (index, k) in kinds.indexed)
+                      for (final (index, k)
+                          in kinds
+                              .where((k) => k != LibraryKind.special)
+                              .indexed)
                         SizedBox(
                           width: width,
                           child: HEntrance(
@@ -131,20 +154,45 @@ class StudyHubScreen extends ConsumerWidget {
                             child: _LibraryCard(kind: k),
                           ),
                         ),
+                      if (lectures)
+                        SizedBox(
+                          width: width,
+                          child: HCard(
+                            radius: 24,
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? Theme.of(context).colorScheme.surface
+                                : const Color(0xffcbebda),
+                            onTap: () => context.push('/lectures'),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: (width * 1.25 - 32).clamp(146, 220),
+                              ),
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Iconsax.play_circle_copy,
+                                    size: 45,
+                                  ),
+                                  Text(
+                                    'Lectures',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
+                                  const Text('Video lectures'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 },
               ),
-              const Gap(14),
-              if (lectures)
-                ResourceTile(
-                  icon: Iconsax.play_circle_copy,
-                  color: HColors.lectures,
-                  eyebrow: 'Video',
-                  title: 'Lectures',
-                  subtitle: 'Curated video lectures',
-                  onTap: () => context.push('/lectures'),
-                ),
               if (kinds.isEmpty && !lectures)
                 const EmptyState(
                   icon: Iconsax.lock_circle_copy,

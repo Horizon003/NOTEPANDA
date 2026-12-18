@@ -1,6 +1,7 @@
+import {defaults,effectNames,motion} from './effects.js'
 import { wordMargins, PAGE_SIZES, duplicateSlide, slideSize } from './model.js'
 import { themes, illustration, layouts, slideTitles, layoutFor, resizeSlide } from './templates.js'
-import { ask, button, el, dialog, fields, choose, colorChoice } from './ui.js'
+import { ask, button, el, dialog, field, fields, choose, colorChoice } from './ui.js'
 import { scaledPreview } from './render.js'
 import { pickImage } from './images.js'
 export class LayoutTools {
@@ -238,29 +239,49 @@ export class LayoutTools {
   async animate() {
     const s = this.s,
       o = s.object
-    const values = await fields(
-      'Slideshow effects',
-      {
-        entrance: [
-          'Entrance',
-          o.entrance || 'none',
-          [
-            ['none', 'None'],
-            ['fade', 'Fade in'],
-            ['rise', 'Rise'],
-          ],
-        ],
-        exit: [
-          'Exit',
-          o.exit || 'none',
-          [
-            ['none', 'None'],
-            ['fade', 'Fade out'],
-          ],
-        ],
-      },
-      'Apply and preview',
-    )
+    const values=await dialog('Slideshow effects',(body,done)=>{
+      const form=el('form','form',body)
+      const tiles=el('div','effect-tiles',form)
+      const names=effectNames.map(name=>[name,name[0].toUpperCase()+name.slice(1)])
+      const spec={
+        entrance:['Entrance',o.entrance||'none',names],
+        direction:['Direction',o.direction||'up',['up','down','left','right']],
+        duration:['Duration (ms)',o.duration||380,'number',{required:true,min:80,max:5000}],
+        delay:['Delay (ms)',o.delay||0,'number',{required:true,min:0,max:5000}],
+        easing:['Easing',o.easing||'ease-out',['ease-out','ease-in','ease-in-out','linear']],
+        trigger:['Start',o.trigger||'auto',[['auto','Automatically'],['tap','On tap']]],
+        order:['Order (same number plays together)',o.order||0,'number',{required:true,min:0,max:99}],
+        exit:['Exit',o.exit||'none',names],
+      }
+      const inputs={}
+      for(const [key,args] of Object.entries(spec)){
+        const [label,input]=field(...args)
+        input.setAttribute("aria-label",args[0])
+        form.append(label)
+        inputs[key]=input
+      }
+      const read=()=>Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.type==='number'?v.valueAsNumber:v.value]))
+      function mark(){
+        for(const b of tiles.children)b.setAttribute('aria-pressed',String(b.dataset.effect===inputs.entrance.value))
+      }
+      for(const [name,title] of names){
+        const tile=button(title,()=>{
+          inputs.entrance.value=name
+          mark()
+          if(!s.reduce)motion(tile.firstElementChild,{...read(),delay:0})
+        })
+        tile.dataset.effect=name
+        tiles.append(tile)
+      }
+      mark()
+      inputs.entrance.onchange=mark
+      form.append(button('Reset',()=>{
+        for(const [k,v] of Object.entries({...defaults,entrance:'none',exit:'none'}))inputs[k].value=v
+        mark()
+      },'','choice'))
+      el('button','primary',form,'Apply and preview').type='submit'
+      form.onsubmit=e=>{e.preventDefault();done(read())}
+    })
     if (values) {
       s.edit(() => Object.assign(o, values))
       s.play()
@@ -270,7 +291,7 @@ export class LayoutTools {
     const s = this.s
     const color = await colorChoice(
       s.word ? 'Page background' : 'Slide background',
-      s.word ? s.model.page.background : s.slide.bg,
+      s.word ? s.model.page.background : s.slide.bg,false,s,
     )
     if (!color) return
     if (s.word) this.updatePage({ background: color })

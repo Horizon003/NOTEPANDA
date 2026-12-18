@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,10 +37,10 @@ class AuthScaffold extends StatelessWidget {
         child: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-            padding: const EdgeInsets.fromLTRB(
-              HSpace.screen,
+            padding: EdgeInsets.fromLTRB(
+              welcome ? 0 : HSpace.screen,
               HSpace.md,
-              HSpace.screen,
+              welcome ? 0 : HSpace.screen,
               HSpace.xxl,
             ),
             child: Center(
@@ -51,27 +50,37 @@ class AuthScaffold extends StatelessWidget {
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: AuthBackButton(
-                              onPressed: () => context.canPop()
-                                  ? context.pop()
-                                  : context.go('/login'),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: HSpace.screen,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: AuthBackButton(
+                                    onPressed: () => context.canPop()
+                                        ? context.pop()
+                                        : context.go('/login'),
+                                  ),
+                                ),
+                                Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontFamily: 'Outfit',
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -1,
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                child,
+                                const SizedBox(height: 16),
+                              ],
                             ),
                           ),
-                          Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 34,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -1,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          child,
-                          const SizedBox(height: 16),
                           const StudyCarousel(),
                           Wrap(
                             alignment: WrapAlignment.center,
@@ -254,110 +263,120 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               constraints: const BoxConstraints(maxWidth: 520),
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    ScrollViewKeyboardDismissBehavior.manual,
+                padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: AuthBackButton(
-                        onPressed: () => setState(() {
-                          _showForm = false;
-                          _error = null;
-                          _pw.clear();
-                        }),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Welcome back',
-                      key: const ValueKey('login-panda-hero'),
-                      textAlign: TextAlign.center,
-                      style: t.textTheme.displaySmall?.copyWith(
-                        fontFamily: 'Outfit',
-                        letterSpacing: -1,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    HEntrance(
-                      order: 1,
-                      child: KeyedSubtree(
-                        key: const ValueKey('login-form-panel'),
-                        child: Form(
-                          key: _form,
-                          child: AutofillGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (_error != null) ...[
-                                  _ErrorBanner(message: _error!),
-                                  const SizedBox(height: 16),
-                                ],
-                                TextFormField(
-                                  controller: _email,
-                                  keyboardType: TextInputType.emailAddress,
-                                  textInputAction: TextInputAction.next,
-                                  autofillHints: const [
-                                    AutofillHints.email,
-                                    AutofillHints.username,
-                                  ],
-                                  autocorrect: false,
-                                  validator: Validators.email,
-                                  autovalidateMode:
-                                      AutovalidateMode.onUserInteraction,
-                                  onFieldSubmitted: (_) =>
-                                      _pwFocus.requestFocus(),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    height: 1.4,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Email',
-                                    hintText: 'you@example.com',
-                                    prefixIcon: Icon(
-                                      Iconsax.sms_copy,
-                                      size: 19,
-                                    ),
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 18,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-                                PasswordField(
-                                  controller: _pw,
-                                  focusNode: _pwFocus,
-                                  validator: Validators.loginPassword,
-                                  onSubmitted: (_) => _submit(),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: () => context.push(
-                                      '/forgot-password',
-                                      extra: _email.text.trim(),
-                                    ),
-                                    child: const Text('Forgot password?'),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                HButton(
-                                  label: 'Log in',
-
-                                  loading: _busy,
-                                  onPressed: _submit,
-                                ),
-                              ],
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: AuthBackButton(
+                              onPressed: () => setState(() {
+                                _showForm = false;
+                                _error = null;
+                                _pw.clear();
+                              }),
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 18),
+                          Text(
+                            'Welcome back',
+                            key: const ValueKey('login-panda-hero'),
+                            textAlign: TextAlign.center,
+                            style: t.textTheme.displaySmall?.copyWith(
+                              fontFamily: 'Outfit',
+                              letterSpacing: -1,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+                          HEntrance(
+                            order: 1,
+                            child: KeyedSubtree(
+                              key: const ValueKey('login-form-panel'),
+                              child: Form(
+                                key: _form,
+                                child: AutofillGroup(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (_error != null) ...[
+                                        _ErrorBanner(message: _error!),
+                                        const SizedBox(height: 16),
+                                      ],
+                                      TextFormField(
+                                        controller: _email,
+                                        keyboardType:
+                                            TextInputType.emailAddress,
+                                        textInputAction: TextInputAction.next,
+                                        autofillHints: const [
+                                          AutofillHints.email,
+                                          AutofillHints.username,
+                                        ],
+                                        autocorrect: false,
+                                        validator: Validators.email,
+                                        autovalidateMode:
+                                            AutovalidateMode.onUserInteraction,
+                                        onFieldSubmitted: (_) =>
+                                            _pwFocus.requestFocus(),
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          height: 1.4,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Email',
+                                          hintText: 'you@example.com',
+                                          prefixIcon: Icon(
+                                            Iconsax.sms_copy,
+                                            size: 19,
+                                          ),
+                                          contentPadding: EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 18,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      PasswordField(
+                                        controller: _pw,
+                                        focusNode: _pwFocus,
+                                        validator: Validators.loginPassword,
+                                        onSubmitted: (_) => _submit(),
+                                      ),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: () => context.push(
+                                            '/forgot-password',
+                                            extra: _email.text.trim(),
+                                          ),
+                                          child: const Text('Forgot password?'),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      HButton(
+                                        label: 'Log in',
+
+                                        loading: _busy,
+                                        onPressed: _submit,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 14),
                     const StudyCarousel(),
                     Wrap(
                       alignment: WrapAlignment.center,
@@ -700,34 +719,43 @@ class StudyCarousel extends StatefulWidget {
   State<StudyCarousel> createState() => _StudyCarouselState();
 }
 
-class _StudyCarouselState extends State<StudyCarousel> {
+class _StudyCarouselState extends State<StudyCarousel>
+    with SingleTickerProviderStateMixin {
   final controller = PageController(initialPage: 3002, viewportFraction: .245);
-  Timer? timer;
   bool touching = false;
+  bool paused = true;
+  Duration? previous;
+  late final ticker = createTicker((elapsed) {
+    final dt = elapsed - (previous ?? elapsed);
+    previous = elapsed;
+    if (touching ||
+        !controller.hasClients ||
+        !controller.position.hasContentDimensions ||
+        controller.position.isScrollingNotifier.value) {
+      return;
+    }
+    final offset =
+        controller.offset + dt.inMicroseconds.clamp(0, 50000) * 0.000023;
+    controller.jumpTo(offset);
+  });
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    timer?.cancel();
-    if (MediaQuery.disableAnimationsOf(context) ||
+    paused =
+        MediaQuery.disableAnimationsOf(context) ||
         !TickerMode.of(context) ||
-        MediaQuery.viewInsetsOf(context).bottom > 0) {
-      return;
+        MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (paused) {
+      ticker.stop();
+      previous = null;
+    } else if (!ticker.isActive) {
+      ticker.start();
     }
-    timer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!touching &&
-          controller.hasClients &&
-          !controller.position.isScrollingNotifier.value) {
-        controller.nextPage(
-          duration: const Duration(milliseconds: 750),
-          curve: Curves.easeInOutCubic,
-        );
-      }
-    });
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    ticker.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -741,6 +769,7 @@ class _StudyCarouselState extends State<StudyCarousel> {
       child: AspectRatio(
         aspectRatio: 2.04,
         child: PageView.builder(
+          pageSnapping: false,
           controller: controller,
           itemBuilder: (context, i) => AnimatedBuilder(
             animation: controller,

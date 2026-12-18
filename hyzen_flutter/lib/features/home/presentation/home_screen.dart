@@ -1,6 +1,6 @@
+import '../../study_progress/achievement_badge.dart';
 import '../../auth/presentation/privacy_policy.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import '../../../core/widgets/reward_art.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/polish_ui.dart';
 import '../../search/presentation/home_search.dart';
@@ -414,14 +414,41 @@ class LegalScreen extends StatelessWidget {
               HSpace.screen,
               HSpace.screen,
             ),
-            child: PanelBlock(
-              child: Text(
-                'The official $title has not been supplied yet. The NotePanda owner must provide the final text before public release.\n\n'
-                'Summary of current practice: your sign-in details are protected by the account service; your profile '
-                '(name, mobile, city, professional year, institution) is stored in your private students record; '
-                'offline files stay on your device.',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final (heading, body) in const [
+                  (
+                    'Your account',
+                    'Use accurate details and keep your sign-in information private. If you suspect someone else has access, reset your password and contact us.',
+                  ),
+                  (
+                    'Learning materials',
+                    'Use notes, books and lectures for study. Respect the rights of authors and teachers. Download or share material only when you have permission.',
+                  ),
+                  (
+                    'Your work',
+                    'You keep your rights to your own work. Keep a backup of important files before clearing app data or changing devices.',
+                  ),
+                  (
+                    'Fair study and rankings',
+                    'Earn points through your own study and activity. Do not automate claims, manipulate scores or impersonate another learner.',
+                  ),
+                  (
+                    'Availability',
+                    'Online resources can change or become unavailable. Verify important information with your institution.',
+                  ),
+                  (
+                    'Support and account closure',
+                    'Use Contact in the app to report a problem, request account closure or ask about these terms. See the Privacy Policy for how we handle information.',
+                  ),
+                ]) ...[
+                  Text(heading, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(body, style: Theme.of(context).textTheme.bodyLarge),
+                  const SizedBox(height: 20),
+                ],
+              ],
             ),
           ),
         ),
@@ -474,31 +501,37 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (large && MediaQuery.sizeOf(context).width < 480)
-                    Tooltip(
-                      message: widget.name,
-                      child: Text(
-                        widget.name,
-                        key: const ValueKey('home-greeting'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: (large && MediaQuery.sizeOf(context).width < 480)
+                            ? Tooltip(
+                                message: widget.name,
+                                child: Text(
+                                  widget.name,
+                                  key: const ValueKey('home-greeting'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                'Hello, ${widget.name}',
+                                key: const ValueKey('home-greeting'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.4,
+                                ),
+                              ),
                       ),
-                    )
-                  else
-                    Text(
-                      'Hello, ${widget.name}',
-                      key: const ValueKey('home-greeting'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.4,
-                      ),
-                    ),
-                  if (showPoints || reward.badges.isNotEmpty)
+                      const AchievementBadge(),
+                    ],
+                  ),
+                  if (showPoints)
                     Row(
                       children: [
                         if (showPoints)
@@ -531,19 +564,13 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                                               theme.brightness ==
                                                   Brightness.dark
                                               ? theme.colorScheme.primary
-                                              : const Color(0xFF645989),
+                                              : const Color(0xFF704821),
                                         ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        if (!large)
-                          for (final day in reward.badges.take(3))
-                            RewardArt(
-                              10 + rewardMilestones.indexOf(day),
-                              size: 18,
-                            ),
                       ],
                     ),
                 ],

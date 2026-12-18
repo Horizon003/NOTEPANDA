@@ -417,6 +417,12 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           title: const Text('Study calendar'),
+          actions: [
+            TextButton(
+              onPressed: () => setState(() => selected = DateTime.now()),
+              child: const Text('Today'),
+            ),
+          ],
           leading: IconButton(
             tooltip: 'Back',
             icon: const Icon(Iconsax.arrow_left_2_copy),
@@ -432,18 +438,19 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
               style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
-            const Text('Tests, papers and plans, together in one place.'),
+            const Text(
+              'Choose a date, then tap Add event to plan a test or study session.',
+            ),
             const SizedBox(height: 16),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: CalendarDatePicker(
-                initialDate: selected,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2100),
-                onDateChanged: (d) => setState(() => selected = d),
+              child: _PlannerMonth(
+                day: selected,
+                count: (d) => planner.onDay(d).length,
+                select: (d) => setState(() => selected = d),
               ),
             ),
             const SizedBox(height: 12),
@@ -458,7 +465,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                     ),
                   ),
                 ),
-                TextButton.icon(
+                FilledButton.icon(
                   onPressed: () => edit(),
                   icon: const Icon(Iconsax.add_copy, size: 18),
                   label: const Text('Add event'),
@@ -498,6 +505,177 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                 ),
               ),
             if (planner.error != null) Text(planner.error!),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlannerMonth extends StatelessWidget {
+  const _PlannerMonth({
+    required this.day,
+    required this.count,
+    required this.select,
+  });
+  final DateTime day;
+  final int Function(DateTime) count;
+  final ValueChanged<DateTime> select;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = MaterialLocalizations.of(context);
+    final palette = Theme.of(context).colorScheme;
+    final first = DateTime(day.year, day.month);
+    final start = (first.weekday - labels.firstDayOfWeekIndex) % 7;
+    final days = DateUtils.getDaysInMonth(day.year, day.month);
+    void shift(int delta) {
+      final date = DateTime(day.year, day.month + delta);
+      if (date.year >= 2020 && date.year <= 2100) select(date);
+    }
+
+    Widget cell(int index) {
+      if (index < 1 || index > days) return const SizedBox();
+      final date = DateTime(day.year, day.month, index);
+      final active = day.day == index;
+      final today = DateUtils.isSameDay(date, DateTime.now());
+      final events = count(date);
+      final ink = active ? palette.onPrimary : palette.onSurface;
+      return Semantics(
+        selected: active,
+        button: true,
+        label:
+            '${labels.formatFullDate(date)}${today ? ", today" : ""}, $events ${events == 1 ? "event" : "events"}',
+        onTap: () => select(date),
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: () => select(date),
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 48,
+            decoration: BoxDecoration(
+              color: active
+                  ? palette.primary
+                  : events > 0
+                  ? palette.secondaryContainer.withValues(alpha: .48)
+                  : null,
+              borderRadius: BorderRadius.circular(16),
+              border: today
+                  ? Border.all(color: palette.primary, width: 2)
+                  : null,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                FittedBox(
+                  child: Text(
+                    '$index',
+                    style: TextStyle(
+                      color: ink,
+                      fontWeight: events > 0 || active
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
+                  ),
+                ),
+                if (events > 0)
+                  Positioned(
+                    bottom: 4,
+                    child: Row(
+                      children: List.generate(
+                        events.clamp(1, 3),
+                        (_) => Container(
+                          width: 5,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: active ? ink : palette.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        final speed = details.primaryVelocity ?? 0;
+        if (speed.abs() > 80) {
+          shift(
+            (speed < 0) == (Directionality.of(context) == TextDirection.ltr)
+                ? 1
+                : -1,
+          );
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: labels.previousMonthTooltip,
+                  onPressed: first.isAfter(DateTime(2020))
+                      ? () => shift(-1)
+                      : null,
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: day,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100, 12, 31),
+                      );
+                      if (context.mounted && picked != null) select(picked);
+                    },
+                    child: Text(
+                      labels.formatMonthYear(day),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: labels.nextMonthTooltip,
+                  onPressed: first.isBefore(DateTime(2100, 12))
+                      ? () => shift(1)
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Row(
+              children: List.generate(
+                7,
+                (i) => Expanded(
+                  child: Center(
+                    child: Text(
+                      labels.narrowWeekdays[(labels.firstDayOfWeekIndex + i) %
+                          7],
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (int i = 0; i < days + start; i += 7)
+              Row(
+                children: List.generate(
+                  7,
+                  (j) => Expanded(child: cell(i + j - start + 1)),
+                ),
+              ),
           ],
         ),
       ),

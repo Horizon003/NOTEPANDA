@@ -1,3 +1,4 @@
+import { openCode } from './code-import.js'
 import { ask, button, el, $, notice } from './ui.js'
 import { wordTemplate, deckTemplate, wordTitles, slideTitles } from './templates.js'
 import { scaledPreview } from './render.js'
@@ -29,6 +30,7 @@ export class Gallery {
     const body = el('section', 'gallery', $('#app'))
     const blank = button(this.names[0], () => this.create(0), 'insert', 'blank-button', true)
     body.append(blank)
+    if(!this.word) body.append(button('Create with Code',()=>openCode(this),'text','choice',true))
     el('h2', '', body, 'Templates')
     const grid = el('div', 'gallery-grid ' + (this.word ? 'documents' : 'presentations'), body)
     const observer = new IntersectionObserver(

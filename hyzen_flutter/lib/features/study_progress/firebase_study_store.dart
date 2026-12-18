@@ -678,31 +678,40 @@ class FirebaseStudyStore {
     if (page.docs.isNotEmpty) {
       cursors[after + page.docs.length] = page.docs.last;
     }
-    final own = (await _public.get(
-      const GetOptions(source: Source.server),
-    )).data();
-    Map<String, dynamic>? mine;
-    if (own != null &&
-        own['rankScope'] == 'overall' &&
-        (period == 'semester' || own['${prefix}Key'] == periodKey) &&
-        (period == 'semester' || number(own['${prefix}Points']) > 0)) {
-      final points = number(own['${prefix}Points']),
-          minutes = number(own['${prefix}Minutes']);
-      final counts = await Future.wait([
-        query.where('${prefix}Points', isGreaterThan: points).count().get(),
-        query
-            .where('${prefix}Points', isEqualTo: points)
-            .where('${prefix}Minutes', isGreaterThan: minutes)
-            .count()
-            .get(),
-        query
-            .where('${prefix}Points', isEqualTo: points)
-            .where('${prefix}Minutes', isEqualTo: minutes)
-            .where('uid', isLessThan: uid)
-            .count()
-            .get(),
-      ]);
-      mine = entry(own, 1 + counts.fold<int>(0, (n, c) => n + (c.count ?? 0)));
+    // The ordered page already contains the correct tie-broken position.
+    Map<String, dynamic>? mine = entries
+        .where((e) => e['uid'] == uid)
+        .firstOrNull;
+    if (mine == null && (after > 0 || page.docs.length == limit)) {
+      final own = (await _public.get(
+        const GetOptions(source: Source.server),
+      )).data();
+      if (own != null &&
+          own["optOut"] == false &&
+          own['rankScope'] == 'overall' &&
+          (period == 'semester' || own['${prefix}Key'] == periodKey) &&
+          (period == 'semester' || number(own['${prefix}Points']) > 0)) {
+        final points = number(own['${prefix}Points']),
+            minutes = number(own['${prefix}Minutes']);
+        final counts = await Future.wait([
+          query.where('${prefix}Points', isGreaterThan: points).count().get(),
+          query
+              .where('${prefix}Points', isEqualTo: points)
+              .where('${prefix}Minutes', isGreaterThan: minutes)
+              .count()
+              .get(),
+          query
+              .where('${prefix}Points', isEqualTo: points)
+              .where('${prefix}Minutes', isEqualTo: minutes)
+              .where('uid', isLessThan: uid)
+              .count()
+              .get(),
+        ]);
+        mine = entry(
+          own,
+          1 + counts.fold<int>(0, (n, c) => n + (c.count ?? 0)),
+        );
+      }
     }
     _cursors.removeWhere((key, _) => key != generation);
     return {

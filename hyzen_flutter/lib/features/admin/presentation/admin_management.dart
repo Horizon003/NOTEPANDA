@@ -2,6 +2,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import '../data/data_files.dart';
 import 'dart:convert';
+import '../../notifications/image_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -198,81 +199,18 @@ List<AdminField> documentFields(String section) => switch (section) {
   'notice' => const [
     AdminField('enabled', 'Publish notification', type: 'bool', fallback: true),
     AdminField(
-      'type',
-      'Type',
-      type: 'choice',
-      options: ['announcement', 'update', 'info'],
-      fallback: 'announcement',
+      'image',
+      'Upload a picture or paste a public Drive link',
+      type: 'image',
+      required: true,
     ),
-    AdminField('eyebrow', 'Small heading'),
-    AdminField('title', 'Title', required: true),
-    AdminField('body', 'Message', type: 'multiline', required: true),
-    AdminField('version', 'Version label'),
-    AdminField('image', 'Image', type: 'image'),
     AdminField('imageAlt', 'Image description'),
     AdminField(
-      'imageFit',
-      'Image fitting',
-      type: 'choice',
-      options: ['contain', 'cover'],
-      fallback: 'contain',
-    ),
-    AdminField('primaryText', 'Main button text'),
-    AdminField('primaryUrl', 'Main link', type: 'link'),
-    AdminField('secondaryText', 'Second button text'),
-    AdminField('secondaryUrl', 'Second link', type: 'link'),
-    AdminField('dismissText', 'Dismiss label', fallback: 'Keep studying'),
-    AdminField('expires', 'Expires at (ISO, optional)', type: 'date'),
-    AdminField(
       'repeat',
-      'Display frequency',
+      'Display frequency · once per user or every launch',
       type: 'choice',
       options: ['once', 'session'],
       fallback: 'once',
-    ),
-    AdminField(
-      'followTheme',
-      'Use student theme',
-      type: 'bool',
-      fallback: true,
-    ),
-    AdminField(
-      'background',
-      'Screen colour',
-      type: 'color',
-      fallback: '#f5f6f0',
-    ),
-    AdminField('card', 'Card colour', type: 'color', fallback: '#ffffff'),
-    AdminField('text', 'Text colour', type: 'color', fallback: '#172b23'),
-    AdminField('accent', 'Accent colour', type: 'color', fallback: '#087747'),
-    AdminField(
-      'buttonText',
-      'Button text colour',
-      type: 'color',
-      fallback: '#ffffff',
-    ),
-    AdminField('radius', 'Card radius', type: 'number', fallback: 28),
-    AdminField('fontSize', 'Font size', type: 'number', fallback: 15),
-    AdminField(
-      'align',
-      'Alignment',
-      type: 'choice',
-      options: ['center', 'left'],
-      fallback: 'center',
-    ),
-    AdminField(
-      'font',
-      'Font',
-      type: 'choice',
-      options: ['sans', 'rounded', 'serif', 'system'],
-      fallback: 'rounded',
-    ),
-    AdminField(
-      'sound',
-      'Sound',
-      type: 'choice',
-      options: ['none', 'chime'],
-      fallback: 'none',
     ),
   ],
   'about' => const [
@@ -684,7 +622,9 @@ class _AdminFormState extends State<AdminForm> {
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: NetImage(
-                            controllers[f.key]!.text,
+                            f.key == 'image'
+                                ? noticeSource(controllers[f.key]!.text)
+                                : controllers[f.key]!.text,
                             height: 130,
                           ),
                         ),
@@ -792,9 +732,33 @@ class AdminDocumentScreen extends ConsumerWidget {
                           e.key: e.value,
                     };
                     if (section == 'notice') {
+                      if (updates['enabled'] == true) {
+                        final image = NetworkImage(
+                          noticeSource(updates['image'] as String),
+                        );
+                        Object? failure;
+                        if (!context.mounted) return;
+                        await precacheImage(
+                          image,
+                          context,
+                          onError: (error, stack) => failure = error,
+                        ).timeout(const Duration(seconds: 20));
+                        if (failure != null) {
+                          throw const FormatException(
+                            'Use a public image link or upload a picture.',
+                          );
+                        }
+                      }
                       await ref.read(adminRepositoryProvider).patch(key, {
                         'fullScreenNotice': {
-                          ...initial,
+                          'type': 'image',
+                          'title': '${updates['imageAlt'] ?? ''}'.trim().isEmpty
+                              ? 'Announcement'
+                              : updates['imageAlt'],
+                          'body': 'Tap to view image',
+                          'primaryUrl': '',
+                          'expires': null,
+
                           ...updates,
                           'id': legacyUid('notice'),
                           'enabled': updates['enabled'],

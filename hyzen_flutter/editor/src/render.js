@@ -1,3 +1,4 @@
+import { spanGrid, fractions } from './table-spans.js'
 import { $, el, esc } from './ui.js'
 import { richHTML, hydrateImages } from './rich.js'
 import { wordMargins, slideSize, wordSize, GAP } from './model.js'
@@ -25,6 +26,8 @@ export function applyText(node, o) {
 export function drawObject(o, assets, offset = 0) {
   const node = el('div', 'object ' + o.type)
   node.dataset.id = o.id
+  if(o.hidden)node.style.display='none'
+  if(o.locked)node.style.pointerEvents='none'
   position(node, o, offset)
   if (o.type === 'text') {
     applyText(node, o)
@@ -90,11 +93,24 @@ export function drawObject(o, assets, offset = 0) {
     node.style.fontSize = Math.min(24, o.w / (o.labels.length * 4.8), o.h * 0.12) + 'px'
   } else if (o.type === 'table') {
     const table = el('table', '', node)
+    const spans = spanGrid(o)
+    const cols = el('colgroup', '', table)
+    for (const f of fractions(o)) el('col', '', cols).style.width = f * 100 + '%'
     table.style.fontSize = o.fontSize + 'px'
     for (const [r, row] of o.rows.entries()) {
       const tr = el('tr', '', table)
-      for (const value of row) {
+      if (o.rowHeights) {
+        tr.style.height = o.rowHeights[r] + 'px'
+        table.style.fontFamily = 'Arial'
+      }
+      for (const [c, value] of row.entries()) {
+        const m = spans[r][c]
+        if (m && (m[0] !== r || m[1] !== c)) continue
         const cell = el(r ? 'td' : 'th', '', tr, value)
+        if (m) {
+          cell.rowSpan = m[2]
+          cell.colSpan = m[3]
+        }
         cell.style.background = r ? o.fill : o.header
         cell.style.borderColor = o.border
       }

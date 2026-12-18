@@ -1,3 +1,5 @@
+import {gaps,nearest,snapSize} from './guides.js'
+import { notice as cropNotice } from './ui.js'
 import { button, el, $$, notice } from './ui.js'
 import { position } from './render.js'
 import { clamp } from './model.js'
@@ -25,6 +27,13 @@ function aligned(value, span, candidates, limit) {
   return [guide === null ? value : value + shift, guide]
 }
 function bounds(items) {
+  if (items.length > 1)
+    items = items.map((o) => {
+      const a = (o.angle * Math.PI) / 180
+      const w = Math.abs(o.w * Math.cos(a)) + Math.abs(o.h * Math.sin(a))
+      const h = Math.abs(o.h * Math.cos(a)) + Math.abs(o.w * Math.sin(a))
+      return { x: o.x + (o.w - w) / 2, y: o.y + (o.h - h) / 2, w, h, page: o.page }
+    })
   const left = Math.min(...items.map((o) => o.x))
   const top = Math.min(...items.map((o) => o.y))
   return {
@@ -40,6 +49,26 @@ export class CanvasGestures {
   constructor(session) {
     this.s = session
     const v = session.viewport
+    if (!session.word) {
+      this.actions = el('div', 'object-actions', v.parentElement)
+      this.actions.hidden = true
+      this.actions.append(
+        button('Duplicate selection', () => session.duplicate(), 'duplicate'),
+        button(
+          'Select multiple',
+          () => {
+            session.toolbar.show('arrange')
+            session.multi = true
+            session.toolbar.refresh()
+          },
+          'group',
+        ),
+        button('Show layers', () => session.toolbar.objects.layerPicker(), 'layers'),
+        button('More actions', () => session.toolbar.show('arrange'), 'more'),
+        button('Deselect', () => session.select([]), 'check'),
+      )
+      v.addEventListener('scroll', () => this.positionActions(), { passive: true })
+    }
     v.addEventListener('pointerdown', (e) => this.down(e))
     v.addEventListener('pointermove', (e) => {
       if (!this.action || this.action.id !== e.pointerId) return
@@ -114,7 +143,37 @@ export class CanvasGestures {
     this.pending = null
     if (event) this.drag(event)
   }
+  positionActions() {
+    const s = this.s,
+      menu = this.actions
+    if (!menu) return
+    menu.hidden = true
+    if (!s.selected.length || s.textEditor || s.move || s.dragging || s.multi) return
+    const box = this.outlines?.get('primary')?.getBoundingClientRect()
+    if (!box) return
+    const view = s.viewport.getBoundingClientRect()
+    if (
+      box.right < view.left ||
+      box.left > view.right ||
+      box.bottom < view.top ||
+      box.top > view.bottom
+    )
+      return
+    const above = box.top - 120,
+      below = box.bottom + 76
+    const y = above > view.top ? above : below + 48 < view.bottom ? below : null
+    if (y === null || view.width < 232) return
+    menu.style.left =
+      clamp((box.left + box.right) / 2 - 112, view.left + 4, view.right - 228) + 'px'
+    menu.style.top = y + 'px'
+    menu.hidden = false
+  }
   drawHandles(geometryOnly = false) {
+    if (this.actions) {
+      cancelAnimationFrame(this.menuFrame)
+      this.actions.hidden = true
+      if (!this.s.dragging) this.menuFrame = requestAnimationFrame(() => this.positionActions())
+    }
     const s = this.s
     const objects = s.activeObjects
     const signature = objects.map((o) => o.id).join(',')
@@ -127,7 +186,7 @@ export class CanvasGestures {
     if (!geometryOnly)
       for (const [index, node] of $$('.object', s.objectLayer).entries()) {
         const o = s.objects[index]
-        if (node.classList.contains('typing')) {
+        if (o?.locked||o?.hidden||node.classList.contains('typing')) {
           node.removeAttribute('role')
           node.removeAttribute('tabindex')
           continue
@@ -173,6 +232,7 @@ export class CanvasGestures {
       transform: 'rotate(' + o.angle + 'deg)',
     })
     if (!interactive) return
+    delete box.dataset.measure
     const shown = new Set()
     const add = (x, y, kind, label, mark = '', action = null) => {
       shown.add(kind)
@@ -201,7 +261,8 @@ export class CanvasGestures {
     // Place the visible 31 px controls tangent to the two corners. An
     // inside handle would obscure the first characters at fit-to-screen
     // scale. Along a page edge, use the available side instead.
-    const lift = top === 0 && o.y * z >= 25 ? 16 : 0
+    const full = w >= 100 && h >= 96
+    const lift = full && o.y * z >= 70 ? 47 : top === 0 && o.y * z >= 25 ? 16 : 0
     const outsideLeft = !lift && o.x * z >= 25 ? 16 : 0
     const outsideRight = !lift && (s.size[0] - o.x - o.w) * z >= 25 ? 16 : 0
     add(
@@ -213,17 +274,25 @@ export class CanvasGestures {
       () => s.deleteSelection(),
     )
     add(right + outsideRight, top - lift, 'move', 'Move selection', 'move')
-    if (s.selected.length > 1) return
     const bottom = Math.max(h, top + 50)
+    if (full) {
+      if (lift < 40) {
+        box.controls.get('remove').style.left = '25%'
+        box.controls.get('move').style.left = '75%'
+        for (const name of ['remove', 'move']) box.controls.get(name).style.top = '-15px'
+      }
+      add(0, 0, 'nw', 'Resize from top left')
+      add(w, 0, 'ne', 'Resize from top right')
+    }
     add(right, bottom, 'se', 'Resize from bottom right', 'resize')
     if (w >= 50 && h >= 42) add(left, bottom, 'sw', 'Resize from bottom left')
     // Leave the centre of a thin text box available for a second tap to
     // edit. When it is short, an unscaled 48 px edge grip covers the text.
-    if (w >= 103 && h >= 54) {
+    if (full || (w >= 103 && h >= 54)) {
       add(w / 2, 0, 'n', 'Resize from top')
       if (h >= 53) add(w / 2, bottom, 's', 'Resize from bottom')
     }
-    if (h >= 103 && w >= 54) {
+    if (full || (h >= 103 && w >= 54)) {
       add(0, h / 2, 'w', 'Resize from left')
       if (w >= 52) add(w, h / 2, 'e', 'Resize from right')
     }
@@ -264,19 +333,22 @@ export class CanvasGestures {
     const editOnTap =
       !handle && !s.move && s.object?.id === node.dataset.id && s.object.type === 'text'
     if (!handle && !s.selected.includes(node.dataset.id)) s.selectObject(node.dataset.id)
+    if (!handle && !s.selected.includes(node.dataset.id)) return
     const items = s.activeObjects
     if (!items.length) return
     const frame = s.frame(),
       selected = items.map((o) => ({ ...o })),
-      first = selected[0]
+      first = selected.length === 1 ? selected[0] : bounds(selected)
     const rect = s.surfaceArea.getBoundingClientRect()
     const cx = rect.left + (first.x + first.w / 2) * s.zoom,
       cy = rect.top + (first.y + first.h / 2 + (first.page || 0) * s.objectOffset) * s.zoom
     const [w, h] = s.size,
       targetsX = [0, w / 2, w],
       targetsY = [0, h / 2, h]
+    const neighbours=[]
     for (const o of s.objects) {
-      if (o.page !== first.page || s.selected.includes(o.id)) continue
+      if (o.hidden||o.page !== first.page || s.selected.includes(o.id)) continue
+      neighbours.push(o)
       targetsX.push(o.x, o.x + o.w / 2, o.x + o.w)
       targetsY.push(o.y, o.y + o.h / 2, o.y + o.h)
     }
@@ -293,8 +365,10 @@ export class CanvasGestures {
       editOnTap,
       handle: !!handle,
       group,
-      targetsX,
-      targetsY,
+      targetsX,targetsY,
+      widths:neighbours.map(o=>o.w),heights:neighbours.map(o=>o.h),
+      gapsX:gaps(neighbours.map(o=>[o.x,o.w]),group.w),
+      gapsY:gaps(neighbours.map(o=>[o.y,o.h]),group.h),
       cx,
       cy,
       theta: Math.atan2(e.clientY - cy, e.clientX - cx),
@@ -312,15 +386,27 @@ export class CanvasGestures {
     this.didDrag = true
     const [w, h] = s.size,
       o = a.items[0],
-      before = a.selected[0],
+      before = a.selected.length === 1 ? a.selected[0] : a.group,
       kind = a.kind
     let gx = null,
       gy = null
+    const mode=e.altKey?'free':s.snapMode||'smart'
+    const step=s.gridStep||20
+    const tolerance=mode==='free'?0:5/s.zoom
     if (kind === 'move') {
       const { x, y, w: bw, h: bh } = a.group
-      const tolerance = e.altKey ? 0 : 5 / s.zoom
+
       let [tx, xLine] = aligned(x + dx, bw, a.targetsX, tolerance)
       let [ty, yLine] = aligned(y + dy, bh, a.targetsY, tolerance)
+      if(mode==='grid'){
+        tx=xLine=Math.round((x+dx)/step)*step
+        ty=yLine=Math.round((y+dy)/step)*step
+      }else if(mode==='smart'){
+        const equalX=nearest(x+dx,a.gapsX,tolerance)
+        const equalY=nearest(y+dy,a.gapsY,tolerance)
+        if(equalX!==null&&xLine===null)tx=xLine=equalX
+        if(equalY!==null&&yLine===null)ty=yLine=equalY
+      }
       gx = xLine
       gy = yLine
       tx = clamp(tx, Math.min(0, w - bw), Math.max(0, w - bw))
@@ -333,14 +419,31 @@ export class CanvasGestures {
       const angle =
         before.angle + ((Math.atan2(e.clientY - a.cy, e.clientX - a.cx) - a.theta) * 180) / Math.PI
       const snap = Math.round(angle / 15) * 15
-      o.angle = Math.round(Math.abs(snap - angle) < 3 ? snap : angle) % 360
+      const degrees = Math.round(mode!=='free' && Math.abs(snap - angle) < 3 ? snap : angle) % 360
+      const cx = before.x + before.w / 2,
+        cy = before.y + before.h / 2
+      for (const [i, item] of a.items.entries()) {
+        const orig = a.selected[i]
+        const [x, y] = rotate(
+          orig.x + orig.w / 2 - cx,
+          orig.y + orig.h / 2 - cy,
+          degrees - before.angle,
+        )
+        item.x = cx + x - orig.w / 2
+        item.y = cy + y - orig.h / 2
+        item.angle = (orig.angle + degrees - before.angle) % 360
+      }
     } else {
       const [u, v] = rotate(dx, dy, -before.angle)
       const x = kind.includes('e') ? 1 : kind.includes('w') ? -1 : 0
       const y = kind.includes('s') ? 1 : kind.includes('n') ? -1 : 0
       let width = clamp(before.w + u * x, 8, 2 * w)
       let height = clamp(before.h + v * y, 4, 2 * h)
-      if (o.lock || e.shiftKey) {
+      if(!before.angle&&!o.lock&&a.items.length===1&&!e.shiftKey){
+        ;[width,gx]=snapSize(before.x,{original:before.w,live:width},x,a.targetsX,a.widths,mode,tolerance,step)
+        ;[height,gy]=snapSize(before.y,{original:before.h,live:height},y,a.targetsY,a.heights,mode,tolerance,step)
+      }
+      if (a.items.length > 1 || (o.lock && x && y) || e.shiftKey) {
         const ratio = before.w / before.h
         if (!y || (x && Math.abs(u) > Math.abs(v * ratio))) height = width / ratio
         else width = height * ratio
@@ -350,14 +453,32 @@ export class CanvasGestures {
         ((height - before.h) * y) / 2,
         before.angle,
       )
-      o.x = clamp(before.x + (before.w - width) / 2 + ox, 8 - width, w - 8)
-      o.y = clamp(before.y + (before.h - height) / 2 + oy, 4 - height, h - 4)
-      o.w = width
-      o.h = height
+      const left = before.x + (before.w - width) / 2 + ox
+      const top = before.y + (before.h - height) / 2 + oy
+      const fx = width / before.w,
+        fy = height / before.h
+      for (const [i, item] of a.items.entries()) {
+        const orig = a.selected[i]
+        item.x = left + (orig.x - before.x) * fx
+        item.y = top + (orig.y - before.y) * fy
+        item.w = orig.w * fx
+        item.h = orig.h * fy
+        if(orig.fontSize&&(a.items.length>1||(x&&y&&item.type==='text'))){
+          item.fontSize=clamp(orig.fontSize*fx,6,250)
+          a.nodes[i].style.fontSize=item.fontSize+'px'
+        }
+      }
     }
     for (const [i, item] of a.items.entries())
       position(a.nodes[i], item, (item.page || 0) * s.objectOffset)
     this.drawHandles(true)
+    const box = this.outlines.get('primary')
+    const size = a.items.length > 1 ? bounds(a.items) : o
+    if (a.kind !== 'move')
+      box.dataset.measure =
+        a.kind === 'rotate'
+          ? Math.round(o.angle) + '°'
+          : Math.round(size.w) + ' × ' + Math.round(size.h)
     if (gx !== null) {
       this.guideX.hidden = false
       this.guideX.style.left = gx * s.zoom + 'px'
@@ -380,12 +501,27 @@ export class CanvasGestures {
       this.flush()
       this.action = null
       s.dragging = false
+      if (this.actions) this.menuFrame = requestAnimationFrame(() => this.positionActions())
       if (this.didDrag) {
         s.record(a.frame)
         s.drawObjects()
         s.toolbar.refresh()
       } else if (a.handle) this.keyboardHandle(a.kind)
       else if (a.editOnTap) s.editText()
+      else if(!s.move&&s.selected.length>1&&s.object?.group&&!a.handle){
+        const now=performance.now()
+        if(this.groupTap?.key===s.object.group&&now-this.groupTap.time<350){
+          this.groupTap=null
+          s.toolbar.objects.layerPicker(s.object.group)
+        }else this.groupTap={key:s.object.group,time:now}
+      }
+      else if (!s.move && s.selected.length === 1 && s.object?.type === 'image') {
+        const now = performance.now()
+        if (this.lastImage?.id === s.object.id && now - this.lastImage.time < 330) {
+          this.lastImage = null
+          s.toolbar.objects.crop().catch((error) => cropNotice(error.message, true))
+        } else this.lastImage = { id: s.object.id, time: now }
+      }
       return
     }
     if (

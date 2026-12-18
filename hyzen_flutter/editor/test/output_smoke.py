@@ -6,12 +6,17 @@ from runtime import *
 def export_file(p, label, file):
     n = p.evaluate("host.files.length")
     click(p, "Export")
-    if file.suffix in (".docx", ".pptx"):
-        click(p, "More formats")
-    click(p, label)
-    if file.suffix in (".doc", ".ppt"):
-        click(p, "Continue with text only" if file.suffix == ".doc" else "Export presentation")
-    p.locator("dialog input").fill(file.stem)
+    radios = p.locator('dialog input[type=radio]')
+    assert radios.count() == 2
+    assert radios.first.is_checked() and radios.first.input_value() == "pdf"
+    assert p.locator("dialog").get_by_text("PDF is recommended", exact=False).is_visible()
+    if file.suffix != ".pdf":
+        p.get_by_role("radio", name=label, exact=True).check()
+    field = p.locator("dialog .field input")
+    field.fill("   ")
+    assert p.locator("dialog button.primary").is_disabled()
+    field.fill(file.name)
+    assert p.evaluate("host.files.length") == n
     p.locator("dialog button.primary").click()
     until(
         p,
@@ -24,6 +29,7 @@ def export_file(p, label, file):
     p.wait_for_selector("text=Saved to Workspace")
     content = p.evaluate("host.files.at(-1)")
     assert content["extension"] == file.suffix[1:], content["extension"]
+    assert content["name"] == file.stem
     file.write_bytes(base64.b64decode(content["data"]))
     click(p, "Done")
     print(file, file.stat().st_size, content["pages"], flush=True)
@@ -36,10 +42,10 @@ def main(kind, name, filename):
         p.wait_for_timeout(1500)
         show(p)
         if kind == "word":
-            export_file(p, "Word document (.docx)", OUTPUT / (filename + ".docx"))
+            export_file(p, "Editable Word (.docx)", OUTPUT / (filename + ".docx"))
         else:
-            export_file(p, "PowerPoint presentation (.pptx)", OUTPUT / (filename + ".pptx"))
-        export_file(p, "PDF (.pdf)", OUTPUT / (filename + ".pdf"))
+            export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / (filename + ".pptx"))
+        export_file(p, "PDF (Recommended)", OUTPUT / (filename + ".pdf"))
         until(p, "host.previews.length>0", timeout=8000)
         (OUTPUT / (filename + "-preview.png")).write_bytes(
             base64.b64decode(p.evaluate("host.previews.at(-1)"))

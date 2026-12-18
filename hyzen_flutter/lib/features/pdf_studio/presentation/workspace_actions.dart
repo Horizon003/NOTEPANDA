@@ -158,10 +158,12 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       transitionDuration: reduce
           ? Duration.zero
-          : const Duration(milliseconds: 300),
+          : const Duration(milliseconds: 360),
       pageBuilder: (context, animation, _) => _PanelContents(files: files),
       transitionBuilder: (context, animation, _, child) {
-        final t = reduce ? 1.0 : HMotion.curve.transform(animation.value);
+        final t = reduce
+            ? 1.0
+            : Curves.easeInOutCubicEmphasized.transform(animation.value);
         final scheme = Theme.of(context).colorScheme;
         final safe = MediaQuery.paddingOf(context);
         final view = MediaQuery.sizeOf(context);
@@ -193,7 +195,7 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
               child: IgnorePointer(
                 child: BackdropFilter(
                   enabled: !reduce && t > 0,
-                  filter: ImageFilter.blur(sigmaX: 8 * t, sigmaY: 8 * t),
+                  filter: ImageFilter.blur(sigmaX: 5 * t, sigmaY: 5 * t),
                   child: ColoredBox(
                     color: Colors.black.withValues(alpha: .24 * t),
                   ),

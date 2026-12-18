@@ -1,3 +1,4 @@
+import '../../study_progress/achievement_badge.dart';
 import '../../study_progress/study_notifications.dart';
 import 'dart:math' as math;
 import '../../study_progress/study_tracker.dart';
@@ -137,14 +138,14 @@ class ProfileScreen extends ConsumerWidget {
                         gradient: LinearGradient(
                           colors: dark
                               ? const [
-                                  Color(0xff35395f),
-                                  Color(0xff64538c),
-                                  Color(0xff854f7a),
+                                  Color(0xff432F25),
+                                  Color(0xff744833),
+                                  Color(0xff895938),
                                 ]
                               : const [
-                                  Color(0xffbfbaf7),
-                                  Color(0xffdfd3fb),
-                                  Color(0xffffd8ee),
+                                  Color(0xffffc98b),
+                                  Color(0xffffe4bd),
+                                  Color(0xffffdfd3),
                                 ],
                         ),
                       ),
@@ -201,7 +202,17 @@ class ProfileScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: t.textTheme.headlineMedium),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              name,
+                              style: t.textTheme.headlineMedium,
+                            ),
+                          ),
+                          const AchievementBadge(size: 28),
+                        ],
+                      ),
                       if (p != null)
                         Text(
                           ReferenceData.yearLabel(p.professionalYear),
@@ -658,8 +669,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final pending = ref.read(pendingProfileStoreProvider);
       await pending.save(p.uid, next.toWriteMap());
-      // The profile stream retries cloud writes; local edits appear immediately.
+      if (!mounted) return;
+      final repo = ref.read(profileRepositoryProvider);
       ref.invalidate(profileProvider);
+      try {
+        await pending.flush(
+          p.uid,
+          (draft) => repo.create(StudentProfile.fromMap(p.uid, draft)),
+        );
+      } catch (_) {
+        if (mounted) {
+          showHSnack(
+            context,
+            'Saved on this device. Waiting for account sync.',
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
       final user = ref.read(authStateProvider).valueOrNull;
       unawaited(() async {
         try {
@@ -1065,6 +1092,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
           ),
         ),
+        if (_matches('achievement badge')) const BadgePicker(),
         if (_matches('display text size elements appearance animation')) ...[
           const AccountSectionHeader('Display & motion'),
           SettingsCard(

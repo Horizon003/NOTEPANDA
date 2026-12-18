@@ -1,5 +1,6 @@
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
+import 'image_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,6 +99,7 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
         !admin &&
         !readingDocument &&
         notice != null &&
+        (notice.type != 'image' || _routePath == '/home') &&
         notice.eligible(now: DateTime.now(), seen: (_) => _seen(key!));
     final generation = ++_generation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -111,13 +113,20 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       final prefs = ref.read(sharedPrefsProvider);
       _navigator = Navigator.of(context, rootNavigator: true);
       late final DialogRoute<void> route;
+      bool displayed = n.type != 'image';
       route = DialogRoute<void>(
         context: context,
         barrierDismissible: false,
         barrierColor: n.raw['followTheme'] == false
             ? _color(n.raw['background'], Colors.black).withValues(alpha: .95)
             : Colors.black.withValues(alpha: .45),
-        builder: (c) => _NoticeCard(n: n, onClose: () => Navigator.of(c).pop()),
+        builder: (c) => n.type == 'image'
+            ? ImageNotice(
+                url: n.image,
+                description: '${n.raw['imageAlt'] ?? n.title}',
+                onShown: () => displayed = true,
+              )
+            : _NoticeCard(n: n, onClose: () => Navigator.of(c).pop()),
       );
       _route = route;
       _activeKey = key;
@@ -133,7 +142,7 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       unawaited(
         _navigator!.push(route).whenComplete(() {
           _sessionSeen.add(key);
-          if (n.repeat != 'session') {
+          if (displayed && n.repeat != 'session') {
             unawaited(prefs.setBool('hyzen_notice_$key', true));
           }
           if (identical(_route, route)) {

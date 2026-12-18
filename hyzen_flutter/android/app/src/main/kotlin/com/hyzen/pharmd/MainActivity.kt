@@ -142,13 +142,19 @@ class MainActivity : FlutterActivity() {
                                 var shared: File? = null
                                 try {
                                     val folder = File(cacheDir, "hyzen_shares/${System.currentTimeMillis()}").apply { mkdirs() }
-                                    val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
+                                    // Keep a bounded cache filename without truncating the MIME-bearing suffix.
+                                    val suffix = name.substringAfterLast('.', "").takeIf {
+                                        it.matches(Regex("[a-zA-Z0-9]{1,12}"))
+                                    }?.let { ".$it" }.orEmpty()
+                                    val safeName = name.removeSuffix(suffix)
+                                        .replace(Regex("[^A-Za-z0-9_-]"), "_").take(100)
+                                        .ifEmpty { "document" } + suffix
                                     val shareCopy = File(folder, safeName)
                                     shared = shareCopy
                                     File(path).inputStream().use { input ->
                                         shareCopy.outputStream().use { output -> input.copyTo(output) }
                                     }
-                                    val uri = FileProvider.getUriForFile(this, "$packageName.updates", shareCopy)
+                                    val uri = FileProvider.getUriForFile(this, "$packageName.updates", shareCopy, name)
                                     val send = Intent(Intent.ACTION_SEND).apply {
                                         type = mime
                                         putExtra(Intent.EXTRA_STREAM, uri)

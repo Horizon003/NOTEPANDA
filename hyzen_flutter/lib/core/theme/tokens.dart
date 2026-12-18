@@ -10,7 +10,7 @@ class HColors {
   // Brand
   static const primary = Color(0xFF18181B);
   static const primaryDeep = Color(0xFF121216);
-  static const primarySoft = Color(0xFFE7E0FA);
+  static const primarySoft = Color(0xFFFFE8C3);
   static const slate = Color(0xFF25252B);
   static const slateDeep = Color(0xFF17171C);
   static const teal = Color(0xFF66717B);
@@ -23,15 +23,15 @@ class HColors {
   static const ink3 = Color(0xFF76767C);
 
   // Surfaces (light)
-  static const background = Color(0xFFEEEFF5);
+  static const background = Color(0xFFFAF7F2);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFE9E9F2);
+  static const surfaceAlt = Color(0xFFF5EEE5);
   static const outline = Color(0xFFE7E7EB);
   static const outlineStrong = Color(0xFFC5C5CC);
 
   // Warm nude accents: confined to content surfaces, never text on pale ink.
   static const nudePeach = Color(0xFFFFCD89);
-  static const nudeSand = Color(0xFFE4DBFA);
+  static const nudeSand = Color(0xFFFFE4CC);
   static const darkPeach = Color(0xFF49382D);
 
   static const lavender = Color(0xFFB99BFA);
@@ -47,12 +47,12 @@ class HColors {
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF0F131D);
-  static const darkSurface = Color(0xFF1B2230);
-  static const darkSurfaceAlt = Color(0xFF252E40);
-  static const darkInk = Color(0xFFF4F6FF);
-  static const darkInk2 = Color(0xFFC1CBDE);
-  static const darkPrimary = Color(0xFFC4BCFF);
+  static const darkBackground = Color(0xFF151412);
+  static const darkSurface = Color(0xFF23211F);
+  static const darkSurfaceAlt = Color(0xFF34302B);
+  static const darkInk = Color(0xFFFFF9EF);
+  static const darkInk2 = Color(0xFFD5CCC1);
+  static const darkPrimary = Color(0xFFFFDA71);
 
   /// Restrained module accents – used on small icon badges only.
   static const notes = Color(0xFF487866);
@@ -137,7 +137,7 @@ Color adaptiveAccent(BuildContext context, Color color) {
 const hPageGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFEDEAF6), Color(0xFFF0EFF4), Color(0xFFE8ECF3)],
+  colors: [Color(0xFFFFF6EA), Color(0xFFFAF7F2), Color(0xFFF4EEE6)],
   stops: [0, .48, 1],
 );
 BoxDecoration pageDecoration(BuildContext context) =>
@@ -172,5 +172,5 @@ Color studyTint(BuildContext context, Color tint) {
 const darkStudyGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xff353259), Color(0xff203748)],
+  colors: [Color(0xff483226), Color(0xff302A25)],
 );

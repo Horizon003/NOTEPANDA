@@ -164,9 +164,16 @@ class StudyStreakScreen extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Chip(label: Text('${r.streak} day streak')),
-                  Chip(label: Text('My Points · ${r.points}')),
+                  Chip(
+                    avatar: const Icon(Iconsax.flash_1_copy),
+                    label: Text('${r.streak} day streak'),
+                  ),
+                  Chip(
+                    avatar: const Icon(Iconsax.coin_1_copy),
+                    label: Text('My Points · ${r.points}'),
+                  ),
                   ActionChip(
+                    avatar: const Icon(Iconsax.cup_copy),
                     onPressed: () => context.push('/campus-rank'),
                     label: Text(
                       'My Rank · ${rank == null ? 'View' : '#${rank.rank}'}',
@@ -318,83 +325,85 @@ class StudyStreakScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     LayoutBuilder(
-                      builder: (context, c) => Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (var i = 0; i < rewardMilestones.length; i++)
-                            SizedBox(
-                              width: (c.maxWidth - 16) / 3,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: r.busy
-                                    ? null
-                                    : () =>
-                                          r.badges.contains(
-                                                rewardMilestones[i],
-                                              ) ||
-                                              r.best < rewardMilestones[i]
-                                          ? ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  r.badges.contains(
-                                                        rewardMilestones[i],
-                                                      )
-                                                      ? 'Badge already claimed'
-                                                      : 'Claim ${rewardMilestones[i]} consecutive days to unlock',
+                      builder: (context, c) => SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            for (var i = 0; i < rewardMilestones.length; i++)
+                              SizedBox(
+                                width: ((c.maxWidth - 16) / 3).clamp(112, 160),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: r.busy
+                                      ? null
+                                      : () =>
+                                            r.badges.contains(
+                                                  rewardMilestones[i],
+                                                ) ||
+                                                r.best < rewardMilestones[i]
+                                            ? ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    r.badges.contains(
+                                                          rewardMilestones[i],
+                                                        )
+                                                        ? 'Badge already claimed'
+                                                        : 'Claim ${rewardMilestones[i]} consecutive days to unlock',
+                                                  ),
                                                 ),
+                                              )
+                                            : _claim(
+                                                context,
+                                                ref,
+                                                milestone: rewardMilestones[i],
                                               ),
-                                            )
-                                          : _claim(
-                                              context,
-                                              ref,
-                                              milestone: rewardMilestones[i],
-                                            ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Opacity(
-                                        opacity: r.best >= rewardMilestones[i]
-                                            ? 1
-                                            : .4,
-                                        child: RewardArt(10 + i, size: 56),
-                                      ),
-                                      Text(
-                                        '${rewardMilestones[i]} days',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Opacity(
+                                          opacity: r.best >= rewardMilestones[i]
+                                              ? 1
+                                              : .4,
+                                          child: RewardArt(10 + i, size: 56),
                                         ),
-                                      ),
-                                      Text(
-                                        [
-                                          'Bronze',
-                                          'Gold',
-                                          'Diamond',
-                                          'Ruby',
-                                          'Ultimate',
-                                          'Mythic',
-                                        ][i],
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                      Text(
-                                        r.badges.contains(rewardMilestones[i])
-                                            ? 'Claimed'
-                                            : r.best >= rewardMilestones[i]
-                                            ? 'Claim +50'
-                                            : 'Locked',
-                                        style: const TextStyle(fontSize: 10),
-                                      ),
-                                    ],
+                                        Text(
+                                          '${rewardMilestones[i]} days',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          [
+                                            'Bronze',
+                                            'Gold',
+                                            'Diamond',
+                                            'Ruby',
+                                            'Ultimate',
+                                            'Mythic',
+                                          ][i],
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        Text(
+                                          r.badges.contains(rewardMilestones[i])
+                                              ? 'Claimed'
+                                              : r.best >= rewardMilestones[i]
+                                              ? 'Claim +50'
+                                              : 'Locked',
+                                          style: const TextStyle(fontSize: 10),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -419,7 +428,11 @@ class StudyStreakScreen extends ConsumerWidget {
                       ..._breaks(r.days).map(
                         (s) => Padding(
                           padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(s),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Iconsax.calendar_1_copy),
+                            title: Text(s),
+                          ),
                         ),
                       ),
                     const SizedBox(height: 8),
@@ -440,10 +453,11 @@ class StudyStreakScreen extends ConsumerWidget {
   List<String> _breaks(List<String> days) {
     final out = <String>[];
     for (var i = days.length - 1; i > 0 && out.length < 3; i--) {
-      final a = DateTime.parse(days[i - 1]), b = DateTime.parse(days[i]);
+      final a = DateTime.parse('${days[i - 1]}T00:00:00Z'),
+          b = DateTime.parse('${days[i]}T00:00:00Z');
       if (b.difference(a).inDays > 1) {
         out.add(
-          'Break after ${a.day}/${a.month} · resumed ${b.day}/${b.month}',
+          '${b.difference(a).inDays - 1} days missed after ${a.day}/${a.month}/${a.year} · resumed ${b.day}/${b.month}/${b.year}',
         );
       }
     }

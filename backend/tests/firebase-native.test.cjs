@@ -163,3 +163,23 @@ test('legacy and account projections require exact verified values and respect o
     await assertSucceeds(hide.commit());
   }
 });
+test('only earned badges may be shown and private learners remain private',async()=>{
+ const owner=env.authenticatedContext('badge-owner').firestore();
+ const visitor=env.authenticatedContext('badge-viewer').firestore();
+ const path='rankBadges/badge-owner';
+ const membership={firebaseRankConsent:true,alias:'Study',optOut:false};
+ await env.withSecurityRulesDisabled(async c=>{
+   const db=c.firestore();
+   await setDoc(doc(db,'studyUsers/badge-owner/state/wallet'),{badges:[7]});
+   await setDoc(doc(db,'campusMemberships/badge-viewer'),membership);
+ });
+ await assertFails(setDoc(doc(owner,path),{days:100}));
+ await assertFails(setDoc(doc(visitor,path),{days:7}));
+ await assertFails(setDoc(doc(owner,path),{days:7,privateData:'no'}));
+ await assertSucceeds(setDoc(doc(owner,path),{days:7}));
+ await assertFails(getDoc(doc(visitor,path)));
+ await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'campusMemberships/badge-owner'),membership));
+ await assertSucceeds(getDoc(doc(visitor,path)));
+ await assertFails(getDocs(collection(visitor,'rankBadges')));
+ await assertSucceeds(deleteDoc(doc(owner,path)));
+});

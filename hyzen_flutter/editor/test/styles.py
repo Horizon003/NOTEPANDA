@@ -99,8 +99,8 @@ def make(p):
     print("BLOCKS", [b["type"] for b in model["doc"]["content"]])
     assert len(model["doc"]["content"][1]["content"][0]["content"][1]["content"]) == 2
     shot(p, "style-outline")
-    export_file(p, "Word document (.docx)", OUTPUT / "styled.docx")
-    export_file(p, "PDF (.pdf)", OUTPUT / "styled.pdf")
+    export_file(p, "Editable Word (.docx)", OUTPUT / "styled.docx")
+    export_file(p, "PDF (Recommended)", OUTPUT / "styled.pdf")
     with fitz.open(OUTPUT / "styled.pdf") as pdf:
         assert any(l.get("uri") == "https://example.org/study" for l in pdf[0].get_links())
         assert "Write definitions" in pdf[0].get_text()
@@ -146,7 +146,7 @@ def roundtrip(browser, name):
         choose(p, prompt)
         shot(p, "style-reopened-" + name)
         dest = OUTPUT / ("reopened-" + name + ".docx")
-        export_file(p, "Word document (.docx)", dest)
+        export_file(p, "Editable Word (.docx)", dest)
         verify(dest, "Updated " + title, prompt)
         assert not p.errors, p.errors
         print("PASS editing and re-exporting", name)

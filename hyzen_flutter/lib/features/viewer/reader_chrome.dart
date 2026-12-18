@@ -117,6 +117,10 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
   Duration? _time;
   bool _asking = false;
   Future<void> _back() async {
+    if (!_visible) {
+      setState(() => _visible = true);
+      return;
+    }
     if (_asking) return;
     _asking = true;
     final close = await showDialog<bool>(
@@ -160,7 +164,10 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
     final actions = DecoratedBox(
       decoration: ShapeDecoration(
         shape: const StadiumBorder(),
-        color: theme.colorScheme.surface.withValues(alpha: .92),
+        color: theme.colorScheme.surface.withValues(alpha: .74),
+        shadows: const [
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3)),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -189,7 +196,7 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
       child: LayoutBuilder(
         builder: (context, box) {
           final narrow =
-              box.maxWidth < 195 + MediaQuery.textScalerOf(context).scale(115);
+              box.maxWidth < 190 + MediaQuery.textScalerOf(context).scale(80);
           final title = Tooltip(
             message: widget.title,
             child: Text(
@@ -306,22 +313,29 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
                       child: !_visible
                           ? null
                           : Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(32),
+                              padding: EdgeInsets.zero,
+                              child: ClipRect(
                                 child: BackdropFilter(
                                   filter: ui.ImageFilter.blur(
-                                    sigmaX: 16,
-                                    sigmaY: 16,
+                                    sigmaX: 7,
+                                    sigmaY: 7,
                                   ),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: theme.colorScheme.surface
-                                          .withValues(alpha: .70),
-                                      borderRadius: BorderRadius.circular(32),
-                                      border: Border.all(
-                                        color: theme.colorScheme.onSurface
-                                            .withValues(alpha: .09),
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          theme.colorScheme.surface.withValues(
+                                            alpha: .77,
+                                          ),
+                                          theme.colorScheme.surface.withValues(
+                                            alpha: .54,
+                                          ),
+                                          theme.colorScheme.surface.withValues(
+                                            alpha: .18,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                     child: Column(
@@ -380,6 +394,15 @@ class _ReaderButton extends StatelessWidget {
                     ? Theme.of(context).colorScheme.surfaceContainerHigh
                     : Colors.transparent,
                 shape: BoxShape.circle,
+                boxShadow: showCircle
+                    ? const [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ]
+                    : null,
               ),
               child: Center(
                 child: Opacity(

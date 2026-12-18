@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'office_ui.dart';
 
 /// Original-photo preview with four independent perspective-crop corners.
-class ScanReviewCanvas extends StatelessWidget {
+class ScanReviewCanvas extends StatefulWidget {
   const ScanReviewCanvas({
     super.key,
     required this.path,
@@ -17,6 +17,16 @@ class ScanReviewCanvas extends StatelessWidget {
   final List<Offset> quad;
   final ValueChanged<List<Offset>> onQuad;
 
+  @override
+  State<ScanReviewCanvas> createState() => _ScanReviewState();
+}
+
+class _ScanReviewState extends State<ScanReviewCanvas> {
+  int? active;
+  String get path => widget.path;
+  bool get crop => widget.crop;
+  List<Offset> get quad => widget.quad;
+  ValueChanged<List<Offset>> get onQuad => widget.onQuad;
   void _drag(int index, Offset delta, Size size) {
     final next = [...quad];
     next[index] = Offset(
@@ -120,6 +130,9 @@ class ScanReviewCanvas extends StatelessWidget {
                           child: GestureDetector(
                             key: ValueKey('crop-handle-$i'),
                             behavior: HitTestBehavior.opaque,
+                            onPanStart: (_) => setState(() => active = i),
+                            onPanEnd: (_) => setState(() => active = null),
+                            onPanCancel: () => setState(() => active = null),
                             onPanUpdate: (d) => _drag(i, d.delta, size),
                             child: SizedBox.square(
                               dimension: 44,
@@ -129,6 +142,48 @@ class ScanReviewCanvas extends StatelessWidget {
                             ),
                           ),
                         ),
+                      ),
+                    if (active != null)
+                      Builder(
+                        builder: (context) {
+                          final target = points[active!];
+                          final center = Offset(
+                            target.dx.clamp(
+                              44.0,
+                              (size.width + 2 * margin - 44).clamp(
+                                44,
+                                double.infinity,
+                              ),
+                            ),
+                            target.dy > 130 ? target.dy - 90 : target.dy + 90,
+                          );
+                          return Positioned(
+                            left: center.dx - 42,
+                            top: center.dy - 42,
+                            child: IgnorePointer(
+                              child: RawMagnifier(
+                                size: const Size.square(84),
+                                magnificationScale: 2.2,
+                                focalPointOffset: target - center,
+                                decoration: const MagnifierDecoration(
+                                  shape: CircleBorder(
+                                    side: BorderSide(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.add,
+                                    size: 16,
+                                    color: Colors.orange,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ],

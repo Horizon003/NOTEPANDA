@@ -50,11 +50,11 @@ class PrivacyDetails extends StatelessWidget {
   static const sections = [
     (
       'Your account and password',
-      'Firebase Authentication handles sign-in and password resets. NotePanda does not save your password in your student profile or show it to other students. Never share your password or reset link.',
+      'We use your email to sign you in and help you reset your password. NotePanda does not save your password in your student profile or show it to other students. Never share your password or reset link.',
     ),
     (
       'Profile and study activity',
-      'We use Firebase to store your account details, study time, points and progress. Your student profile can include your name, email, mobile number, city and academic details. Firestore rules restrict access to these records.',
+      'Your account details, study time, points and progress are saved online so they can follow you across devices. Your student profile can include your name, email, mobile number, city and academic details.',
     ),
     (
       'What others can see',
@@ -62,11 +62,11 @@ class PrivacyDetails extends StatelessWidget {
     ),
     (
       'Documents and photos',
-      'Workspace documents, scans and downloaded copies are stored on your device. Opening online material connects to its host, such as Google Drive. If you upload a profile photo, Cloudinary processes and hosts it. Files you share are handled by the app or person you choose.',
+      'Workspace documents, scans and downloaded copies are stored on your device. Opening online material connects to the service that provides it. If you choose a profile photo, we store it online for your profile. Files you share are handled by the app or person you choose.',
     ),
     (
       'Notifications',
-      'OneSignal uses a device subscription identifier to deliver notifications. You can turn off notifications in your phone settings.',
+      'We use a device subscription identifier to deliver notifications. You can turn off notifications in your phone settings.',
     ),
     (
       'Your choices',

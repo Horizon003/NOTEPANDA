@@ -7,7 +7,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/ui_kit.dart';
-import '../../../core/widgets/hyzen_art.dart';
+import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/utils/media_upload.dart';
+import '../../viewer/viewer_screen.dart'
+    show savedDownloadName, savedDownloadMime;
 import '../../academics/domain/models.dart';
 import '../../academics/presentation/library_screens.dart';
 import '../../shell/app_shell.dart';
@@ -66,8 +69,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final t = Theme.of(context);
     return TabPage(
       title: 'Downloads',
-      subtitle: 'Read anywhere, even offline',
+      subtitle: "$saved saved · ${formatBytes(used)}",
       actions: [
+        const HyzenBrandIcon(size: 42),
         if (all.length > 1)
           PopupMenuButton<_Sort>(
             tooltip: 'Sort',
@@ -86,13 +90,6 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
           sliver: SliverList.list(
             children: [
-              HyzenBanner(
-                title: 'Your offline library',
-                subtitle:
-                    "$saved saved ${saved == 1 ? "file" : "files"} · ${formatBytes(used)}",
-                art: 'downloads',
-              ),
-              const SizedBox(height: 10),
               if (kIsWeb)
                 Text(
                   'Offline downloads are available in the Android app.',
@@ -311,20 +308,68 @@ class _DownloadRow extends ConsumerWidget {
           : downloading
           ? null
           : resume,
-      trailing: PopupMenuButton<String>(
+      trailing: IconButton(
         tooltip: 'Download options',
-        icon: const Icon(Iconsax.more_circle_copy),
-        itemBuilder: (_) => [
-          if (downloading)
-            const PopupMenuItem(value: 'pause', child: Text('Pause')),
-          if (!downloading && !r.isReady)
-            const PopupMenuItem(value: 'resume', child: Text('Resume / retry')),
-          const PopupMenuItem(
-            value: 'delete',
-            child: Text('Delete local copy'),
-          ),
-        ],
-        onSelected: (value) async {
+        icon: const Icon(Icons.more_horiz_rounded),
+        onPressed: () async {
+          final value = await showGlassSheet<String>(
+            context: context,
+            showDragHandle: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            builder: (c) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (r.isReady)
+                    ListTile(
+                      leading: const Icon(Iconsax.share_copy),
+                      title: const Text('Share'),
+                      onTap: () => Navigator.pop(c, 'share'),
+                    ),
+                  if (!r.isReady)
+                    ListTile(
+                      leading: Icon(
+                        downloading ? Icons.pause : Icons.play_arrow,
+                      ),
+                      title: Text(downloading ? 'Pause' : 'Resume / retry'),
+                      onTap: () =>
+                          Navigator.pop(c, downloading ? 'pause' : 'resume'),
+                    ),
+                  ListTile(
+                    leading: const Icon(Iconsax.trash_copy),
+                    textColor: Theme.of(c).colorScheme.error,
+                    title: const Text('Delete'),
+                    onTap: () => Navigator.pop(c, 'delete'),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (!context.mounted || value == null) return;
+          if (value == 'share') {
+            try {
+              final path = r.localPath!;
+              final name = savedDownloadName(file, path);
+              if (!await MediaUpload.shareDocument(
+                path,
+                name,
+                savedDownloadMime(name),
+              )) {
+                throw StateError('Share unavailable');
+              }
+            } catch (_) {
+              if (context.mounted) {
+                showHSnack(
+                  context,
+                  'Could not share this file. Try downloading it again.',
+                  error: true,
+                );
+              }
+            }
+            return;
+          }
           if (value == 'pause') {
             ref.read(downloadsProvider.notifier).cancel(r.key);
             return;

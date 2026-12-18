@@ -683,27 +683,27 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
     final tools = [
       SoftPillItem(
         label: 'Crop',
-        icon: const PandaIcon(PandaMark.crop, size: 22),
+        icon: const Icon(Iconsax.crop_copy, size: 22),
         onTap: idle && _android ? _toggleCrop : null,
       ),
       SoftPillItem(
         label: 'Rotate',
-        icon: const PandaIcon(PandaMark.rotate, size: 22),
+        icon: const Icon(Iconsax.rotate_right_copy, size: 22),
         onTap: idle && !_crop && _android ? () => _rotate(_pages[sel]) : null,
       ),
       SoftPillItem(
         label: 'Filters',
-        icon: const PandaIcon(PandaMark.filters, size: 22),
+        icon: const Icon(Iconsax.setting_4_copy, size: 22),
         onTap: idle && !_crop && _android ? _filters : null,
       ),
       SoftPillItem(
         label: 'Annotate',
-        icon: const PandaIcon(PandaMark.annotate, size: 22),
+        icon: const Icon(Iconsax.edit_2_copy, size: 22),
         onTap: idle && !_crop && _android ? _annotate : null,
       ),
       SoftPillItem(
         label: 'Delete',
-        icon: const PandaIcon(PandaMark.trash, size: 22),
+        icon: const Icon(Iconsax.trash_copy, size: 22),
         onTap: idle && !_crop
             ? () => _replace([..._pages]..removeAt(sel))
             : null,

@@ -1,3 +1,4 @@
+import {palette} from './palette.js'
 import { iconsax } from './iconsax.js'
 export const $ = (selector, root = document) => root.querySelector(selector)
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
@@ -24,6 +25,9 @@ export const esc = (value) =>
 const strokes = {
   share:
     'M8 11 16 6M8 13 16 18M2 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+  hidden:'M3 3L21 21M2 12Q5 7 7 7M10 5Q17 4 22 12L19 16M16 18Q8 22 2 12',
+  unlock:'M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0M12 14v3',
   lock: 'M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0V10M12 14v3',
   symbol: 'M8 20H3V15M21 15v5h-5M8 20C8 16 4 16 4 11a8 8 0 0 1 16 0c0 5-4 5-4 9',
   group: 'M3 3h12v4M3 3v12h4M21 21H9V9H21ZM6 6H3V3H6ZM18 18H21V21H18Z',
@@ -223,9 +227,10 @@ export function swatches(value, change) {
   custom.onchange = () => change(custom.value)
   return wrap
 }
-export function colorChoice(label, value, clear = false) {
+export function colorChoice(label, value, clear = false,session,preview) {
   return dialog(label, (body, done) => {
-    body.append(swatches(value, done))
+    if(session)palette(body,done,value,session,el,button,swatches,preview)
+    else body.append(swatches(value, done))
     if (clear) body.append(button('Clear color', () => done('clear'), 'close', 'choice', true))
   })
 }

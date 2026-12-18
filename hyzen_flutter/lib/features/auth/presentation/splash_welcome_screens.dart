@@ -1,3 +1,4 @@
+import '../../../core/widgets/rhythm.dart';
 import 'privacy_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -274,26 +275,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ? 0.036
                     : .024),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.black,
-                foregroundColor: Colors.white,
-                minimumSize: Size(0, (height * .07).clamp(52, 65)),
-                shape: const StadiumBorder(),
-              ),
-              onPressed: next,
-              child: Text(
-                i == 0 || i == 3 ? 'Continue' : 'Next',
-                style: TextStyle(
-                  fontSize: width * .053,
-                  fontFamily: 'Outfit',
-                  fontWeight: FontWeight.w500,
+          if (i == 3)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
+                  minimumSize: Size(0, (height * .07).clamp(52, 65)),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: next,
+                child: Text(
+                  'Continue',
+                  style: TextStyle(
+                    fontSize: width * .053,
+                    fontFamily: 'Outfit',
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -411,6 +413,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             onPageChanged: (v) => setState(() => current = v),
             itemBuilder: _page,
           ),
+          if (current < 3)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Rhythm(
+                    child: IconButton.filled(
+                      tooltip: 'Next page',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black87,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.square(48),
+                      ),
+                      onPressed: next,
+                      icon: const Icon(Iconsax.arrow_right_3_copy),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           IgnorePointer(
             child: Align(
               alignment: Alignment.topCenter,

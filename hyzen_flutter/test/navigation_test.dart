@@ -53,7 +53,6 @@ import 'package:hyzen_pharmd/features/content/data/content_source.dart';
 import 'package:hyzen_pharmd/features/content/data/content_providers.dart';
 import 'package:hyzen_pharmd/features/academics/domain/models.dart';
 import 'package:hyzen_pharmd/features/viewer/external_files.dart';
-import 'package:hyzen_pharmd/core/widgets/rive_mascot.dart';
 import 'package:hyzen_pharmd/core/widgets/hyzen_art.dart';
 import 'package:hyzen_pharmd/features/auth/presentation/splash_welcome_screens.dart';
 
@@ -1020,21 +1019,13 @@ void main() {
     }
   });
 
-  testWidgets('Downloads shows one pastel panda card and saved-file count', (
+  testWidgets('Downloads uses a compact panda header with a saved-file count', (
     tester,
   ) async {
     await open(tester, '/downloads');
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Image &&
-            w.semanticLabel ==
-                'NotePanda panda with an offline download tablet',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byType(HyzenRiveMascot), findsNothing);
-    expect(find.text('0 saved files · 0 B'), findsOneWidget);
+    expect(find.byType(HyzenBrandIcon), findsOneWidget);
+    expect(find.text('Your offline library'), findsNothing);
+    expect(find.text('0 saved · 0 B'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1368,13 +1359,13 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(container: guest, child: const HyzenApp()),
     );
-    await tester.pumpAndSettle();
+    await pumpAuth(tester);
     guest.read(routerProvider).go('/login');
-    await tester.pumpAndSettle();
+    await pumpAuth(tester);
 
     await tester.ensureVisible(find.text('Sign up'));
     await tester.tap(find.text('Sign up'));
-    await tester.pumpAndSettle();
+    await pumpAuth(tester);
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(4));
     for (final entry in [
@@ -1387,10 +1378,10 @@ void main() {
     }
     await tester.ensureVisible(find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));
-    await tester.pumpAndSettle();
+    await pumpAuth(tester);
     await tester.ensureVisible(find.text('Sign up'));
     await tester.tap(find.text('Sign up'));
-    await tester.pumpAndSettle();
+    await pumpAuth(tester);
     expect(find.text('Personal details'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1413,13 +1404,13 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(container: guest, child: const HyzenApp()),
       );
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       guest.read(routerProvider).go('/login');
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       expect(find.byType(TextFormField), findsNothing);
       await tester.ensureVisible(find.text('I already have an account'));
       await tester.tap(find.text('I already have an account'));
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       expect(find.text('Welcome back'), findsOneWidget);
       expect(find.byKey(const ValueKey('login-panda-hero')), findsOneWidget);
       expect(find.byType(MainDock), findsNothing);
@@ -1428,12 +1419,12 @@ void main() {
         'student@example.org',
       );
       await tester.tap(find.byTooltip('Show password'));
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       expect(find.byTooltip('Hide password'), findsOneWidget);
       await tester.ensureVisible(find.text('Forgot password?'));
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       await tester.tap(find.text('Forgot password?'));
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       expect(find.text('Forgot your password?'), findsOneWidget);
       expect(
         tester
@@ -2003,13 +1994,14 @@ void main() {
         MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
       );
       expect(find.text('What is\nNotePanda?'), findsOneWidget);
-      await tester.tap(find.text('Continue'));
+      expect(find.text('Continue'), findsNothing);
+      await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('LinkedIn'), findsOneWidget);
       await tester.drag(find.byType(PageView), const Offset(-630, 0));
       await tester.pumpAndSettle();
       expect(find.text('Scan paper notes'), findsOneWidget);
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
       expect(find.text('Read privacy policy'), findsOneWidget);
       await tester.ensureVisible(find.text('Read privacy policy'));
@@ -2017,7 +2009,8 @@ void main() {
       await tester.tap(find.text('Read privacy policy'));
       await tester.pumpAndSettle();
       expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.textContaining('Firebase Authentication'), findsOneWidget);
+      expect(find.textContaining('Firebase Authentication'), findsNothing);
+      expect(find.text('Your account and password'), findsOneWidget);
       await tester.tap(find.byTooltip('Close privacy policy'));
       await tester.pumpAndSettle();
       expect(find.text('Read privacy policy'), findsOneWidget);
@@ -2050,21 +2043,21 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(container: guest, child: const HyzenApp()),
       );
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       guest.read(routerProvider).go('/login');
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       expect(find.byType(TextFormField), findsNothing);
       await tester.ensureVisible(find.text('I already have an account'));
       await tester.tap(find.text('I already have an account'));
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       for (final mode in [ThemeMode.light, ThemeMode.dark]) {
         guest.read(themeModeProvider.notifier).set(mode);
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         expect(find.text('Welcome back'), findsOneWidget);
         expect(find.byKey(const ValueKey('login-panda-hero')), findsOneWidget);
         await tester.ensureVisible(find.text('Log in'));
         await tester.tap(find.text('Log in'));
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         expect(find.text('Email is required'), findsOneWidget);
         expect(find.text('Password is required'), findsOneWidget);
         await tester.ensureVisible(find.byType(TextFormField).first);
@@ -2073,7 +2066,7 @@ void main() {
           'student@example.org',
         );
         tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         final showPassword = find.byTooltip('Show password');
         await tester.ensureVisible(showPassword);
         final eye = tester.widget<IconButton>(
@@ -2082,7 +2075,7 @@ void main() {
         expect(eye.style!.side!.resolve({}), BorderSide.none);
         expect(eye.style!.backgroundColor!.resolve({}), Colors.transparent);
         await tester.tap(showPassword);
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         expect(find.byTooltip('Hide password'), findsOneWidget);
         expect(
           tester
@@ -2092,7 +2085,7 @@ void main() {
           isFalse,
         );
         await tester.tap(find.byTooltip('Hide password'));
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         expect(tester.takeException(), isNull);
         tester.view.resetViewInsets();
         await tester.enterText(find.byType(TextFormField).first, '');
@@ -2111,14 +2104,7 @@ void main() {
           '/downloads',
         ]) {
           await open(tester, path);
-          expect(
-            find.byType(HyzenBanner),
-            (path == '/study' ||
-                    path == '/study/notes' ||
-                    path == '/pdf-studio')
-                ? findsNothing
-                : findsOneWidget,
-          );
+          expect(find.byType(HyzenBanner), findsNothing);
           if (path == '/pdf-studio') {
             expect(find.text('Your Workspace'), findsOneWidget);
             expect(find.text('Office Workspace'), findsNothing);
@@ -2385,14 +2371,14 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(container: guest, child: const HyzenApp()),
       );
-      await tester.pumpAndSettle();
+      await pumpAuth(tester);
       for (final route in ['/welcome', '/login', '/register/personal']) {
         guest.read(routerProvider).go(route);
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 200)),
         );
-        await tester.pumpAndSettle();
+        await pumpAuth(tester);
         await expectLater(
           find.byType(HyzenApp),
           matchesGoldenFile(
@@ -2403,7 +2389,7 @@ void main() {
           final login = find.text('I already have an account');
           await tester.ensureVisible(login);
           await tester.tap(login);
-          await tester.pumpAndSettle();
+          await pumpAuth(tester);
           await expectLater(
             find.byType(HyzenApp),
             matchesGoldenFile('../qa/reference/after/light_login_form.png'),
@@ -2762,4 +2748,12 @@ void main() {
     await tester.pump();
     debugDisableShadows = true;
   });
+}
+
+// The curved image strip moves continuously, so the route never settles.
+Future<void> pumpAuth(WidgetTester tester) async {
+  await tester.pump();
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 150));
+  }
 }

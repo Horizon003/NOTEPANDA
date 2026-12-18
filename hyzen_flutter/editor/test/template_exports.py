@@ -44,9 +44,9 @@ def process(browser, kind, title, idx, cache):
             create(p, title, title)
             p.wait_for_timeout(750)
             export_file(
-                p, "Word document (.docx)" if word else "PowerPoint presentation (.pptx)", office
+                p, "Editable Word (.docx)" if word else "Editable PowerPoint (.pptx)", office
             )
-            export_file(p, "PDF (.pdf)", pdf)
+            export_file(p, "PDF (Recommended)", pdf)
             assert not p.errors, p.errors
         except Exception:
             show(p)

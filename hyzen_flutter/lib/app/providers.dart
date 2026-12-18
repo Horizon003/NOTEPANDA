@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -52,7 +51,7 @@ final profileProvider = StreamProvider<StudentProfile?>((ref) {
   final store = ref.watch(pendingProfileStoreProvider);
   final repo = ref.watch(profileRepositoryProvider);
   final controller = StreamController<StudentProfile?>();
-  final cached = store.cached(user.uid);
+  final cached = store.read(user.uid) ?? store.cached(user.uid);
   StudentProfile? local = cached == null
       ? null
       : StudentProfile.fromMap(user.uid, cached);
@@ -64,11 +63,10 @@ final profileProvider = StreamProvider<StudentProfile?>((ref) {
     if (draft == null) return;
     syncing = true;
     try {
-      await repo.create(StudentProfile.fromMap(user.uid, draft));
-      // A newer edit may have arrived while the request was in flight.
-      if (jsonEncode(store.read(user.uid)) == jsonEncode(draft)) {
-        await store.clear(user.uid);
-      }
+      await store.flush(
+        user.uid,
+        (data) => repo.create(StudentProfile.fromMap(user.uid, data)),
+      );
     } catch (_) {
     } finally {
       syncing = false;
@@ -116,7 +114,7 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
     final v = ref.watch(sharedPrefsProvider).getString(_k);
     return ThemeMode.values.firstWhere(
       (m) => m.name == v,
-      orElse: () => ThemeMode.light,
+      orElse: () => ThemeMode.system,
     );
   }
 

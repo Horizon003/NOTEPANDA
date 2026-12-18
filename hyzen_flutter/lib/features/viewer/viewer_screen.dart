@@ -21,7 +21,7 @@ import '../pdf_studio/data/pdf_studio_repository.dart';
 import '../pdf_studio/data/studio_file_item.dart';
 import '../pdf_studio/presentation/studio_tools_screen.dart';
 
-String _savedName(FileRef file, String path) {
+String savedDownloadName(FileRef file, String path) {
   var extension = path.split('.').last.toLowerCase();
   if (extension == 'office' || extension == 'legacy') {
     extension = file.title.contains('.') ? file.title.split('.').last : 'bin';
@@ -30,8 +30,17 @@ String _savedName(FileRef file, String path) {
   return '$base.$extension';
 }
 
-String _savedMime(String path) => switch (path.split('.').last.toLowerCase()) {
+String savedDownloadMime(String path) => switch (path
+    .split('.')
+    .last
+    .toLowerCase()) {
   'pdf' => 'application/pdf',
+  'docx' =>
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'pptx' =>
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'doc' => 'application/msword',
+  'ppt' => 'application/vnd.ms-powerpoint',
   'png' => 'image/png',
   'jpg' || 'jpeg' => 'image/jpeg',
   'webp' => 'image/webp',
@@ -79,7 +88,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           .read(pdfStudioHistoryProvider.notifier)
           .importFile(
             path,
-            originalFileName: _savedName(file, path),
+            originalFileName: savedDownloadName(file, path),
             sourceType: 'ACADEMIC_COPY',
             operationBadge: 'IMPORTED',
           );
@@ -173,8 +182,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       onShare: ready
           ? () => MediaUpload.shareDocument(
               rec!.localPath!,
-              _savedName(f, rec.localPath!),
-              _savedMime(rec.localPath!),
+              savedDownloadName(f, rec.localPath!),
+              savedDownloadMime(savedDownloadName(f, rec.localPath!)),
             )
           : null,
       onDownload: ready || downloading ? null : () => _save(f),
@@ -211,8 +220,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
             Iconsax.document_download_copy,
             () => MediaUpload.exportDocument(
               rec!.localPath!,
-              _savedName(f, rec.localPath!),
-              _savedMime(rec.localPath!),
+              savedDownloadName(f, rec.localPath!),
+              savedDownloadMime(savedDownloadName(f, rec.localPath!)),
             ),
           ),
           ReaderAction(

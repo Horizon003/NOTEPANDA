@@ -1,4 +1,4 @@
-"""Exercise the local Office 97 writers and read the results in LibreOffice."""
+"""Exercise the local OOXML writers and read the results in LibreOffice."""
 
 from pathlib import Path
 import shutil
@@ -47,15 +47,16 @@ def verify_office():
         return
     with tempfile.TemporaryDirectory() as root:
         folder = Path(root)
-        for stem, ext in [("note", "doc"), ("pitch", "ppt")]:
+        for stem, ext in [("note", "docx"), ("pitch", "pptx")]:
             subprocess.run(
                 [binary, "-env:UserInstallation=" + (folder / "profile").as_uri(),
-                 "--headless", "--convert-to", ext + "x", "--outdir", root,
+                 "--headless", "--convert-to", "pdf", "--outdir", root,
                  str(OUTPUT / (stem + "." + ext))],
                 check=True, timeout=60,
             )
-        assert Document(folder / "note.docx").paragraphs[0].text == "Live typography"
-        deck = Presentation(folder / "pitch.pptx")
+            assert (folder / (stem + ".pdf")).is_file()
+        assert Document(OUTPUT / "note.docx").paragraphs[0].text == "Live typography"
+        deck = Presentation(OUTPUT / "pitch.pptx")
         assert len(deck.slides) == 10
         assert abs(deck.slide_width / deck.slide_height - 16 / 9) < 0.001
         pictures = [
@@ -77,12 +78,12 @@ if __name__ == "__main__":
             begin(p, "Blank Document" if kind == "word" else "Blank Presentation")
             check_slider(p, kind)
             if kind == "word":
-                export_file(p, "Word document (.doc)", OUTPUT / "note.doc")
+                export_file(p, "Editable Word (.docx)", OUTPUT / "note.docx")
             assert not p.errors, p.errors
             p.close()
         p = start(browser, "slides", reduce=True)
         begin(p, "Startup Pitch Deck")
-        export_file(p, "PowerPoint presentation (.ppt)", OUTPUT / "pitch.ppt")
+        export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "pitch.pptx")
         assert not p.errors, p.errors
         p.close()
         browser.close()

@@ -125,8 +125,9 @@ class _PushCenterState extends ConsumerState<PushCenter> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => error =
-              '$e\nRetry uses the same message ID to prevent duplicate sends.',
+          () => error = e.toString().contains('No eligible verified recipients')
+              ? 'No verified students match this audience. Check the year, college and verified membership records. No notification was sent.'
+              : '$e\nRetry uses the same message ID to prevent duplicate sends.',
         );
       }
     } finally {

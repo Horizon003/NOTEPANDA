@@ -295,7 +295,6 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
         case 'export':
           final extension = message['extension'] as String;
           if (extension != 'pdf' &&
-              extension != (widget.slides ? 'ppt' : 'doc') &&
               extension != (widget.slides ? 'pptx' : 'docx')) {
             throw const FormatException('Unsupported export format.');
           }
@@ -340,8 +339,6 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
           final file = _lastExport;
           if (file == null) throw const FormatException('Export a file first.');
           final mime = switch (file.internalFilePath.split('.').last) {
-            'doc' => 'application/msword',
-            'ppt' => 'application/vnd.ms-powerpoint',
             'docx' =>
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'pptx' =>

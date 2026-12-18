@@ -1,3 +1,5 @@
+import {pathOf} from './hierarchy.js'
+import { spanGrid, fractions } from './table-spans.js'
 import { writeTiming } from './slide-timing.js'
 import pptxgen from 'pptxgenjs'
 import JSZip from 'jszip'
@@ -128,8 +130,8 @@ async function addObject(pptx, slide, o, index, model) {
       ...frame,
       autoPage: false,
       margin: [0.0625, 0.125, 0.0625, 0.125],
-      rowH: frame.h / o.rows.length,
-      colW: Array(o.rows[0].length).fill(frame.w / o.rows[0].length),
+      rowH: o.rowHeights ? o.rowHeights.map(inch) : frame.h / o.rows.length,
+      colW: fractions(o).map((n) => frame.w * n),
       border: { type: 'solid', pt: 0.75, color: hex(o.border) },
       valign: 'middle',
       fontSize: pt(o.fontSize),
@@ -221,26 +223,43 @@ async function finishSlide(zip, index, slide, height) {
   const groups = new Map()
   let id = 10000 + nodes.length
   for (const [i, o] of slide.objects.entries()) {
-    if (o.group) {
-      if (!groups.has(o.group)) groups.set(o.group, [])
-      groups.get(o.group).push(i)
+    if (o.type === 'table' && o.merges?.length) {
+      const trs = nodes[i].getElementsByTagNameNS(nsA, 'tr')
+      spanGrid(o).forEach((row, r) =>
+        row.forEach((m, c) => {
+          if (!m) return
+          const tc = trs[r].getElementsByTagNameNS(nsA, 'tc')[c]
+          const [y, x, h, w] = m
+          if (c !== x) tc.setAttribute('hMerge', '1')
+          else if (w > 1) tc.setAttribute('gridSpan', String(w))
+          if (r !== y) tc.setAttribute('vMerge', '1')
+          else if (h > 1) tc.setAttribute('rowSpan', String(h))
+        }),
+      )
+    }
+    for(const [depth,key] of pathOf(o).entries()){
+      if(!groups.has(key))groups.set(key,{depth,indices:[]})
+      groups.get(key).indices.push(i)
     }
     if (o.angle && ['chart', 'table'].includes(o.type))
       nodes[i] = group(doc, tree, [nodes[i]], [o], id++, angle(o))
   }
-  for (const indices of groups.values()) {
-    if (indices.length > 1)
-      group(
-        doc,
-        tree,
-        indices.map((i) => nodes[i]),
-        indices.map((i) => slide.objects[i]),
-        id++,
-      )
+  // Nest inner groups first. Retain references to the original shape IDs for timing.
+  const roots=nodes.slice()
+  for(const {indices} of [...groups.values()].sort((a,b)=>b.depth-a.depth)){
+    const children=[...new Set(indices.map(i=>roots[i]))]
+    if(children.length<2)continue
+    const parent=group(doc,tree,children,indices.map(i=>slide.objects[i]),id++)
+    for(const i of indices)roots[i]=parent
   }
   if (slide.transition === 'push' || slide.transition === 'fade') {
     const transition = xmlNode(doc, root, 'p:transition', { spd: 'fast' })
-    xmlNode(doc, transition, 'p:' + slide.transition, slide.transition === 'push' ? { dir: 'l' } : {})
+    xmlNode(
+      doc,
+      transition,
+      'p:' + slide.transition,
+      slide.transition === 'push' ? { dir: 'l' } : {},
+    )
     const after = Array.from(root.children).find((n) => ['timing', 'extLst'].includes(n.localName))
     if (after) root.insertBefore(transition, after)
   }
@@ -294,7 +313,10 @@ async function finishChartSheets(zip) {
 async function finishPresentation(zip) {
   const nsC = 'http://schemas.openxmlformats.org/drawingml/2006/chart'
   const parse = async (path) => {
-    const doc = new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml')
+    const doc = new DOMParser().parseFromString(
+      await zip.file(path).async('string'),
+      'application/xml',
+    )
     if (doc.querySelector('parsererror')) throw Error('The presentation could not be written.')
     return doc
   }

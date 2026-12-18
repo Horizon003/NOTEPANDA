@@ -1,6 +1,7 @@
 import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'reward_controller.dart';
+import 'achievement_badge.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -620,7 +621,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
-                if (board.entries.isEmpty)
+                if (board.entries.isEmpty && board.statusCode != 'offline')
                   card(
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -661,9 +662,16 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    entry.name,
-                                    style: theme.textTheme.titleMedium,
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          entry.name,
+                                          style: theme.textTheme.titleMedium,
+                                        ),
+                                      ),
+                                      AchievementBadge(uid: entry.uid),
+                                    ],
                                   ),
                                   Text(
                                     '${entry.minutes} min focused',

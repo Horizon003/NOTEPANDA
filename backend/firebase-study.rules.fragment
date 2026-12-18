@@ -166,6 +166,18 @@
       allow create: if studyOwner(uid) && request.resource.data.keys().hasOnly(['events','receivedAt'])
         && request.resource.data.events is list && request.resource.data.events.size() > 0 && request.resource.data.events.size() <= 100 && request.resource.data.receivedAt == request.time;
     }
+    // Store only the chosen verified milestone. Never expose a private wallet.
+    match /rankBadges/{uid} {
+      allow get: if studyOwner(uid) || (request.auth != null
+        && rankEligible(memberData(request.auth.uid)) && rankEligible(memberData(uid)));
+      allow list: if false;
+      allow create, update: if studyOwner(uid)
+        && request.resource.data.keys().hasOnly(['days'])
+        && request.resource.data.days is int
+        && request.resource.data.days in [5,7,14,30,60,100]
+        && request.resource.data.days in get(statePath(uid,'wallet')).data.badges;
+      allow delete: if studyOwner(uid);
+    }
     match /professionalRanks/{uid} {
       allow get: if studyOwner(uid) || (request.auth != null && rankEligible(memberData(request.auth.uid)) && resource.data.rankScope == 'overall' && !resource.data.optOut && rankEligible(memberData(resource.data.uid)));
       allow list: if request.auth != null && rankEligible(memberData(request.auth.uid)) && resource.data.rankScope == 'overall' && !resource.data.optOut;

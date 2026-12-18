@@ -92,5 +92,29 @@ class PendingProfileStore {
     await _prefs.setString(_k(uid), jsonEncode(m));
   }
 
+  // Keep one writer for each account, even when the profile provider restarts.
+  final _writes = <String, Future<void>>{};
+  Future<void> flush(
+    String uid,
+    Future<void> Function(Map<String, dynamic>) write,
+  ) async {
+    while (read(uid) != null) {
+      final current = _writes.putIfAbsent(uid, () async {
+        final draft = read(uid)!;
+        await write(draft);
+        if (jsonEncode(read(uid)) == jsonEncode(draft)) {
+          await clear(uid);
+        }
+      });
+      try {
+        await current;
+      } finally {
+        if (identical(current, _writes[uid])) {
+          _writes.remove(uid);
+        }
+      }
+    }
+  }
+
   Future<void> clear(String uid) => _prefs.remove(_k(uid));
 }

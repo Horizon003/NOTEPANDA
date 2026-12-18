@@ -1,3 +1,8 @@
+import {drawObject} from './render.js'
+import {block,makeGroup,ungroup,arranged} from './hierarchy.js'
+import { spanGrid } from './table-spans.js'
+import { adjustImage } from './adjustments.js'
+import { layers } from './layers.js'
 import {
   contentWidth,
   wordMargins,
@@ -123,6 +128,8 @@ export class ObjectTools {
     s.edit(() => {
       s.model.assets[img.asset] = img.data
       o.asset = img.asset
+      delete o.originalAsset
+      delete o.adjustments
       o.crop = [0, 0, 1, 1]
       if (o.lock) o.h = Math.min(s.size[1], (o.w * img.h) / img.w)
     })
@@ -278,6 +285,10 @@ export class ObjectTools {
     const s = this.s,
       o = this.o
     if (!o) return
+    if(s.selected.length>1){
+      this.arrange(add)
+      return
+    }
     if (s.selected.length === 1) {
       this.sizeControl(o, o.type === 'text')
       if (o.type === 'text') {
@@ -294,6 +305,7 @@ export class ObjectTools {
       } else if (o.type === 'image') {
         add('Crop', () => this.crop(), 'crop')
         add('Replace', () => this.replace(), 'images')
+        add('Adjust', () => adjustImage(s, o), 'palette')
         if (s.word) add('Wrap text', () => this.wrap(), 'wrap')
         add('Alt text', () => this.alt(), 'text')
       } else if (o.type === 'shape') {
@@ -302,6 +314,8 @@ export class ObjectTools {
         else add('Thickness', () => this.thickness(), 'line')
       } else if (o.type === 'table') {
         add('Edit table', () => this.slideTable(false), 'table')
+        add('Merge cells', () => this.mergeCells(), 'table')
+        if (o.merges?.length) add('Unmerge all', () => this.change({ merges: [] }), 'grid')
         add('Table style', () => this.tableStyle(), 'palette')
       } else if (o.type === 'chart') {
         add('Edit chart', () => this.slideChart(false), 'chart')
@@ -325,13 +339,28 @@ export class ObjectTools {
       return
     }
     add('Position', () => this.coords(), 'move')
+    this.increment ??= 1
+    add(
+      'Step ' + this.increment,
+      async () => {
+        const step = await choose(
+          'Nudge distance',
+          [1, 5, 10].map((v) => [v, v + ' px']),
+        )
+        if (step) {
+          this.increment = step
+          this.toolbar.show('move')
+        }
+      },
+      'spacing',
+    )
     for (const [label, x, y, mark] of [
       ['Left', -1, 0, 'prev'],
       ['Up', 0, -1, 'up'],
       ['Right', 1, 0, 'next'],
       ['Down', 0, 1, 'down'],
     ]) {
-      add(label, () => this.shift(x, y), mark)
+      add(label, () => this.shift(x * this.increment, y * this.increment), mark)
     }
     if (s.selected.length === 1) add('Resize', () => this.resize(), 'resize')
     add('Align', () => this.align(), 'align')
@@ -339,6 +368,14 @@ export class ObjectTools {
   arrange(add) {
     const s = this.s
     add('Layers', () => this.layerPicker(), 'layers')
+    if(!s.word&&s.copied)add('Paste',()=>s.pasteLayers(),'insert')
+    if(!s.word)add('Snapping',async()=>{
+      const value=await fields('Snapping',{
+        mode:['Snap to',s.snapMode||'smart',[['smart','Edges, centers and spacing'],['grid','Grid'],['free','Off']]],
+        step:num('Grid interval (px)',s.gridStep||20,4,160)
+      })
+      if(value){s.snapMode=value.mode;s.gridStep=value.step}
+    },'Done')
     if (!this.o) return
     add(
       'Select more',
@@ -349,23 +386,32 @@ export class ObjectTools {
       'group',
       { active: () => s.multi },
     )
-    if (s.activeObjects.length > 1) {
-      add(
-        'Group',
-        () => {
-          const key = uid()
-          s.edit(() => s.activeObjects.forEach((o) => (o.group = key)))
-          s.multi = false
-        },
-        'group',
-      )
-      if (s.activeObjects.some((o) => o.group))
-        add('Ungroup', () => s.edit(() => s.activeObjects.forEach((o) => delete o.group)), 'grid')
+    const whole=this.o.group&&s.activeObjects.every(o=>o.group===this.o.group)&&block(s.objects,this.o).length===s.selected.length
+    if(whole){
+      add('Edit group',()=>this.layerPicker(this.o.group),'layers')
+      add('Ungroup',()=>s.edit(()=>ungroup(s.objects,this.o)),'grid')
+    }else if(s.selected.length>1){
+      add('Group',()=>{
+        s.edit(()=>makeGroup(s.objects,s.activeObjects))
+        s.multi=false
+        s.gestures.drawHandles()
+      },'group')
     }
-    add('Forward', () => this.layer('up'), 'forward')
-    add('Backward', () => this.layer('down'), 'backward')
-    add('To front', () => this.layer('front'), 'up')
-    add('To back', () => this.layer('back'), 'down')
+    if(!s.word){
+      for(const [key,label,mark] of [['locked','Lock','lock'],['hidden','Hide','eye']]){
+        add(label,()=>{
+          s.edit(()=>s.activeObjects.forEach(o=>o[key]=true))
+          s.select([])
+          this.toolbar.show('arrange')
+        },mark)
+      }
+      if(s.selected.length>1)add('Opacity',()=>this.opacity(),'opacity')
+    }
+    if(!s.word)add('Copy',()=>s.copyLayers(),'duplicate')
+    for(const [label,op,icon] of [['Forward','up','forward'],['Backward','down','backward'],['To front','front','up'],['To back','back','down']]){
+      const order=arranged(s.objects,s.activeObjects,op)
+      add(label,()=>s.edit(()=>s.objects.splice(0,s.objects.length,...order)),icon,{disabled:order.every((o,i)=>o===s.objects[i])})
+    }
     add('Align', () => this.align(), 'align')
     if (s.activeObjects.length >= 3) add('Distribute', () => this.distribute(), 'spacing')
     add('Duplicate', () => s.duplicate(), 'duplicate')
@@ -415,16 +461,56 @@ export class ObjectTools {
     if (value) this.change({ strokeWidth: Number(value), h: Math.max(this.o.h, Number(value)) })
   }
   async fill() {
-    const value = await colorChoice('Color', this.o.fill)
+    const s=this.s,o=this.o
+    const node=s.nodeFor(o.id)
+    const paint=col=>{
+      if(!node)return
+      const temp=drawObject({...o,fill:col},s.model.assets)
+      node.replaceChildren(...temp.childNodes)
+      node.style.background=temp.style.background
+    }
+    const value = await colorChoice('Color',o.fill,false,s,paint)
+    paint(o.fill)
     if (value) this.change({ fill: value })
   }
   async opacity() {
-    const value = await ask('Opacity', Math.round(this.o.opacity * 100), 'Percent visible', {
-      type: 'number',
-      min: 0,
-      max: 100,
+    const s = this.s
+    const targets = s.activeObjects.map((o) => [s.nodeFor(o.id), o.opacity])
+    const value = await dialog('Opacity', (body, done) => {
+      const form = el('form', 'form', body)
+      const label = el('label', 'field', form, 'Percent visible')
+      const number = el('input', '', label)
+      number.type = 'number'
+      number.required = true
+      const row = el('div', 'live-percent', form)
+      const range = el('input', '', row)
+      range.type = 'range'
+      range.setAttribute('aria-label', 'Opacity slider')
+      for (const input of [range, number]) {
+        input.min = 0
+        input.max = 100
+        input.value = Math.round(this.o.opacity * 100)
+        input.oninput = () => {
+          if (input.validity.valid) preview(input.value)
+        }
+      }
+      function preview(n) {
+        range.value = number.value = Math.max(0, Math.min(100, n))
+        for (const [node] of targets) if (node) node.style.opacity = range.value / 100
+      }
+      row.prepend(button('−', () => preview(Number(range.value) - 1)))
+      row.append(button('+', () => preview(Number(range.value) + 1)))
+      el('button', 'primary', form, 'Apply').type = 'submit'
+      form.onsubmit = (e) => {
+        e.preventDefault()
+        done(number.value)
+      }
     })
-    if (value !== null) this.change({ opacity: Number(value) / 100 })
+    for (const [node, opacity] of targets) if (node) node.style.opacity = opacity
+    if (value !== null)
+      s.edit(() => {
+        for (const o of s.activeObjects) o.opacity = Number(value) / 100
+      })
   }
   async rotate() {
     const value = await ask('Rotate', Math.round(this.o.angle), 'Degrees clockwise', {
@@ -511,46 +597,25 @@ export class ObjectTools {
       }
     })
   }
-  async layerPicker() {
+  async layerPicker(focusGroup=null) {
     const s = this.s,
       objects = s.objects
     if (!objects.length) {
       notice('Insert an element first.')
       return
     }
-    const id = await choose(
-      'Choose a layer',
-      objects
-        .map((o, i) => [
-          o.id,
-          i + 1 + ' · ' + (o.alt || labels[o.type]) + (s.word ? ' · Page ' + (o.page + 1) : ''),
-          { image: 'images', text: 'text', table: 'table', chart: 'chart', shape: 'shape' }[o.type],
-        ])
-        .reverse(),
-    )
+    const result=await layers(s,labels,focusGroup)
+    if(Array.isArray(result)){
+      s.multi=false
+      s.select(result)
+      this.toolbar.show(result.length>1?'arrange':'object')
+      return
+    }
+    const id=result
     if (!id) return
     s.selectObject(id)
     if (s.word && s.object) s.viewport.scrollTop = s.object.page * s.objectOffset * s.zoom
     s.nodeFor(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }
-  layer(op) {
-    const s = this.s,
-      list = s.objects,
-      selected = (o) => s.selected.includes(o.id)
-    s.edit(() => {
-      if (op === 'front' || op === 'back') {
-        const items = s.activeObjects,
-          rest = list.filter((o) => !selected(o))
-        list.splice(0, list.length, ...(op === 'front' ? [...rest, ...items] : [...items, ...rest]))
-        return
-      }
-      const delta = op === 'up' ? 1 : -1
-      for (let i = delta > 0 ? list.length - 2 : 1; i >= 0 && i < list.length; i -= delta) {
-        const next = i + delta
-        if (selected(list[i]) && list[next] && !selected(list[next]))
-          [list[i], list[next]] = [list[next], list[i]]
-      }
-    })
   }
   async align() {
     const s = this.s,
@@ -603,6 +668,19 @@ export class ObjectTools {
       }
     })
   }
+  async mergeCells() {
+    const o = this.o
+    const v = await fields('Merge empty neighbours', {
+      row: num('First row', 1, 1, o.rows.length),
+      col: num('First column', 1, 1, o.rows[0].length),
+      height: num('Rows', 1, 1, o.rows.length),
+      width: num('Columns', Math.min(2, o.rows[0].length), 1, o.rows[0].length),
+    })
+    if (!v || v.width * v.height < 2) return
+    const merges = [...(o.merges || []), [v.row - 1, v.col - 1, v.height, v.width]]
+    spanGrid({ ...o, merges })
+    this.change({ merges })
+  }
   async slideTable(create) {
     const s = this.s,
       [w, h] = s.size
@@ -617,7 +695,11 @@ export class ObjectTools {
     if (!rows) return
     if (create)
       s.insert(table(rows, w * 0.12, h * 0.24, w * 0.76, Math.min(h * 0.68, rows.length * 78)))
-    else this.change({ rows })
+    else {
+      const widths = rows[0].length === initial[0].length ? this.o.widths : undefined
+      spanGrid({ ...this.o, rows, widths })
+      this.change({ rows, widths })
+    }
   }
   async slideChart(create) {
     const s = this.s,

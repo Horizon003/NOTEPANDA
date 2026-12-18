@@ -4,7 +4,7 @@ import { native } from './bridge.js'
 import { el, button, dialog, field, busy } from './ui.js'
 import { clamp, uid } from './model.js'
 export async function pickImage(session) {
-  await session.save()
+  await session?.save()
   const source = await native('image')
   if (!source) return null
   busy('Preparing image…')
@@ -33,51 +33,166 @@ export async function pickImage(session) {
 }
 // Store the crop in normalized source coordinates so that reset, re-edit
 // and subsequent exports always use the original image.
-export function cropDialog(source, [x, y, w, h]) {
+export function cropDialog(source, initial) {
   return dialog('Crop image', (body, done) => {
     const frame = el('div', 'crop-preview', body)
     const img = el('img', '', frame)
+    img.draggable = false
     img.src = source
     const zone = el('div', 'crop-zone', frame)
-    const values = [x, y, 1 - x - w, 1 - y - h].map((t) => Math.round(t * 100))
-    const inputs = []
-    const update = () => {
-      const [l, t, r, b] = values
-      zone.style.inset = t + '% ' + r + '% ' + b + '% ' + l + '%'
-      inputs.forEach(([slider, out], i) => {
-        slider.value = values[i]
-        out.textContent = values[i] + '%'
-      })
-    }
-    for (const [i, label] of ['Left', 'Top', 'Right', 'Bottom'].entries()) {
-      const wrap = el('label', 'crop-range', body, label)
-      const slider = el('input', '', wrap)
-      slider.type = 'range'
-      slider.min = 0
-      slider.max = 98
-      slider.oninput = () => {
-        values[i] = clamp(Number(slider.value), 0, 98 - values[(i + 2) % 4])
-        update()
+    const select = el('select', 'crop-ratios', body)
+    select.setAttribute('aria-label', 'Crop ratio')
+    for (const name of ['Free', 'Original', '1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3'])
+      select.add(new Option(name, name))
+    const pointers = new Map()
+    let rect = [...initial],
+      start,
+      handle,
+      ratio = 0
+    function update(x, y, w, h) {
+      w = clamp(w, 0.02, 1)
+      h = clamp(h, 0.02, 1)
+      if (ratio) {
+        w = Math.min(w, h * ratio)
+        h = w / ratio
       }
-      inputs.push([slider, el('span', '', wrap)])
+      rect = [clamp(x, 0, 1 - w), clamp(y, 0, 1 - h), w, h]
+      ;['left', 'top', 'width', 'height'].forEach((k, i) => (zone.style[k] = rect[i] * 100 + '%'))
     }
-    update()
+    select.onchange = () => {
+      const [a, b] = select.value.split(':').map(Number)
+      ratio =
+        select.value === 'Original' ? 1 : b ? ((a / b) * img.naturalHeight) / img.naturalWidth : 0
+      const [x, y, w, h] = rect
+      update(...rect)
+      update(x + (w - rect[2]) / 2, y + (h - rect[3]) / 2, rect[2], rect[3])
+    }
+    function measure() {
+      const [p, q = p] = pointers.values()
+      return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.hypot(p.x - q.x, p.y - q.y), rect }
+    }
+    const point = (e) => {
+      const b = frame.getBoundingClientRect()
+      return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }
+    }
+    function adjust(key, [x, y, w, h], dx, dy) {
+      if (!key) return update(x + dx, y + dy, w, h)
+      const sx = key.includes('w') ? -1 : key.includes('e') ? 1 : 0
+      const sy = key.includes('n') ? -1 : key.includes('s') ? 1 : 0
+      const maxW = sx < 0 ? x + w : 1 - x,
+        maxH = sy < 0 ? y + h : 1 - y
+      let nw = clamp(w + sx * dx, 0.02, maxW),
+        nh = clamp(h + sy * dy, 0.02, maxH)
+      if (ratio) {
+        nw = Math.min(
+          maxW,
+          maxH * ratio,
+          !sx || (sy && Math.abs(dy) > Math.abs(dx)) ? nh * ratio : nw,
+        )
+        nh = nw / ratio
+      }
+      update(sx < 0 ? x + w - nw : x, sy < 0 ? y + h - nh : y, nw, nh)
+    }
+    for (const k of ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se']) {
+      const grip = el('button', 'crop-grip', zone)
+      grip.dataset.edge = k
+      grip.setAttribute('aria-label', 'Crop ' + k.toUpperCase())
+      grip.style.left = k.includes('w') ? '0' : k.includes('e') ? '100%' : '50%'
+      grip.style.top = k.includes('n') ? '0' : k.includes('s') ? '100%' : '50%'
+      grip.onkeydown = (e) => {
+        const delta = {
+          ArrowUp: [0, -0.01],
+          ArrowDown: [0, 0.01],
+          ArrowLeft: [-0.01, 0],
+          ArrowRight: [0.01, 0],
+        }[e.key]
+        if (delta) {
+          e.preventDefault()
+          adjust(k, rect, ...delta)
+        }
+      }
+    }
+    const move = button('Move crop frame', () => move.focus(), 'move', 'crop-move')
+    move.onkeydown = (e) => {
+      const delta = {
+        ArrowUp: [0, -0.01],
+        ArrowDown: [0, 0.01],
+        ArrowLeft: [-0.01, 0],
+        ArrowRight: [0.01, 0],
+      }[e.key]
+      if (delta) {
+        e.preventDefault()
+        adjust(null, rect, ...delta)
+      }
+    }
+    zone.append(move)
+    img.style.transformOrigin = '0 0'
+    function movePhoto(x, y, w, h) {
+      update(x, y, w, h)
+      const [u, v, a, b] = rect
+      const [left, top, width, height] = start.rect
+      const sx = width / a,
+        sy = height / b
+      img.style.transform =
+        'translate(' +
+        (left - u * sx) * 100 +
+        '%,' +
+        (top - v * sy) * 100 +
+        '%) scale(' +
+        sx +
+        ',' +
+        sy +
+        ')'
+      ;['left', 'top', 'width', 'height'].forEach(
+        (k, i) => (zone.style[k] = start.rect[i] * 100 + '%'),
+      )
+    }
+    frame.onpointerdown = (e) => {
+      if (pointers.size >= 2) return
+      frame.setPointerCapture(e.pointerId)
+      pointers.set(e.pointerId, point(e))
+      handle = e.target.closest('.crop-move') ? 'frame' : e.target.dataset.edge
+      start = measure()
+    }
+    frame.onpointermove = (e) => {
+      if (!pointers.has(e.pointerId)) return
+      pointers.set(e.pointerId, point(e))
+      const now = measure()
+      const [x, y, w, h] = start.rect
+      if (pointers.size === 1) {
+        if (handle)
+          return adjust(
+            handle === 'frame' ? null : handle,
+            start.rect,
+            now.x - start.x,
+            now.y - start.y,
+          )
+        return movePhoto(x + start.x - now.x, y + start.y - now.y, w, h)
+      }
+      const scale = clamp(
+        start.d / Math.max(0.001, now.d),
+        0.02 / Math.min(w, h),
+        1 / Math.max(w, h),
+      )
+      movePhoto(start.x + (x - now.x) * scale, start.y + (y - now.y) * scale, w * scale, h * scale)
+    }
+    frame.onlostpointercapture = (e) => {
+      img.style.transform = ''
+      update(...rect)
+      pointers.delete(e.pointerId)
+      handle = null
+      if (pointers.size) start = measure()
+    }
+    update(...rect)
     const controls = el('div', 'action-row', body)
     controls.append(
+      button('Cancel', () => done()),
       button('Reset', () => {
-        values.fill(0)
-        update()
+        ratio = 0
+        select.value = 'Free'
+        update(0, 0, 1, 1)
       }),
-      button(
-        'Apply crop',
-        () => {
-          const [l, t, r, b] = values
-          done([l / 100, t / 100, (100 - l - r) / 100, (100 - t - b) / 100])
-        },
-        'crop',
-        'primary',
-        true,
-      ),
+      button('Done', () => done(rect), 'check', 'primary', true),
     )
   })
 }

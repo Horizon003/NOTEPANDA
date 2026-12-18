@@ -87,7 +87,7 @@ def reopen(browser, source, modify):
             p.keyboard.press("Control+Home")
             type_text(p, marker + " ")
             check(p, marker)
-            export_file(p, "Word document (.docx)", dest)
+            export_file(p, "Editable Word (.docx)", dest)
             doc = Document(dest)
             assert marker in doc.paragraphs[0].text
             if source == "languages.docx":
@@ -120,7 +120,7 @@ def reopen(browser, source, modify):
             p.keyboard.press("Control+End")
             type_text(p, " " + marker)
             check(p, marker)
-            export_file(p, "PowerPoint presentation (.pptx)", dest)
+            export_file(p, "Editable PowerPoint (.pptx)", dest)
             deck = Presentation(dest)
             assert len(deck.slides) == len(model["slides"])
             assert marker in " ".join(s.text for s in deck.slides[0].shapes if s.has_text_frame)

@@ -125,6 +125,10 @@ export function copyObjects(list) {
     if (copy.group) {
       if (!groups.has(copy.group)) groups.set(copy.group, uid())
       copy.group = groups.get(copy.group)
+      if(copy.childrenOf)copy.childrenOf=copy.childrenOf.map(k=>{
+        if(!groups.has(k))groups.set(k,uid())
+        return groups.get(k)
+      })
     }
     return copy
   })
@@ -149,6 +153,7 @@ export function usedAssets(model) {
   const scan = (objects) => {
     for (const o of objects) {
       if (o.type === 'image') keep(o.asset)
+      if (o.type === 'image' && o.originalAsset) keep(o.originalAsset)
       if (o.doc) walk(o.doc)
     }
   }
