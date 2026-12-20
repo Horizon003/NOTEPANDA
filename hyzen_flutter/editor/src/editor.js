@@ -848,7 +848,7 @@ export class Session {
       if(!this.word&&this.model.slides.some(slide=>slide.objects.some(o=>o.hidden)))
         el('p','',body,'Hidden layers will be omitted from this copy. They remain in your project.')
       if(!this.word&&this.model.slides.some(slide=>slide.objects.some(o=>(o.entrance&&o.entrance!=='none')||(o.exit&&o.exit!=='none'))))
-        el('p','',body,'PDF shows the finished design. PowerPoint supports basic fade and rise effects here. Other effects, triggers and custom timing stay in NotePanda.')
+        el('p','',body,'PDF shows the finished design. PowerPoint keeps timing, tap groups and rise entrances. Other motion uses a fade in this copy.')
       if (this.word) {
         el('p', '', body, 'Word may reflow pages, substitute fonts or reposition floating objects.')
       } else if (this.model.slides.some(slide => slide.objects.some(o => o.type === 'table' && !o.hidden))) {

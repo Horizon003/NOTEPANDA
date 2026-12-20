@@ -31,6 +31,11 @@ with sync_playwright() as pw:
     model=snap(p)
     o=model['slides'][0]['objects'][0]
     assert (o['entrance'],o['exit'],o['trigger'])==('pop','wipe','tap')
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "tap-timing.pptx")
+    with ZipFile(OUTPUT / "tap-timing.pptx") as deck:
+        slide = etree.fromstring(deck.read("ppt/slides/slide1.xml"))
+        assert slide.xpath('//*[local-name()="cTn" and @nodeType="clickEffect"]')
+        assert len(slide.xpath('//*[local-name()="cTn" and @dur="800"]')) == 2
     assert not p.errors,p.errors
     p.close()
     p=start(browser,'slides',size=(360,800),data=json.dumps(model),reduce=True)

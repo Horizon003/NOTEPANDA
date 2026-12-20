@@ -159,9 +159,30 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
         done()
     }
-    sheet.onclose = () => resolve(answer)
+    const viewport = window.visualViewport
+    const canvas = document.querySelector('.viewport')
+    const scroll = canvas && [canvas.scrollLeft, canvas.scrollTop]
+    const fitSheet = () => {
+      if (!viewport || !sheet.open) return
+      const inset = Math.max(0, innerHeight - viewport.height - viewport.offsetTop)
+      sheet.style.bottom = inset + 'px'
+      sheet.style.top = viewport.offsetTop + 'px'
+      sheet.style.maxHeight = Math.max(1, viewport.height - 20) + 'px'
+      if (sheet.contains(document.activeElement))
+        document.activeElement.scrollIntoView({block: 'nearest'})
+    }
+    viewport?.addEventListener('resize', fitSheet)
+    viewport?.addEventListener('scroll', fitSheet)
+    sheet.onclose = () => {
+      viewport?.removeEventListener('resize', fitSheet)
+      viewport?.removeEventListener('scroll', fitSheet)
+      for (const key of ['bottom', 'top', 'maxHeight']) sheet.style[key] = ''
+      if (canvas?.isConnected) canvas.scrollTo(...scroll)
+      resolve(answer)
+    }
     build(content, done)
     sheet.showModal()
+    fitSheet()
   })
 }
 export function ask(title, initial = '', label = 'Name', opts = {}) {

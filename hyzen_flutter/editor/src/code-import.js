@@ -15,7 +15,7 @@ rect, ellipse, line: fill. Line is horizontal.
 table: rows (rectangular array of strings, first row headers), fontSize, header, fill. Optional widths are positive column weights. Optional merges are arrays [zero-based row,zero-based column,row span,column span]. Leave covered cells empty and keep header separate.
 chart: labels (strings), values (finite numbers), fill. Bar charts only.
 image: asset (descriptive name the user will supply locally),alt,fit "cover",radius 0. Avoid photos unless the user has the asset.
-svg: svg (escaped inline SVG with viewBox="0 0 width height" matching its box and only direct rect x y width height fill, circle cx cy r fill or ellipse cx cy rx ry fill children). Use only solid hex fills. No styles, transforms, URLs, scripts or event handlers. Primitives become editable shapes.
+svg: svg (escaped inline SVG with viewBox="0 0 width height" matching its box and only direct rect x y width height fill, circle cx cy r fill or ellipse cx cy rx ry fill children). Use solid #RRGGBB fills and optional #RRGGBB stroke with numeric stroke-width. No styles, transforms, URLs, scripts or event handlers. Primitives become editable shapes.
 Check actual text fit, spacing, contrast and bounds. Avoid accidental overlaps and images covering content. Never invent facts, citations, logos or statistics. Use speaker notes for source details.`
 
 const check = (condition, message) => {
@@ -52,9 +52,13 @@ function vector(e) {
     check(
       Array.isArray(allowed) &&
         !node.children.length &&
-        [...node.attributes].every((a) => a.name === 'fill' || allowed.includes(a.name)),
+        [...node.attributes].every((a) => ['fill', 'stroke', 'stroke-width'].includes(a.name) || allowed.includes(a.name)),
       'Unsupported SVG attribute or shape.',
     )
+    const stroke = node.getAttribute('stroke')
+    const strokeWidth = Number(node.getAttribute('stroke-width') ?? (stroke ? 1 : 0))
+    check(Number.isFinite(strokeWidth) && strokeWidth >= 0 && strokeWidth <= 96 &&
+      (!strokeWidth || stroke), 'Check the SVG stroke width and color.')
     const [x, y, w, h = w] = allowed.map((a) => Number(node.getAttribute(a) ?? NaN))
     const box = kind === 'rect' ? [x, y, w, h] : [x - w, y - h, 2 * w, 2 * h]
     check(
@@ -73,7 +77,7 @@ function vector(e) {
       box[2],
       box[3],
       color(node.getAttribute('fill')),
-      { group },
+      { group, ...(stroke ? {stroke: color(stroke), strokeWidth} : {}) },
     )
   })
 }

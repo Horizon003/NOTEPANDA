@@ -1,5 +1,5 @@
-// Native PresentationML timing tree for the three effects the player offers.
-// One automatic parallel entrance group and one click-triggered exit group.
+// Native PresentationML timing tree for editable slide effects.
+// Automatic entrances precede tap groups and a click-triggered exit.
 // Shape IDs come from the serialized drawing tree, never from array positions.
 export function writeTiming(doc, slide, drawings, height, xmlNode) {
   const entrances = [],
@@ -9,8 +9,16 @@ export function writeTiming(doc, slide, drawings, height, xmlNode) {
       .getElementsByTagNameNS(doc.documentElement.namespaceURI, 'cNvPr')[0]
       ?.getAttribute('id')
     if (!id) throw Error('Could not resolve an animation target.')
-    if (['fade', 'rise'].includes(object.entrance)) entrances.push({ id, effect: object.entrance })
-    if (object.exit === 'fade') exits.push({ id, effect: 'fade' })
+    for (const incoming of [true, false]) {
+      const effect = incoming ? object.entrance : object.exit
+      if (!effect || effect === 'none') continue
+      const duration = Math.min(5000, Math.max(80, Number(object.duration) || (incoming ? 380 : 260)))
+      const delay = Math.min(5000, Math.max(0, Number(object.delay) || 0))
+      const order = Number(object.order) || 0
+      const tap = incoming && object.trigger === 'tap'
+      const items = incoming ? entrances : exits
+      items.push({id, effect, duration, delay, order, tap})
+    }
   }
   if (!entrances.length && !exits.length) return
   const append = (parent, tag, attrs) => xmlNode(doc, parent, 'p:' + tag, attrs)
@@ -35,11 +43,11 @@ export function writeTiming(doc, slide, drawings, height, xmlNode) {
     behavior(set, id, 1, delay, 'style.visibility')
     append(append(set, 'to'), 'strVal', { val: show ? 'visible' : 'hidden' })
   }
-  function rise(group, id) {
+  function rise(group, id, duration) {
     // The same 56 document pixels as the local player, relative to slide
     // height. End at the original editable position at every aspect ratio.
     const position = append(group, 'anim', { calcmode: 'lin', valueType: 'num' })
-    behavior(position, id, 380, 0, 'ppt_y')
+    behavior(position, id, duration, 0, 'ppt_y')
     const frames = append(position, 'tavLst')
     for (const [tm, val] of [
       [0, '#ppt_y+' + (56 / height).toFixed(7)],
@@ -59,26 +67,36 @@ export function writeTiming(doc, slide, drawings, height, xmlNode) {
   })
   const sequence = append(children(main), 'seq', { concurrent: '1', nextAc: 'seek' })
   const effects = children(time(sequence, { dur: 'indefinite', nodeType: 'mainSeq' }))
-  for (const [incoming, items] of [
-    [true, entrances],
-    [false, exits],
-  ]) {
-    if (!items.length) continue
-    const batch = parallel(parallel(effects, incoming ? 0 : 'indefinite'), incoming ? 200 : 0)
-    for (const [i, { id, effect }] of items.entries()) {
-      const group = parallel(batch, 0, {
-        presetID: effect === 'rise' ? 42 : 10,
-        presetClass: incoming ? 'entr' : 'exit',
-        presetSubtype: 0,
-        nodeType: incoming || i ? 'withEffect' : 'clickEffect',
-      })
-      if (incoming) visibility(group, id, true, 0)
-      if (effect === 'rise') rise(group, id)
-      const fade = append(group, 'animEffect', { transition: incoming ? 'in' : 'out', filter: 'fade' })
-      behavior(fade, id, incoming ? 380 : 260)
-      if (!incoming) visibility(group, id, false, 260)
+  function writeBatch(items, incoming, click) {
+    if (!items.length) return
+    const batch = parallel(parallel(effects, click ? 'indefinite' : 0), incoming ? 200 : 0)
+    let offset = 0
+    let first = true
+    for (const order of [...new Set(items.map(item => item.order))].sort((a,b) => a-b)) {
+      let span = 0
+      for (const {id, effect, duration, delay} of items.filter(item => item.order === order)) {
+        const group = parallel(batch, offset + delay, {
+          presetID: effect === 'rise' && incoming ? 42 : 10,
+          presetClass: incoming ? 'entr' : 'exit',
+          presetSubtype: 0,
+          nodeType: click && first ? 'clickEffect' : 'withEffect',
+        })
+        first = false
+        if (incoming) visibility(group, id, true, 0)
+        if (incoming && effect === 'rise') rise(group, id, duration)
+        const fade = append(group, 'animEffect', {transition: incoming ? 'in' : 'out', filter: 'fade'})
+        behavior(fade, id, duration)
+        if (!incoming) visibility(group, id, false, duration)
+        span = Math.max(span, duration + delay)
+      }
+      offset += span
     }
   }
+  writeBatch(entrances.filter(item => !item.tap), true, false)
+  const taps = entrances.filter(item => item.tap)
+  for (const order of [...new Set(taps.map(item => item.order))].sort((a,b) => a-b))
+    writeBatch(taps.filter(item => item.order === order), true, true)
+  writeBatch(exits, false, true)
   for (const [tag, evt] of [
     ['prevCondLst', 'onPrev'],
     ['nextCondLst', 'onNext'],

@@ -427,6 +427,8 @@ export class ObjectTools {
       'group',
       { active: () => s.multi },
     )
+    if (s.activeObjects.filter(o => o.type === 'shape').length > 1)
+      add('Group colors', () => this.groupColors(), 'palette')
     const whole=this.o.group&&s.activeObjects.every(o=>o.group===this.o.group)&&block(s.objects,this.o).length===s.selected.length
     if(whole){
       add('Edit group',()=>this.layerPicker(this.o.group),'layers')
@@ -457,6 +459,31 @@ export class ObjectTools {
     if (s.activeObjects.length >= 3) add('Distribute', () => this.distribute(), 'spacing')
     add('Duplicate', () => s.duplicate(), 'duplicate')
     add('Delete', () => s.deleteSelection(), 'delete', { danger: true })
+  }
+  async groupColors() {
+    const s = this.s
+    const colors = new Map()
+    for (const o of s.activeObjects) {
+      if (o.type !== 'shape' || o.locked || o.hidden) continue
+      const channels = [[o, 'fill']]
+      if (o.strokeWidth) channels.push([o, 'stroke'])
+      if (o.gradient) channels.push([o.gradient, 'end'])
+      for (const [target, key] of channels) {
+        const value = target[key]?.toLowerCase()
+        if (!/^#[0-9a-f]{6}$/.test(value)) continue
+        if (!colors.has(value)) colors.set(value, [])
+        colors.get(value).push([target, key])
+      }
+    }
+    if (!colors.size) return notice('Select shapes with solid colors.')
+    const entries = [...colors.entries()]
+    const controls = Object.fromEntries(entries.map(([color, uses], i) =>
+      [i, [color.toUpperCase() + ' · ' + uses.length, color, 'color']]))
+    const result = await fields('Group colors', controls)
+    if (!result || entries.every(([color], i) => result[i] === color)) return
+    s.edit(() => entries.forEach(([, uses], i) => {
+      for (const [target, key] of uses) target[key] = result[i]
+    }))
   }
   async boxStyle() {
     const o = this.o
