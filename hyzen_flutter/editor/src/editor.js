@@ -925,6 +925,17 @@ document.addEventListener('keydown', (e) => {
   if (!session || session.playback) return
   if (e.ctrlKey || e.metaKey) {
     const key = e.key.toLowerCase()
+    const canvasShortcut = !session.word && !session.textEditor &&
+      !e.altKey && !e.shiftKey && !e.defaultPrevented &&
+      !e.target.closest('input, textarea, select, [contenteditable=true]')
+    if (canvasShortcut && key === 'c' && session.selected.length) {
+      e.preventDefault()
+      session.copyLayers()
+    }
+    if (canvasShortcut && key === 'v' && session.copied) {
+      e.preventDefault()
+      session.pasteLayers()
+    }
     if (key === 's') {
       e.preventDefault()
       window.pandaPause()

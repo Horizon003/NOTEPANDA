@@ -70,6 +70,19 @@ with sync_playwright() as pw:
     p.locator('.layer-row [aria-label="Show layer"]').first.click()
     choose(p,'Close')
     assert p.locator('.scene .object:visible').count()==4
+    source = objects()
+    p.locator('.scene .object.shape').last.click()
+    p.keyboard.press('Control+c')
+    tab(p, 'Slides')
+    tool(p, 'Duplicate')
+    before = snap(p)['slides'][1]['objects']
+    p.keyboard.press('Control+v')
+    pasted = snap(p)['slides']
+    assert pasted[0]['objects'] == source
+    assert pasted[1]['objects'][:-1] == before
+    assert pasted[1]['objects'][-1]['id'] not in {o['id'] for o in source + before}
+    p.keyboard.press('Control+z')
+    assert snap(p)['slides'][1]['objects'] == before
     assert not p.errors,p.errors
     print('PASS nested grouping, duplicate, undo, hide, lock, reopen, PPTX and restore')
     browser.close()
