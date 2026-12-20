@@ -17,7 +17,7 @@ function measure(table) {
 
 // Keep each UTF-16 surrogate pair and combining sequence together when
 // splitting a data row. Measure each candidate with the export column widths.
-function splitRow(spec, row, header, headerMerges, available) {
+function splitRow(spec, row, header, pageMerges, available) {
   const segmenter = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, {granularity: 'grapheme'}) : null
   const cells = row.map(value => segmenter
@@ -29,7 +29,7 @@ function splitRow(spec, row, header, headerMerges, available) {
     while (low <= high) {
       const end = Math.floor((low + high) / 2)
       const values = cells.map(cell => cell.slice(offset, end).join(''))
-      const height = measure({...spec, rows: [header, values], merges: headerMerges})[1]
+      const height = measure({...spec, rows: [header, values], merges: pageMerges})[1]
       if (height <= available) {
         best = {values, height, end}
         low = end + 1
@@ -99,24 +99,32 @@ export function exportView(session) {
         const blockHeight = () => sizes.slice(start, end).reduce((sum, n) => sum + n, 0)
         if (!current) current = sizes[0] + blockHeight() <= limit ? place() : more()
         else if (current.h + blockHeight() > (page === slide ? limit : spec.h)) current = more()
-        if (current.h + blockHeight() > spec.h && !merges.some(([r]) => r === start)) {
-          const pieces = splitRow(spec, object.rows[start], header, current.merges, spec.h - current.h)
-          if (!pieces.length) throw Error('Reduce the table font size to fit a row.')
-          for (const [index, piece] of pieces.entries()) {
-            if (index) current = more()
-            current.rows.push(piece.values)
-            current.rowHeights.push(piece.height)
-            current.h += piece.height
+        if (current.h + blockHeight() > spec.h) {
+          // A vertical span cannot cross native slide boundaries. Split only
+          // oversized blocks, retaining the text in each original anchor.
+          for (let row = start; row < end; row++) {
+            const spans = merges.filter(([r, , , w]) => r === row && w > 1)
+            const rowMerges = spans.map(([, c, , w]) => [1, c, 1, w])
+            const pageMerges = [...merges.filter(([r]) => r === 0), ...rowMerges]
+            const available = spec.h - sizes[0]
+            const values = object.rows[row]
+            const fullHeight = measure({...spec, rows: [header, values], merges: pageMerges})[1]
+            const pieces = fullHeight <= available
+              ? [{values, height: fullHeight}]
+              : splitRow(spec, values, header, pageMerges, available)
+            if (!pieces.length) throw Error('Reduce the table font size to fit a row.')
+            for (const piece of pieces) {
+              if (current.h + piece.height > spec.h) current = more()
+              for (const [, c, , w] of rowMerges)
+                current.merges.push([current.rows.length, c, 1, w])
+              current.rows.push(piece.values)
+              current.rowHeights.push(piece.height)
+              current.h += piece.height
+            }
           }
           start = end
           continue
         }
-        if (current.h + blockHeight() > spec.h)
-          throw Error(
-            'Rows starting at ' +
-              (start + 1) +
-              ' exceed one slide. Split the text or unmerge cells.',
-          )
         for (const [r, c, h, w] of merges)
           if (r >= start && r < end) current.merges.push([current.rows.length + r - start, c, h, w])
         current.rows.push(...object.rows.slice(start, end))

@@ -30,4 +30,31 @@ with sync_playwright() as pw:
     assert snap(p) == draft
     assert not p.errors, p.errors
     print("PASS editable long row, repeated headers, PDF page count, preserved draft")
+    p.close()
+
+    # The first data cell spans two rows and two columns. It cannot fit on
+    # one slide. The last column carries independent values in both rows.
+    p = start(browser, "slides", reduce=True)
+    click(p, "Create with Code")
+    table.update(rows=[["Notes", "", "ID"], [text, "", "A"], ["", "", "B"]],
+                 widths=[2, 2, 1], merges=[[0, 0, 1, 2], [1, 0, 2, 2]])
+    p.locator(".code-import textarea").fill(json.dumps(data))
+    click(p, "Make Slides")
+    until(p, "host.saved?.data")
+    draft = snap(p)
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "merged-long.pptx")
+    export_file(p, "PDF (Recommended)", OUTPUT / "merged-long.pdf")
+    deck = Presentation(OUTPUT / "merged-long.pptx")
+    assert len(deck.slides) == len(PdfReader(OUTPUT / "merged-long.pdf").pages) > 1
+    rows = []
+    for slide in deck.slides:
+        table = slide.shapes[0].table
+        assert table.cell(0, 0).span_width == 2
+        assert table.cell(1, 0).span_width == 2
+        rows.extend(list(table.rows)[1:])
+    assert "".join(row.cells[0].text for row in rows) == text
+    assert "".join(row.cells[2].text for row in rows) == "AB"
+    assert snap(p) == draft
+    assert not p.errors, p.errors
+    print("PASS oversized 2x2 merge, native headings, source text and neighbours")
     browser.close()

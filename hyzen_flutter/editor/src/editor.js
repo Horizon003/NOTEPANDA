@@ -852,7 +852,7 @@ export class Session {
       if (this.word) {
         el('p', '', body, 'Word may reflow pages, substitute fonts or reposition floating objects.')
       } else if (this.model.slides.some(slide => slide.objects.some(o => o.type === 'table' && !o.hidden))) {
-        el('p', '', body, 'Long tables continue on extra slides with repeated headings. Continued rows use upright, independent tables.')
+        el('p', '', body, 'Long tables continue on extra slides with repeated headings. Continued rows use upright, independent tables. Vertical merges too tall for one slide split into editable cells.')
       }
       const submit = button('Export', () => {
         const value = stem(name.value)
