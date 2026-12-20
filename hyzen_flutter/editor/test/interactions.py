@@ -669,6 +669,8 @@ def multilingual_case(p):
     doc = Document(OUTPUT / "languages.docx")
     strings = [p.text for p in doc.paragraphs]
     assert strings == paragraphs, strings
+    assert doc.paragraphs[1]._p.xpath('./w:pPr/w:bidi')
+    assert not doc.paragraphs[0]._p.xpath('./w:pPr/w:bidi')
     export_file(p, "PDF (Recommended)", OUTPUT / "languages.pdf")
     extracted = PdfReader(OUTPUT / "languages.pdf", strict=True).pages[0].extract_text()
     with fitz.open(OUTPUT / "languages.pdf") as pdf:

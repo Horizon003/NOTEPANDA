@@ -20,6 +20,7 @@ export function applyText(node, o) {
     fontWeight: o.bold ? 700 : 400,
     color: o.color,
     lineHeight: o.lineHeight,
+    letterSpacing: (o.tracking || 0) + 'px',
     textAlign: o.align,
   })
 }
@@ -78,6 +79,7 @@ export function drawObject(o, assets, offset = 0) {
         ? `linear-gradient(${o.gradient.angle + 90}deg, ${o.fill}, ${o.gradient.end})`
         : o.fill
       node.style.border = o.strokeWidth + 'px solid ' + o.stroke
+      if (o.shadow) node.style.boxShadow = '0 ' + o.shadow + 'px 0 rgba(0,0,0,0.25)'
       if (o.style === 'ellipse') node.style.borderRadius = '50%'
       if (o.style === 'round' || o.radius)
         node.style.borderRadius = Math.min(o.w, o.h) * (o.radius ?? 16) / 100 + 'px'

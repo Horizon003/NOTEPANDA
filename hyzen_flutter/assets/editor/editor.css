@@ -1807,3 +1807,5 @@ dialog:has(.canvas-crop) .sheet-head { background: var(--paper); }
 .canvas-crop img { width: 100%; height: 100%; max-height: none; }
 .sheet-body:has(.canvas-crop) .crop-ratios { margin: 0; }
 .sheet-body:has(.canvas-crop) .action-row { background: var(--paper); padding: 4px 12px; }
+
+.word-flow p, .object.text p { unicode-bidi: plaintext; }

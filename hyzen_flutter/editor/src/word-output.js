@@ -52,12 +52,19 @@ function pictureInText(node, model) {
         },
   )
 }
+function startsRightToLeft(text) {
+  const first = text?.match(/\p{Letter}/u)?.[0]
+  return !!first && /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(first)
+}
+
 function wordRun(node, base, model) {
   if (node.type === 'flowImage') return pictureInText(node, model)
   if (node.type === 'hardBreak') return new D.TextRun({ break: 1 })
   const v = inlineValues(node, base)
   const run = new D.TextRun({
     text: clean(node.text),
+    rightToLeft: startsRightToLeft(node.text) || undefined,
+    characterSpacing: base.tracking ? twips(base.tracking) : undefined,
     font: v.font,
     bold: v.bold,
     boldComplexScript: v.bold,
@@ -83,6 +90,7 @@ function paragraph(node, ctx, options = {}) {
     cell = options.cell
   const base = {
     fontSize: a.size || box?.fontSize || [16, 36, 25, 20][level],
+    tracking: box?.tracking,
     family: a.font || box?.family || 'Arial',
     bold: heading || box?.bold || options.header,
     color: a.ink || box?.color || '#242431',
@@ -100,11 +108,13 @@ function paragraph(node, ctx, options = {}) {
   const before = a.before ?? (level > 1 ? 16 : 0),
     after = a.after ?? (cell || box ? 0 : heading ? 10 : 12)
   const spacing = a.spacing || box?.lineHeight || (heading ? 1.16 : 1.35)
+  const rtl = startsRightToLeft((node.content || []).map(item => item.text || '').join(''))
   const runs = (node.content || []).map((item) => wordRun(item, base, ctx.model))
   return new D.Paragraph({
     style,
     children: [...(options.anchors || []), ...runs],
-    alignment: align(a.textAlign || cell?.align || box?.align),
+    bidirectional: rtl || undefined,
+    alignment: align(a.textAlign || cell?.align || box?.align || (rtl ? 'right' : 'left')),
     spacing: {
       before: twips(before),
       after: twips(after),

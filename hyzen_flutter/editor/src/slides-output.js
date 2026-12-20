@@ -43,6 +43,7 @@ function textRuns(o) {
           color: v.color,
           fontFace: v.font,
           fontSize: v.size,
+          charSpacing: pt(o.tracking || 0),
           bold: v.bold,
           italic: v.italic,
           underline: v.underline ? { style: 'sng' } : undefined,
@@ -106,6 +107,8 @@ async function addObject(pptx, slide, o, index, model) {
     const type = { round: 'roundRect', arrow: 'line', star: 'star5' }[o.style] || o.style
     slide.addShape(type, {
       ...opts,
+      ...(o.shadow ? {shadow: {type: 'outer', opacity: 0.25, color: '000000',
+        angle: 90, blur: 0, offset: pt(o.shadow)}} : {}),
       ...(rule ? { y: inch(o.y + o.h / 2), h: 0 } : {}),
       fill: rule ? { transparency: 100 } : { color: hex(o.fill), transparency: transparency(o) },
       line: {

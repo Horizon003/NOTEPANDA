@@ -464,6 +464,7 @@ export class ObjectTools {
     const v = await fields('Text box defaults', {
       family: ['Font family', o.family, fontList],
       fontSize: num('Font size in px', o.fontSize, 6, 250),
+      tracking: num('Letter spacing (px)', o.tracking || 0, -2, 24, 0.1),
       lineHeight: num('Line height', o.lineHeight, 0.75, 4, 0.05),
       bold: [
         'Weight',
@@ -488,6 +489,7 @@ export class ObjectTools {
   async shapeStyle() {
     const o = this.o
     const values = await fields('Shape style', {
+      shadow: num('Shadow offset (px)', o.shadow || 0, 0, 40),
       mode: ['Fill type', o.gradient ? 'Gradient' : 'Solid', ['Solid', 'Gradient']],
       end: ['End color', o.gradient?.end || o.fill, 'color'],
       angle: num('Gradient angle', o.gradient?.angle ?? 0, 0, 359),
@@ -497,6 +499,7 @@ export class ObjectTools {
     })
     if (!values) return
     this.change({
+      shadow: values.shadow,
       gradient: values.mode === 'Gradient' ? {end: values.end, angle: Number(values.angle)} : null,
       ...(values.radius === undefined ? {} : {radius: Number(values.radius)}),
     })

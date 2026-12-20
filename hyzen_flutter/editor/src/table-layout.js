@@ -15,12 +15,40 @@ function measure(table) {
   }
 }
 
+// Keep each UTF-16 surrogate pair and combining sequence together when
+// splitting a data row. Measure each candidate with the export column widths.
+function splitRow(spec, row, header, headerMerges, available) {
+  const segmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, {granularity: 'grapheme'}) : null
+  const cells = row.map(value => segmenter
+    ? Array.from(segmenter.segment(value), part => part.segment) : Array.from(value))
+  const length = Math.max(...cells.map(cell => cell.length))
+  const pieces = []
+  for (let offset = 0; offset < length;) {
+    let low = offset + 1, high = length, best
+    while (low <= high) {
+      const end = Math.floor((low + high) / 2)
+      const values = cells.map(cell => cell.slice(offset, end).join(''))
+      const height = measure({...spec, rows: [header, values], merges: headerMerges})[1]
+      if (height <= available) {
+        best = {values, height, end}
+        low = end + 1
+      } else high = end - 1
+    }
+    if (!best) throw Error('Reduce the table heading or font size to fit a data row.')
+    pieces.push(best)
+    offset = best.end
+  }
+  return pieces
+}
+
 export function exportView(session) {
   if (session.word) return session
   const slides = []
   const [width, height] = session.size
   for (const source of session.model.slides) {
     const slide = { ...source, objects: [] }
+    const firstPage = slides.length
     slides.push(slide)
     for (const object of source.objects) {
       if(object.hidden)continue
@@ -33,12 +61,6 @@ export function exportView(session) {
         slide.objects.push(object)
         continue
       }
-      if (object.angle || object.group)
-        throw Error(
-          'Unrotate or ungroup the overflowing table on slide ' +
-            slides.length +
-            ' before exporting.',
-        )
       const [header] = object.rows,
         merges = object.merges || []
       let page = slide,
@@ -58,11 +80,13 @@ export function exportView(session) {
       function more() {
         page = newSlide(source.bg, [], source.layout + ' (continued)')
         slides.push(page)
-        spec = { ...object, x: 60, y: 45, w: width - 120, h: height - 90 }
+        spec = { ...object, x: 60, y: 45, w: width - 120, h: height - 90, angle: 0 }
+        delete spec.group
+        delete spec.childrenOf
         if (sizes === heights) sizes = measure(spec)
         return place()
       }
-      const limit = Math.min(height - object.y, object.h)
+      const limit = object.angle ? 0 : Math.min(height - object.y, object.h)
       let current = null
       if (object.rows.length === 1) {
         if (more().h > spec.h) throw Error('Table heading exceeds one slide.')
@@ -75,6 +99,18 @@ export function exportView(session) {
         const blockHeight = () => sizes.slice(start, end).reduce((sum, n) => sum + n, 0)
         if (!current) current = sizes[0] + blockHeight() <= limit ? place() : more()
         else if (current.h + blockHeight() > (page === slide ? limit : spec.h)) current = more()
+        if (current.h + blockHeight() > spec.h && !merges.some(([r]) => r === start)) {
+          const pieces = splitRow(spec, object.rows[start], header, current.merges, spec.h - current.h)
+          if (!pieces.length) throw Error('Reduce the table font size to fit a row.')
+          for (const [index, piece] of pieces.entries()) {
+            if (index) current = more()
+            current.rows.push(piece.values)
+            current.rowHeights.push(piece.height)
+            current.h += piece.height
+          }
+          start = end
+          continue
+        }
         if (current.h + blockHeight() > spec.h)
           throw Error(
             'Rows starting at ' +
@@ -88,6 +124,10 @@ export function exportView(session) {
         current.h += blockHeight()
         start = end
       }
+    }
+    if (!slide.objects.length && !slide.image && slides.length > firstPage + 1) {
+      const first = slides.splice(firstPage + 1, 1)[0]
+      slide.objects = first.objects
     }
   }
   // Reuse renderSlide and pageTotal against the export-only model.
