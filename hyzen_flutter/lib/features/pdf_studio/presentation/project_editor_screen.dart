@@ -1,3 +1,4 @@
+import '../data/studio_mime.dart';
 import '../../study_progress/document_study_scope.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -338,13 +339,7 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
         case 'device':
           final file = _lastExport;
           if (file == null) throw const FormatException('Export a file first.');
-          final mime = switch (file.internalFilePath.split('.').last) {
-            'docx' =>
-              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'pptx' =>
-              'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-            _ => 'application/pdf',
-          };
+          final mime = studioMime(file.internalFilePath);
           final method = message['type'] == 'share'
               ? MediaUpload.shareDocument
               : MediaUpload.exportDocument;

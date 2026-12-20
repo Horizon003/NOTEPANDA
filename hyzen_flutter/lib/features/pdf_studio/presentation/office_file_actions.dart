@@ -8,6 +8,7 @@ import '../../../core/utils/media_upload.dart';
 import '../../../core/widgets/common.dart';
 import '../../viewer/document_bytes.dart';
 import '../data/office_import.dart';
+import '../data/studio_mime.dart';
 import '../data/pdf_studio_repository.dart';
 import '../data/studio_file_item.dart';
 import '../data/studio_pdf_engine.dart';
@@ -19,24 +20,7 @@ import 'studio_annotation_screen.dart';
 import 'studio_export_sheet.dart';
 import 'studio_tools_screen.dart';
 
-String studioMime(String path) => switch (path.split('.').last.toLowerCase()) {
-  'pdf' => 'application/pdf',
-  'doc' => 'application/msword',
-  'docx' =>
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'ppt' => 'application/vnd.ms-powerpoint',
-  'pptx' =>
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'xls' => 'application/vnd.ms-excel',
-  'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'txt' => 'text/plain',
-  'md' => 'text/markdown',
-  'jpg' || 'jpeg' => 'image/jpeg',
-  'png' => 'image/png',
-  'webp' => 'image/webp',
-  'zip' => 'application/zip',
-  _ => 'application/octet-stream',
-};
+export '../data/studio_mime.dart';
 
 bool isStudioPdf(StudioFileItem f) =>
     f.internalFilePath.toLowerCase().endsWith('.pdf');
