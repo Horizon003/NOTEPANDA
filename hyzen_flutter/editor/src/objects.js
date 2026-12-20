@@ -571,7 +571,11 @@ export class ObjectTools {
   async crop() {
     const o = this.o
     const asset = this.s.model.assets[o.asset]
-    const crop = await cropDialog(asset, o.crop)
+    const box = this.s.nodeFor(o.id).getBoundingClientRect()
+    const crop = await cropDialog(asset, o.crop, {
+      x: box.left + box.width / 2, y: box.top + box.height / 2,
+      width: o.w * this.s.zoom, height: o.h * this.s.zoom, angle: o.angle,
+    })
     if (!crop) return
     const image = await decodeImage(asset)
     const aspect = (image.naturalWidth * crop[2]) / (image.naturalHeight * crop[3])

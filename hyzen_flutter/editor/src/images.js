@@ -33,9 +33,38 @@ export async function pickImage(session) {
 }
 // Store the crop in normalized source coordinates so that reset, re-edit
 // and subsequent exports always use the original image.
-export function cropDialog(source, initial) {
+export function cropDialog(source, initial, placement) {
   return dialog('Crop image', (body, done) => {
-    const frame = el('div', 'crop-preview', body)
+    const stage = el('div', 'canvas-crop', body)
+    const frame = el('div', 'crop-preview', stage)
+    const radians = placement.angle * Math.PI / 180
+    const cos = Math.cos(radians), sin = Math.sin(radians)
+    function placeFrame() {
+      const [x, y, w, h] = initial
+      const width = placement.width / w, height = placement.height / h
+      const bounds = stage.getBoundingClientRect()
+      if (!bounds.width || !bounds.height) return
+      const rotatedW = Math.abs(cos) * width + Math.abs(sin) * height
+      const rotatedH = Math.abs(sin) * width + Math.abs(cos) * height
+      const margin = 18
+      const scale = Math.min(1, (bounds.width - 2 * margin) / rotatedW,
+        (bounds.height - 2 * margin) / rotatedH)
+      if (scale <= 0) return
+      const dx = (.5 - x - w / 2) * width, dy = (.5 - y - h / 2) * height
+      const halfW = rotatedW * scale / 2, halfH = rotatedH * scale / 2
+      const left = clamp(placement.x - bounds.left + dx*cos - dy*sin,
+        margin + halfW, bounds.width - margin - halfW)
+      const top = clamp(placement.y - bounds.top + dx*sin + dy*cos,
+        margin + halfH, bounds.height - margin - halfH)
+      Object.assign(frame.style, {
+        width: width * scale + 'px', height: height * scale + 'px',
+        left: left + 'px', top: top + 'px',
+        transform: 'translate(-50%, -50%) rotate(' + placement.angle + 'deg)',
+      })
+    }
+    const observer = new ResizeObserver(placeFrame)
+    observer.observe(stage)
+    body.closest('dialog').addEventListener('close', () => observer.disconnect(), {once:true})
     const img = el('img', '', frame)
     img.draggable = false
     img.src = source
@@ -73,7 +102,9 @@ export function cropDialog(source, initial) {
     }
     const point = (e) => {
       const b = frame.getBoundingClientRect()
-      return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }
+      const dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2
+      return {x: .5 + (dx*cos + dy*sin) / frame.offsetWidth,
+        y: .5 + (dy*cos - dx*sin) / frame.offsetHeight}
     }
     function adjust(key, [x, y, w, h], dx, dy) {
       if (!key) return update(x + dx, y + dy, w, h)

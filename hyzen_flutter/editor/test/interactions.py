@@ -512,8 +512,24 @@ def slide_media_case(p):
     tool(p, "Replace")
     until(p, 'host.calls.filter(x=>x==="image").length===2 && document.querySelector("#busy").hidden')
     tool(p, "Crop")
+    selected = snap(p)["slides"][0]["objects"][-1]
+    before_crop = selected["crop"]
+    assert p.locator(".canvas-crop").is_visible()
     p.locator(".crop-ratios").select_option("4:3")
     apply(p)
+    after_crop = snap(p)["slides"][0]["objects"][-1]["crop"]
+    assert before_crop != after_crop
+    click(p, "Undo")
+    assert snap(p)["slides"][0]["objects"][-1]["crop"] == before_crop
+    click(p, "Redo")
+    assert snap(p)["slides"][0]["objects"][-1]["crop"] == after_crop
+    image = p.locator(".scene .object.image")
+    image.dblclick()
+    p.wait_for_selector(".canvas-crop")
+    choose(p, "Reset")
+    choose(p, "Cancel")
+    reopened = snap(p)["slides"][0]["objects"][-1]
+    assert reopened["crop"] == after_crop and reopened["asset"] == selected["asset"]
     tab(p, "Insert")
     tool(p, "Table")
     p.locator("dialog .grid-editor input").first.fill("Weeks")

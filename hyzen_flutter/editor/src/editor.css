@@ -1760,3 +1760,28 @@ dialog.playback[open] {
 .effect-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
 .effect-tiles button{border-radius:14px;background:var(--bg);min-height:52px;overflow:hidden}
 .effect-tiles button[aria-pressed=true]{background:var(--tint);outline:2px solid var(--focus)}
+
+dialog:has(.canvas-crop) {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  background: transparent;
+  border-radius: 0;
+  animation: none;
+}
+dialog:has(.canvas-crop)::backdrop { background: #16141b55; backdrop-filter: none; }
+dialog:has(.canvas-crop) .sheet-head { background: var(--paper); }
+.sheet-body:has(.canvas-crop) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 0;
+}
+.canvas-crop { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.canvas-crop .crop-preview { position: absolute; margin: 0; max-width: none; }
+.canvas-crop img { width: 100%; height: 100%; max-height: none; }
+.sheet-body:has(.canvas-crop) .crop-ratios { margin: 0; }
+.sheet-body:has(.canvas-crop) .action-row { background: var(--paper); padding: 4px 12px; }
