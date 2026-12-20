@@ -69,7 +69,7 @@ def slide_drag(p):
     assert ids() == prior
     shot(p, "slide-strip")
     p.set_viewport_size(dict(width=660, height=320))
-    if not p.locator('.tool[aria-label="Thumbnails"]').is_visible():
+    if p.locator('.editor-dock button[aria-label="Slides"]').get_attribute('aria-expanded') != 'true':
         tab(p, "Slides")
     tool(p, "Thumbnails")
     assert p.locator(".slide-strip").is_visible()
