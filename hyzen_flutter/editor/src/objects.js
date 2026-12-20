@@ -375,7 +375,7 @@ export class ObjectTools {
         step:num('Grid interval (px)',s.gridStep||20,4,160)
       })
       if(value){s.snapMode=value.mode;s.gridStep=value.step}
-    },'Done')
+    },'grid')
     if (!this.o) return
     add(
       'Select more',
