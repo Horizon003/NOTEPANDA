@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:hyzen_pharmd/features/study_progress/study_cloud.dart';
 class LiveRankingCloud extends Fake implements StudyCloud {
   final changes = StreamController<Map<String, dynamic>>.broadcast();
   final requests = <int>[];
+  String? failure;
   var learners = List.generate(61, (i) => 'learner$i');
 
   @override
@@ -23,6 +25,7 @@ class LiveRankingCloud extends Fake implements StudyCloud {
 
   @override
   Future<Map<String, dynamic>> call(String method, Map<String, dynamic> data) async {
+    if (failure != null) throw FirebaseException(plugin: 'cloud_firestore', code: failure!);
     final limit = data['limit'] as int;
     requests.add(limit);
     return {
@@ -80,6 +83,29 @@ class SetupController extends CampusController {
 }
 
 void main() {
+  testWidgets('rank access errors hide stale rows and allow recovery', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final cloud = LiveRankingCloud();
+    final controller = CampusController(
+      cloud, await SharedPreferences.getInstance(), 'account-day', 'day',
+    );
+    try {
+      await tester.pump();
+      expect(controller.state.requireValue.entries, isNotEmpty);
+      for (final code in ['permission-denied', 'unauthenticated', 'failed-precondition']) {
+        cloud.failure = code;
+        await controller.load();
+        expect(controller.state.requireValue.statusCode, 'unavailable');
+        expect(controller.state.requireValue.entries, isEmpty);
+      }
+      cloud.failure = null;
+      await controller.load();
+      expect(controller.state.requireValue.entries.length, 30);
+    } finally {
+      controller.dispose();
+    }
+  });
+
   testWidgets('expanded ranking refreshes across the original page boundary', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final cloud = LiveRankingCloud();

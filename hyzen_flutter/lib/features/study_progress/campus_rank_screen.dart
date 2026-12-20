@@ -3,6 +3,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'reward_controller.dart';
 import 'achievement_badge.dart';
 import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,6 +66,7 @@ class CampusBoard {
   final bool setupRequired, verificationRequired, optOut;
   final String? alias;
   final String statusCode;
+  bool get canRetry => statusCode == 'offline' || statusCode == 'unavailable';
   final List<CampusEntry> entries;
   final CampusEntry? mine;
   final DateTime? updatedAt;
@@ -106,7 +108,10 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
     unawaited(_live?.cancel());
     _live = cloud!.watch('rank:$period:$size').listen((_) {
       if (mounted && _foreground) unawaited(load());
-    }, onError: (Object _) {});
+    }, onError: (Object _) {
+      // Reattach after the next successful refresh, including after reconnect.
+      _watched = 0;
+    });
   }
 
   @override
@@ -147,13 +152,14 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
     }
     loading = true;
     final prior = state.valueOrNull;
+    final window = _watched < 30 ? 30 : _watched;
     try {
       // Read the expanded live window in one snapshot. A learner can cross
       // the old page boundary between a cursor read and a listener refresh.
       final expand = more && cloud!.supportsRealtime;
       var data = await cloud!.call('readCampusBoard', {
         'period': period,
-        if (expand || !more) 'limit': expand ? _watched + 30 : _watched,
+        if (expand || !more) 'limit': expand ? window + 30 : window,
         if (more && !expand) 'after': prior?.next,
         if (more && !expand) 'generation': prior?.generation,
       });
@@ -175,9 +181,25 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       state = AsyncData(board);
       final pages = (board.entries.length + 29) ~/ 30;
       _watchLoaded(pages > 1 ? pages * 30 : 30);
-      await prefs.setString(key, jsonEncode(data));
-    } catch (_) {
+      try {
+        await prefs.setString(key, jsonEncode(data));
+      } catch (_) {
+        // The server response remains usable if the device cache is full.
+      }
+    } catch (error) {
       if (!mounted) return;
+      if (error is FirebaseException) {
+        final message = switch (error.code) {
+          'unauthenticated' => 'Sign in again to refresh your rank.',
+          'permission-denied' => 'Your account cannot access this ranking. Check your account and try again.',
+          'failed-precondition' => 'This leaderboard is still being set up. Try again later.',
+          _ => null,
+        };
+        if (message != null) {
+          state = AsyncData(CampusBoard(message, [], null, null, statusCode: 'unavailable'));
+          return;
+        }
+      }
       try {
         final cached = prefs.getString(key);
         state = AsyncData(
@@ -543,7 +565,9 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          board.statusCode == 'offline'
+                          board.statusCode == 'unavailable'
+                              ? 'Ranking unavailable'
+                              : board.statusCode == 'offline'
                               ? 'Let’s reconnect'
                               : board.setupRequired
                               ? 'Let’s set up your profile'
@@ -552,7 +576,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          board.statusCode == 'offline'
+                          board.canRetry
                               ? board.status
                               : board.setupRequired
                               ? 'A display name and visibility choice are all you need to get started.'
@@ -560,14 +584,14 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                         ),
                         const SizedBox(height: 12),
                         TextButton.icon(
-                          onPressed: board.statusCode == 'offline'
+                          onPressed: board.canRetry
                               ? () => ref
                                     .read(campusBoardProvider(period).notifier)
                                     .load()
                               : _privacy,
                           icon: const Icon(Iconsax.setting_4_copy, size: 18),
                           label: Text(
-                            board.statusCode == 'offline'
+                            board.canRetry
                                 ? 'Try again'
                                 : board.setupRequired
                                 ? 'Join overall rank'
@@ -622,7 +646,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
-                if (board.entries.isEmpty && board.statusCode != 'offline')
+                if (board.entries.isEmpty && !board.canRetry)
                   card(
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
