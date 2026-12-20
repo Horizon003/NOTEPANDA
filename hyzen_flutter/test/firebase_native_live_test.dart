@@ -89,7 +89,19 @@ void main() {
             'leadMinutes': 30,
           },
         });
-        expect((calendar['events'] as List).single['title'], 'Paper');
+        final exam = (calendar['events'] as List).single as Map;
+        expect(exam['title'], 'Paper');
+        await store.call('calendarEvents', {
+          'action': 'save',
+          'event': {...exam, 'title': 'Revised paper', 'leadMinutes': 15},
+        });
+        final reopened = FirebaseStudyStore(
+          FirebaseFirestore.instance,
+          user.uid,
+        );
+        final saved = await reopened.call('calendarEvents', {});
+        expect(saved['events'].single['title'], 'Revised paper');
+        expect(saved['events'].single['leadMinutes'], 15);
         expect(
           (await store.call('calendarEvents', {
             'action': 'delete',
@@ -177,6 +189,20 @@ void main() {
         });
         expect(firstPage['entries'].length, 2);
         expect(firstPage['mine']['score'], 0);
+        await FirebaseFirestore.instance.disableNetwork();
+        try {
+          await expectLater(
+            peer.call('readCampusBoard', {'period': 'semester'}),
+            throwsA(isA<FirebaseException>()),
+          );
+        } finally {
+          await FirebaseFirestore.instance.enableNetwork();
+        }
+        final restored = await peer.call('readCampusBoard', {
+          'period': 'semester',
+        });
+        expect(restored['mine']['uid'], second.uid);
+        expect(restored['entries'].length, 2);
         final updates = <int>[];
         final live = peer.watch('rank:semester:30').listen((_) {
           updates.add(1);
@@ -276,7 +302,9 @@ void main() {
                 .data()!;
         expect(ledger['sourceVersion'], greaterThan(0));
         expect(ledger['dayKey'], isA<int>());
-        final dailyBoard = await store.call('readCampusBoard', {'period': 'day'});
+        final dailyBoard = await store.call('readCampusBoard', {
+          'period': 'day',
+        });
         expect(dailyBoard['status'], 'ready');
         expect(dailyBoard['generation'], 'overall:day:${ledger['dayKey']}');
         expect(

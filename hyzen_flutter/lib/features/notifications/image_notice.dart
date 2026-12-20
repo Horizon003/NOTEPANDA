@@ -7,9 +7,13 @@ final homeNoticeBellKey = GlobalKey(debugLabel: 'Home notification bell');
 
 String noticeSource(String url) {
   final id = DriveLinks.fileId(url);
-  return id.isEmpty
-      ? url
-      : 'https://drive.google.com/thumbnail?id=$id&sz=w2048';
+  if (id.isEmpty) return url;
+  final key = Uri.parse(url.trim()).queryParameters['resourcekey'];
+  return Uri.https('drive.google.com', '/thumbnail', {
+    'id': id,
+    'sz': 'w2048',
+    if (key != null && key.isNotEmpty) 'resourcekey': key,
+  }).toString();
 }
 
 class ImageNotice extends StatefulWidget {

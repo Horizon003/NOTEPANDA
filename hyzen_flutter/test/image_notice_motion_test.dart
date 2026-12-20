@@ -4,6 +4,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hyzen_pharmd/features/notifications/image_notice.dart';
 
 void main() {
+  test(
+    'notice previews retain Drive resource keys and uploaded image URLs',
+    () {
+      const link =
+          'https://drive.google.com/file/d/example_123/view?resourcekey=a%2Bb';
+      final thumb = Uri.parse(noticeSource(link));
+      expect(thumb.host, 'drive.google.com');
+      expect(thumb.queryParameters, {
+        'id': 'example_123',
+        'sz': 'w2048',
+        'resourcekey': 'a+b',
+      });
+      const upload = 'https://res.cloudinary.com/example/image/upload/test.png';
+      expect(noticeSource(upload), upload);
+    },
+  );
+
+  testWidgets('failed notice can retry without marking it seen', (
+    tester,
+  ) async {
+    var shown = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ImageNotice(
+            url: 'https://example.test/missing.png',
+            description: 'Missing image',
+            onShown: () => shown++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dismiss'), findsOneWidget);
+    expect(shown, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('notice shrinks toward the measured notification button', (
     tester,
   ) async {
