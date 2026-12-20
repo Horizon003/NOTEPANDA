@@ -5,6 +5,7 @@ import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/polish_ui.dart';
 import '../../search/presentation/home_search.dart';
 import '../../notifications/notifications_screen.dart';
+import '../../notifications/image_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -582,6 +583,7 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
               onTap: () => context.go('/search', extra: true),
             ),
             HGlassButton(
+              key: homeNoticeBellKey,
               icon: 'icon-bell',
               label: 'Notifications',
               badge: ref

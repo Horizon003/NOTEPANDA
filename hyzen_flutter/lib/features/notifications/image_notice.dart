@@ -3,6 +3,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../academics/domain/drive.dart';
 
+final homeNoticeBellKey = GlobalKey(debugLabel: 'Home notification bell');
+
 String noticeSource(String url) {
   final id = DriveLinks.fileId(url);
   return id.isEmpty
@@ -16,14 +18,18 @@ class ImageNotice extends StatefulWidget {
     required this.url,
     required this.description,
     this.onShown,
+    this.closeTarget,
   });
   final String url, description;
   final VoidCallback? onShown;
+  final GlobalKey? closeTarget;
   @override
   State<ImageNotice> createState() => _ImageNoticeState();
 }
 
 class _ImageNoticeState extends State<ImageNotice> {
+  final pictureKey = GlobalKey();
+  Alignment closeAlignment = Alignment.center;
   int attempt = 0;
   bool closing = false, timedOut = false, loaded = false;
   Timer? timer;
@@ -51,6 +57,21 @@ class _ImageNoticeState extends State<ImageNotice> {
     if (MediaQuery.disableAnimationsOf(context)) {
       Navigator.pop(context);
       return;
+    }
+    final target = widget.closeTarget?.currentContext?.findRenderObject();
+    final picture = pictureKey.currentContext?.findRenderObject();
+    if (target is RenderBox &&
+        target.hasSize &&
+        picture is RenderBox &&
+        picture.hasSize &&
+        !picture.size.isEmpty) {
+      final point = picture.globalToLocal(
+        target.localToGlobal(target.size.center(Offset.zero)),
+      );
+      closeAlignment = Alignment(
+        2 * point.dx / picture.size.width - 1,
+        2 * point.dy / picture.size.height - 1,
+      );
     }
     setState(() => closing = true);
   }
@@ -94,10 +115,11 @@ class _ImageNoticeState extends State<ImageNotice> {
           padding: const EdgeInsets.all(16),
           child: Center(
             child: AnimatedScale(
+              key: pictureKey,
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeInOutCubic,
               scale: closing ? 0 : 1,
-              alignment: Alignment.topRight,
+              alignment: closeAlignment,
               onEnd: () {
                 if (closing && mounted) Navigator.of(context).pop();
               },
