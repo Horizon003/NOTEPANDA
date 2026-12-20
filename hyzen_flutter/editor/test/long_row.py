@@ -57,4 +57,26 @@ with sync_playwright() as pw:
     assert snap(p) == draft
     assert not p.errors, p.errors
     print("PASS oversized 2x2 merge, native headings, source text and neighbours")
+    p.close()
+    p = start(browser, "slides", reduce=True)
+    click(p, "Create with Code")
+    data["slides"][0]["elements"][0].update(
+        rows=[[text, "", "ID"], ["After heading", "", "C"]],
+        merges=[[0, 0, 1, 2]])
+    p.locator(".code-import textarea").fill(json.dumps(data))
+    click(p, "Make Slides")
+    until(p, "host.saved?.data")
+    draft = snap(p)
+    export_file(p, "Editable PowerPoint (.pptx)", OUTPUT / "heading.pptx")
+    export_file(p, "PDF (Recommended)", OUTPUT / "heading.pdf")
+    deck = Presentation(OUTPUT / "heading.pptx")
+    assert len(deck.slides) == len(PdfReader(OUTPUT / "heading.pdf").pages) > 2
+    tables = [slide.shapes[0].table for slide in deck.slides]
+    assert all(t.cell(0, 0).span_width == 2 for t in tables)
+    assert "".join(t.cell(0, 0).text for t in tables) == text
+    assert "".join(t.cell(0, 2).text for t in tables) == "ID"
+    assert tables[-1].cell(1, 0).text == "After heading"
+    assert tables[-1].cell(1, 2).text == "C"
+    assert snap(p) == draft and not p.errors
+    print("PASS oversized merged heading, subsequent data and unchanged draft")
     browser.close()

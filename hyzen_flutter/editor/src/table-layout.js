@@ -29,7 +29,8 @@ function splitRow(spec, row, header, pageMerges, available) {
     while (low <= high) {
       const end = Math.floor((low + high) / 2)
       const values = cells.map(cell => cell.slice(offset, end).join(''))
-      const height = measure({...spec, rows: [header, values], merges: pageMerges})[1]
+      const rows = header ? [header, values] : [values]
+      const height = measure({...spec, rows, merges: pageMerges}).at(-1)
       if (height <= available) {
         best = {values, height, end}
         low = end + 1
@@ -61,7 +62,8 @@ export function exportView(session) {
         slide.objects.push(object)
         continue
       }
-      const [header] = object.rows,
+      let [header] = object.rows
+      const
         merges = object.merges || []
       let page = slide,
         spec = object,
@@ -77,13 +79,37 @@ export function exportView(session) {
         page.objects.push(next)
         return next
       }
-      function more() {
+      function nextPage() {
         page = newSlide(source.bg, [], source.layout + ' (continued)')
         slides.push(page)
         spec = { ...object, x: 60, y: 45, w: width - 120, h: height - 90, angle: 0 }
         delete spec.group
         delete spec.childrenOf
-        if (sizes === heights) sizes = measure(spec)
+      }
+      function more() {
+        nextPage()
+        if (sizes === heights) {
+          sizes = measure(spec)
+          const blank = header.map(() => '')
+          const minimum = object.rows.length > 1
+            ? measure({...spec, rows: [blank, blank], merges: []})[1] : 0
+          if (sizes[0] + minimum > spec.h) {
+            // A heading too tall to repeat gets its own editable slides.
+            const spans = merges.filter(([r]) => r === 0)
+            const parts = splitRow(spec, header, null, spans, spec.h)
+            let last
+            for (const part of parts) {
+              if (last) nextPage()
+              header = part.values
+              sizes[0] = part.height
+              last = place()
+            }
+            if (object.rows.length === 1 && last) return last
+            if (last) nextPage()
+            header = blank
+            sizes = measure({...spec, rows: [header, ...object.rows.slice(1)]})
+          }
+        }
         return place()
       }
       const limit = object.angle ? 0 : Math.min(height - object.y, object.h)
