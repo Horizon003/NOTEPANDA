@@ -7,7 +7,8 @@ def export_file(p, label, file):
     n = p.evaluate("host.files.length")
     click(p, "Export")
     radios = p.locator('dialog input[type=radio]')
-    assert radios.count() == 2
+    slides = p.evaluate("pandaConfig.kind==='slides'")
+    assert radios.count() == (5 if slides else 2)
     assert radios.first.is_checked() and radios.first.input_value() == "pdf"
     assert p.locator("dialog").get_by_text("PDF is recommended", exact=False).is_visible()
     if file.suffix != ".pdf":

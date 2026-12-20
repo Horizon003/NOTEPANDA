@@ -1,4 +1,5 @@
 import {block,normalizeGroups} from './hierarchy.js'
+import {downloadOptions,isPicture} from './download.js'
 import { exportView } from './table-layout.js'
 import { slideshow } from './playback.js'
 import {
@@ -880,7 +881,7 @@ export class Session {
       const field = el('label', 'field', body, 'File name')
       const name = el('input', '', field)
       name.maxLength = 100
-      const stem = (value) => value.trim().replace(/(?:\.(?:pdf|docx?|pptx?))+$/i, '').trim()
+      const stem = (value) => value.trim().replace(/(?:\.(?:pdf|docx?|pptx?|jpg|png|webp))+$/i, '').trim()
       name.value = stem(this.title)
       const formats = el('div', 'export-formats', body)
       formats.setAttribute('role', 'radiogroup')
@@ -888,6 +889,7 @@ export class Session {
       for (const [ext, title] of [
         ['pdf', 'PDF (Recommended)'],
         this.word ? ['docx', 'Editable Word (.docx)'] : ['pptx', 'Editable PowerPoint (.pptx)'],
+        ...(!this.word?[['jpg','JPG'],['png','PNG'],['webp','WebP']]:[]),
       ]) {
         const row = el('label', 'choice', formats)
         const radio = el('input', '', row)
@@ -897,6 +899,7 @@ export class Session {
         radio.checked = ext === preferred
         el('span', '', row, title)
       }
+      const options=this.word?()=>({}):downloadOptions(body,formats,this)
       el(
         'p',
         '',
@@ -914,7 +917,8 @@ export class Session {
       }
       const submit = button('Export', () => {
         const value = stem(name.value)
-        if (value) done({ name: value, format: formats.querySelector(':checked').value })
+        const settings=options()
+        if (value && settings) done({ name:value, format:formats.querySelector(':checked').value,...settings })
       }, 'export', 'primary', true)
       body.append(submit)
       name.oninput = () => { submit.disabled = !stem(name.value) }
@@ -928,16 +932,19 @@ export class Session {
       busy('Saving changes…')
       await nextPaint()
       await this.save()
-      const writer = await loadWriter(format === 'pdf' ? 'pdf' : this.model.kind)
+      const writer = await loadWriter(format === 'pdf' || isPicture(format) ? 'pdf' : this.model.kind)
       busy('Preparing ' + format.toUpperCase() + '…')
       await nextPaint()
-      const outputSession = exportView(this)
-      const blob = await writer.write(outputSession, busy)
+      const source=output.selected?Object.assign(Object.create(this),{
+        model:{...this.model,slides:output.selected.map(i=>this.model.slides[i])},slideIndex:0
+      }):this
+      const outputSession=isPicture(format)?source:exportView(source)
+      const blob=isPicture(format)?await writer.picture(source,output):await writer.write(outputSession,busy,output)
       if (!blob?.size) throw Error('The export is empty. Your project is still saved.')
       busy('Verifying and saving to Workspace…')
       // A derived thumbnail is optional. It must never block a valid export.
       const preview =
-        format === 'pdf' ? null : await this.coverImage().catch(() => null)
+        format === 'pdf' || isPicture(format) || output.selected ? null : await this.coverImage().catch(() => null)
       file = await native('export', {
         extension: format,
         name,

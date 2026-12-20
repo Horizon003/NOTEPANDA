@@ -1950,3 +1950,5 @@ input.spectrum {appearance:none;background:linear-gradient(90deg,red,#ff0,lime,c
   .studio .top .action-pill button {min-width:36px;width:36px}
 }
 .studio .viewport.paging {touch-action:pan-y}
+.download-options label {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:8px}
+.download-options select {border-radius:12px;min-height:48px;max-width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);padding-inline:8px;font:inherit}

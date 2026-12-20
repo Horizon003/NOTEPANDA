@@ -15,6 +15,27 @@ Uint8List decodeEditorOutput(EditorOutput input) {
   if (bytes.isEmpty || bytes.length > 250 * 1024 * 1024) {
     throw const FormatException('Export must be between 1 byte and 250 MB.');
   }
+  if (const {'jpg', 'png', 'webp'}.contains(input.extension)) {
+    if (input.pages != 1 || bytes.length < 24) {
+      throw const FormatException('Invalid slide image.');
+    }
+    final data = ByteData.sublistView(bytes);
+    final valid = switch (input.extension) {
+      'jpg' =>
+        data.getUint16(0) == 0xffd8 &&
+            data.getUint16(bytes.length - 2) == 0xffd9,
+      'png' =>
+        data.getUint32(0) == 0x89504e47 &&
+            data.getUint32(4) == 0x0d0a1a0a &&
+            data.getUint32(bytes.length - 8) == 0x49454e44,
+      _ =>
+        data.getUint32(0) == 0x52494646 &&
+            data.getUint32(8) == 0x57454250 &&
+            data.getUint32(4, Endian.little) + 8 == bytes.length,
+    };
+    if (!valid) throw const FormatException('Invalid slide image.');
+    return bytes;
+  }
   if (input.extension == 'pdf') {
     if (!latin1.decode(bytes.take(5).toList()).startsWith('%PDF-') ||
         !latin1

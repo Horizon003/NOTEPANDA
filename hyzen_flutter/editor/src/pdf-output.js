@@ -16,7 +16,7 @@ function canvasBlob(canvas, type = 'image/png', quality = 1) {
     ),
   )
 }
-async function proof(session, index, scale, searchable = false) {
+async function proof(session, index, scale, searchable = false, clear = false) {
   const [w, h] = session.size
   const holder = document.createElement('div')
   holder.setAttribute('aria-hidden', 'true')
@@ -29,11 +29,12 @@ async function proof(session, index, scale, searchable = false) {
     width: w + 'px',
     height: h + 'px',
     overflow: 'hidden',
-    background: session.word ? session.model.page.background : 'white',
+    background: session.word ? session.model.page.background : clear ? 'transparent' : 'white',
   })
   const root = session.word
     ? session.scene.firstElementChild.cloneNode(true)
     : session.renderSlide(index)
+  if(clear&&!session.word)root.style.background='transparent'
   if (session.word) {
     // Page separators belong to the editor and must never be printed, even
     // when a browser rounds fractional text metrics at a page boundary.
@@ -184,7 +185,16 @@ async function preview(session) {
     canvas.width = canvas.height = 1
   }
 }
-async function write(session, progress) {
+async function picture(session,{format,scale,quality,clear}){
+  const mime=format==='jpg'?'image/jpeg':'image/'+format
+  const {canvas}=await proof(session,0,scale,false,clear)
+  try{
+    const blob=await canvasBlob(canvas,mime,quality)
+    if(blob.type!==mime)throw Error('This device cannot encode '+format.toUpperCase()+'. Try PNG.')
+    return blob
+  }finally{canvas.width=canvas.height=1}
+}
+async function write(session, progress, {preset}={}) {
   const pdf = await PDFDocument.create()
   pdf.setTitle(session.title)
   pdf.setCreator('Note Panda')
@@ -196,9 +206,9 @@ async function write(session, progress) {
   for (let i = 0; i < count; i++) {
     progress('Rendering page ' + (i + 1) + ' of ' + count + '…')
     await new Promise((resolve) => requestAnimationFrame(resolve))
-    const { canvas, text } = await proof(session, i, Math.min(2, 2400 / Math.max(w, h)), true)
+    const { canvas, text } = await proof(session, i, (preset==='print'?3:preset==='digital'?1:Math.min(2,2400/Math.max(w,h))), true)
     try {
-      const jpeg = await canvasBlob(canvas, 'image/jpeg', 0.96)
+      const jpeg = await canvasBlob(canvas, 'image/jpeg', preset==='digital'?.75:preset==='print'?.99:.96)
       const picture = await pdf.embedJpg(await jpeg.arrayBuffer())
       const page = pdf.addPage([w * 0.75, h * 0.75])
       page.drawImage(picture, { x: 0, y: 0, width: w * 0.75, height: h * 0.75 })
@@ -211,4 +221,4 @@ async function write(session, progress) {
   return new Blob([await pdf.save()], { type: 'application/pdf' })
 }
 window.pandaWriters ??= {}
-window.pandaWriters.pdf = { write, preview, proof }
+window.pandaWriters.pdf = { write, preview, proof, picture }

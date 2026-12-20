@@ -198,7 +198,7 @@ class PdfStudioRepository extends Notifier<List<StudioFileItem>> {
     final project = extension == 'npdoc' || extension == 'npslides';
     final stem = name.trim().replaceFirst(
       RegExp(
-        r'\.(npdoc|npslides|pptx?|docx?|pdf|md|txt)$',
+        r'\.(npdoc|npslides|pptx?|docx?|pdf|md|txt|png|jpg|webp)$',
         caseSensitive: false,
       ),
       '',

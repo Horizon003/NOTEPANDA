@@ -18,6 +18,9 @@ Future<T> withGeneratedFile<T>(
         'ppt',
         'docx',
         'pptx',
+        'jpg',
+        'png',
+        'webp',
         'txt',
         'md',
       }.contains(extension) ||

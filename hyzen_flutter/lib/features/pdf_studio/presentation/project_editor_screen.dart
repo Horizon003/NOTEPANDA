@@ -2,6 +2,7 @@ import '../data/studio_mime.dart';
 import '../../study_progress/document_study_scope.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -295,7 +296,10 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
           }
         case 'export':
           final extension = message['extension'] as String;
-          if (extension != 'pdf' &&
+          final image =
+              widget.slides && const {'png', 'jpg', 'webp'}.contains(extension);
+          if (!image &&
+              extension != 'pdf' &&
               extension != (widget.slides ? 'pptx' : 'docx')) {
             throw const FormatException('Unsupported export format.');
           }
@@ -304,6 +308,19 @@ class _ProjectEditorScreenState extends ConsumerState<ProjectEditorScreen>
             extension: extension,
             pages: message['pages'] as int,
           ));
+          if (image) {
+            final codec = await ui.instantiateImageCodec(
+              bytes,
+              targetWidth: 128,
+              allowUpscaling: false,
+            );
+            try {
+              final frame = await codec.getNextFrame();
+              frame.image.dispose();
+            } finally {
+              codec.dispose();
+            }
+          }
           final file = await repo.saveGenerated(
             bytes,
             message['name'] as String,

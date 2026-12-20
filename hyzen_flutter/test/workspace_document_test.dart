@@ -434,6 +434,29 @@ void main() {
         }
       },
     );
+    test(
+      'slide image exports preserve bytes and reject wrong formats',
+      () async {
+        final source = await File('test/fixtures/scan-page.png').readAsBytes();
+        Uint8List decode(String ext, int pages) => decodeEditorOutput((
+          extension: ext,
+          pages: pages,
+          data: base64Encode(source),
+        ));
+        expect(() => decode('webp', 1), throwsFormatException);
+        expect(() => decode('jpg', 1), throwsFormatException);
+        expect(() => decode('png', 2), throwsFormatException);
+        final image = await repository.saveGenerated(
+          decode('png', 1),
+          'Slide.png',
+          'png',
+          pageCount: 1,
+        );
+        expect(image.displayName, 'Slide.png');
+        expect(image.fileCategory, 'IMAGE_SCAN');
+        expect(await File(image.internalFilePath).readAsBytes(), source);
+      },
+    );
     test('failed imports leave no registered or partial document', () async {
       final empty = await File('${folder.path}/empty.pdf').create();
       await expectLater(
