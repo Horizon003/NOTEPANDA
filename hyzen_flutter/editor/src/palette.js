@@ -20,7 +20,24 @@ function fromHSV(h, s, v) {
   )
 }
 export function palette(body, done, initial, session, el, button, swatches, preview, paint) {
-  body.closest('dialog').classList.add('inspector')
+  const sheet = body.closest('dialog')
+  sheet.classList.add('inspector', 'color-sheet')
+  const bar = sheet.querySelector('.sheet-head')
+  const back = button('Back to colors', () => mode('full'), 'back', 'palette-back')
+  const expand = button('All colors', () => mode('full'), 'up', 'palette-expand')
+  const confirm = button('Apply', () => {
+    if (sheet.classList.contains('mixing')) form.requestSubmit()
+    else apply(current)
+  }, 'check', 'primary')
+  bar.append(back, expand, confirm)
+  function mode(view) {
+    sheet.classList.toggle('compact-colors', view === 'compact')
+    sheet.classList.toggle('mixing', view === 'mix')
+    body.scrollTop = 0
+    if (sheet.open) confirm.focus({ preventScroll: true })
+  }
+  sheet.style.setProperty('--footer-height', (document.querySelector('.footer')?.offsetHeight || 0) + 'px')
+  mode(preview && !session.word ? 'compact' : 'full')
   const recent = (session.recentColors ??= [])
   const saved = session.model.savedColors || []
   const used = new Set()
@@ -33,7 +50,13 @@ export function palette(body, done, initial, session, el, button, swatches, prev
     }
   }
   collect(session.model)
-  const filter = el('input', 'studio-search', body)
+  const search = el('div', 'palette-search', body)
+  const filter = el('input', 'studio-search', search)
+  const match = button('Use color', () => select(filter.value.trim()), '', 'swatch', false)
+  match.hidden = true
+  search.append(match)
+  const empty = el('p', '', search, 'No colors found')
+  empty.hidden = true
   filter.type = 'search'
   filter.placeholder = 'Search blue, green or #ff5757'
   filter.setAttribute('aria-label', 'Search colors')
@@ -53,7 +76,10 @@ export function palette(body, done, initial, session, el, button, swatches, prev
   ]
   filter.oninput = () => {
     const query = filter.value.trim().toLowerCase()
-    for (const b of body.querySelectorAll('.swatch')) {
+    match.hidden = !valid(query)
+    match.style.setProperty('--swatch', query)
+    let count = 0
+    for (const b of body.querySelectorAll('.palette-strip .swatch, .swatches .swatch')) {
       const [h, s, v] = hsv(b.title)
       const name =
         v < 0.12
@@ -64,7 +90,9 @@ export function palette(body, done, initial, session, el, button, swatches, prev
               : 'gray grey'
             : names[Math.floor(h / 30)]
       b.hidden = !(b.title + ' ' + name).includes(query)
+      if (!b.hidden) count++
     }
+    empty.hidden = count > 0 || !match.hidden
   }
   el('strong', 'palette-label', body, 'Colors in this design')
   let current = valid(initial) ? initial.toLowerCase() : '#242431'
@@ -75,6 +103,12 @@ export function palette(body, done, initial, session, el, button, swatches, prev
     session.recentColors = [color, ...recent.filter((c) => c !== color)].slice(0, 12)
     done(color)
   }
+  let solid = () => {}
+  function select(color) {
+    solid()
+    if (preview && !session.word) set(color)
+    else apply(color)
+  }
   const strip = el('div', 'palette-strip', body)
   const save = button(
     'Save swatch',
@@ -82,15 +116,15 @@ export function palette(body, done, initial, session, el, button, swatches, prev
       if (bookmarks.has(current)) bookmarks.delete(current)
       else if (bookmarks.size < 32) bookmarks.add(current)
       refresh()
+      filter.oninput()
     },
     'insert',
   )
   function refresh() {
-    strip.replaceChildren()
+    strip.replaceChildren(quick)
     const colors = [...new Set([...bookmarks, ...recent, ...used])]
-    strip.hidden = !colors.length
     for (const c of colors) {
-      const b = button(c, () => apply(c), '', 'swatch')
+      const b = button(c, () => select(c), '', 'swatch', false)
       b.style.setProperty('--swatch', c)
       strip.append(b)
     }
@@ -105,21 +139,10 @@ export function palette(body, done, initial, session, el, button, swatches, prev
     save.setAttribute('aria-label', save.title)
   }
   el('strong', 'palette-label', body, 'Solid colors')
-  const defaults = swatches(current, apply)
+  const defaults = swatches(current, select)
   body.append(defaults)
-  const details = el('details', 'advanced-color', body)
-  el('summary', '', details, 'Custom color')
-  body.insertBefore(details, filter)
-  const quick = button(
-    'Mix color',
-    () => {
-      details.open = true
-      details.scrollIntoView({ block: 'start' })
-    },
-    'insert',
-    'mix',
-  )
-  defaults.prepend(quick)
+  const details = el('div', 'advanced-color', body)
+  const quick = button('Mix color', () => mode('mix'), 'insert', 'mix')
   const form = el('form', 'form', details)
   if (paint) {
     const tabs = el('div', 'studio-grid', form)
@@ -151,6 +174,7 @@ export function palette(body, done, initial, session, el, button, swatches, prev
       )
       tabs.append(b)
     }
+    solid = () => showMode(false)
     showMode(!!paint.gradient)
     end.oninput = direction.oninput = () => {
       showMode(true)
@@ -161,11 +185,11 @@ export function palette(body, done, initial, session, el, button, swatches, prev
     opacity.max = 100
     opacity.value = Math.round(paint.opacity * 100)
     const opacityLabel = el('label', 'field', form)
-    const output = el('span', '', opacityLabel, 'Opacity ' + opacity.value + '%')
+    const output = el('span', 'opacity-value', opacityLabel, '' + opacity.value + '%')
     opacity.setAttribute('aria-label', 'Color opacity')
     opacityLabel.append(opacity)
     opacity.oninput = () => {
-      output.textContent = 'Opacity ' + opacity.value + '%'
+      output.textContent = opacity.value + '%'
       paint.opacity = +opacity.value / 100
       set(current)
     }
@@ -182,12 +206,12 @@ export function palette(body, done, initial, session, el, button, swatches, prev
         () => {
           end.value = b
           showMode(true)
-          details.open = true
+          mode('mix')
           set(a)
-          details.scrollIntoView({ block: 'start' })
         },
         '',
         'gradient-dot',
+        false,
       )
       preset.style.setProperty('--swatch', 'linear-gradient(135deg,' + a + ',' + b + ')')
       presets.append(preset)
@@ -243,9 +267,20 @@ export function palette(body, done, initial, session, el, button, swatches, prev
   })
   const hue = sliders[0]
   hue.className = 'spectrum'
+  hue.setAttribute('aria-label', 'Hue')
+  hue.parentNode.firstChild.remove()
   plane.after(hue.parentNode)
+  const opacityField = form.querySelector('[aria-label="Color opacity"]')?.parentElement
+  if (opacityField) {
+    hue.parentNode.after(opacityField)
+    opacityField.classList.add('opacity-slider')
+  }
+  const advanced = el('details', 'color-channels', form)
+  el('summary', '', advanced, 'RGB & brightness')
+  advanced.append(row, sliders[1].parentNode, sliders[2].parentNode)
   function set(color, keepHSV = false) {
     current = color.toLowerCase()
+    form.style.setProperty('--live-color', current)
     sample.style.background = paint?.gradient
       ? 'linear-gradient(' +
         (paint.gradient.angle + 90) +
@@ -297,13 +332,14 @@ export function palette(body, done, initial, session, el, button, swatches, prev
           pick.disabled = false
         }
       },
-      'palette',
-      'choice',
-      true,
+      'dropper',
+      'sample-button',
     )
-    form.append(pick)
+    header.append(pick)
   }
-  el('button', 'primary', form, 'Apply').type = 'submit'
+  if (paint) {
+    advanced.before(form.querySelector('.studio-grid'), form.querySelector('.gradient-options'))
+  }
   form.onsubmit = (e) => {
     e.preventDefault()
     apply(current)

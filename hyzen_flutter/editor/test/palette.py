@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     before=snap(p)
     def picker():
         tool(p,'Fill')
-        p.locator('summary').click()
+        choose(p,'Mix color')
         return p.locator('input[aria-label=HEX]')
     code=picker()
     choose(p,'Gradient')

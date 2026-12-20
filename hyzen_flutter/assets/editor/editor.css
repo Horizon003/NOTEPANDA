@@ -1833,10 +1833,10 @@ dialog:has(.canvas-crop) .sheet-head { background: var(--paper); }
 .word-flow p, .object.text p { unicode-bidi: plaintext; }
 
 /* Presentation workspace and touch inspectors. */
- .studio { --workspace:#f4f1ed; background:var(--workspace) }
+ .studio { --workspace:#f0f2f7; background:var(--workspace) }
 .dark .studio { --workspace:#191715 }
-.studio .top {background:linear-gradient(112deg,#ffe7ab,#ffcb86 52%,#f7a27e);color:#271a18}
-.dark .studio .top {background:linear-gradient(112deg,#30251f,#55342a 54%,#753e2e);color:#fff2de}
+.studio .top {background:linear-gradient(112deg,#007eaa,#2063d9 52%,#5443c7);color:white}
+.dark .studio .top {background:linear-gradient(112deg,#075d80,#214aa5 54%,#4534a0);color:white}
 .studio .top .action-pill,.studio .top>button:first-child,.studio .top .editor-title,
 .studio .top .save-state,.studio .top .action-pill button {background:transparent;border:0;box-shadow:none;color:inherit}
 .studio .category svg,.studio .tool svg {width:23px;height:23px}
@@ -1958,3 +1958,64 @@ input.spectrum {appearance:none;background:linear-gradient(90deg,red,#ff0,lime,c
 .quick-fonts {margin-bottom:10px}
 .quick-fonts .font-chip {padding:0 13px;white-space:nowrap;background:var(--bg);font-size:calc(14 * var(--s))}
 .surface-area.inspecting .handles,.studio:has(.inspecting) .object-actions {visibility:hidden}
+
+/* Presentation controls use the blue selection color throughout the workspace. */
+.studio, .color-sheet {--link:#3154cc;--focus:#5652ed;--tint:#e9edff}
+.dark .studio,.dark .color-sheet {--link:#bacbff;--focus:#acbaff;--tint:#343b61}
+.studio .top svg {width:21px;height:21px}
+.studio .top button:disabled {opacity:.5}
+.studio .primary-boundary {outline:1.5px solid var(--focus);box-shadow:none}
+.studio .handle:before {border:1px solid #9195aa;box-shadow:0 1px 4px #17204025}
+.studio .handle:is(.move,.se,.remove,.rotate):before {width:23px;height:23px;background:white;border:1px solid #20264322}
+.studio .handle:is(.move,.se,.remove,.rotate) svg {width:14px;height:14px;color:#191c28}
+.studio .object-actions svg {width:18px;height:18px}
+.studio .object-actions:not([hidden]) {border-radius:30px;box-shadow:0 2px 10px #14234d1c}
+.studio .footer .finish {color:var(--ink);background:var(--paper);box-shadow:0 1px 8px #171e3924}
+.studio .tool[aria-label=Color] {text-decoration:none}
+.studio .tool[aria-label=Color] svg {border-bottom:3px solid var(--letter-color)}
+button.swatch,button.gradient-dot,button.mix {flex:0 0 48px;min-width:48px;height:48px;padding:0;background:transparent}
+.swatch:before,.gradient-dot:before {flex:none;width:36px;height:36px;box-shadow:inset 0 0 0 1px #24284619;border:none}
+.swatch[aria-pressed=true]:before {outline-color:var(--focus)}
+button.mix {position:relative}
+button.mix:before {position:absolute;content:'';inset:5px;background:conic-gradient(#f44,#fe3,#2f6,#2ef,#33f,#f3e,#f44);border-radius:50%}
+.mix svg {position:relative;width:24px;height:24px}
+dialog.color-sheet {width:min(100%,540px);margin-bottom:0;border-radius:20px 20px 0 0}
+dialog.color-sheet::backdrop {background:transparent}
+.color-sheet .sheet-head {padding:8px 6px 0;position:relative;border:0;gap:0}
+.color-sheet .sheet-head:before {content:'';position:absolute;top:5px;left:calc(50% - 17px);width:34px;height:4px;border-radius:4px;background:var(--line)}
+.color-sheet h2 {text-align:center;font-size:calc(16 * var(--s))}
+.color-sheet .sheet-head [aria-label=Close],.palette-back {order:-1}
+.color-sheet .primary {padding:0;background:none;color:var(--link)}
+.color-sheet .sheet-head svg {width:21px;height:21px}
+.color-sheet .sheet-body {padding:4px 14px calc(18px + env(safe-area-inset-bottom))}
+.palette-search {display:flex;align-items:center;flex-wrap:wrap}
+.palette-search input {flex:1;margin:4px 0 8px;padding-inline:14px;font-size:calc(14 * var(--s))}
+.palette-search p {width:100%}
+.color-sheet .palette-strip {padding-bottom:8px;gap:0;scrollbar-width:none}
+.color-sheet .palette-label {margin:14px 4px 6px}
+.color-sheet .swatches {display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));justify-items:center}
+.color-sheet:not(.mixing) :is(.advanced-color,.palette-back),
+.color-sheet:not(.compact-colors) .palette-expand,
+.mixing .sheet-body > :not(.advanced-color) {display:none}
+.mixing .form {gap:8px;padding:2px}
+.mixing .color-sample {min-width:26px;height:26px;border-radius:50%}
+.mixing .studio-grid {margin:0;align-self:center}
+.mixing .studio-action {border:none;border-radius:24px;padding:8px 16px}
+.mixing .color-plane {overflow:hidden}
+.mixing .color-channels .field {margin-top:8px}
+.mixing .color-row button {padding:0}
+dialog.compact-colors {flex-direction:row-reverse;align-items:center;border-radius:0;border-bottom:1px solid var(--line);margin-bottom:var(--footer-height,70px)}
+.compact-colors .sheet-head,.compact-colors .sheet-body,.compact-colors .palette-strip {padding:0;border:none}
+.compact-colors .sheet-head:before,.compact-colors h2,.compact-colors .sheet-body > :not(.palette-strip,.swatches),.compact-colors .gradient-presets {display:none}
+.compact-colors .sheet-body {display:flex;flex:1;overflow-x:auto;scrollbar-width:none;min-width:0;padding:4px}
+.compact-colors .palette-strip,.compact-colors .swatches {display:contents}
+@media(max-height:480px){dialog.compact-colors{margin-bottom:0}}
+body:has(.compact-colors[open]) .studio .finish {display:none}
+body:has(.compact-colors[open]) .studio .tool:is([aria-label=Color],[aria-label=Fill]) {background:var(--tint)}
+.mixing .form {gap:2px}
+.mixing .color-row input[aria-label=HEX] {border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px;background:var(--paper)}
+.mixing .color-plane {height:clamp(86px,14dvh,165px)}
+.mixing .opacity-slider {display:flex;align-items:center;flex-direction:row-reverse;gap:8px}
+.opacity-slider input {appearance:none;border:none;min-width:0;background:linear-gradient(90deg,transparent,var(--live-color)) center/100% 12px no-repeat}
+.mixing :is(.opacity-slider input,.spectrum)::-webkit-slider-thumb {appearance:none;width:18px;height:18px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 1px #15171c55,0 2px 6px #19263940;background:var(--live-color)}
+.mixing .studio-grid {margin-top:8px}

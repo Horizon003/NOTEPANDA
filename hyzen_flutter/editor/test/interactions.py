@@ -345,6 +345,7 @@ def slide_edit_case(p):
     choose(p, "Rounded rectangle")
     tool(p, "Fill")
     choose(p, "#147276")
+    apply(p)
     tab(p, "Arrange")
     tool(p, "To back")
     obj = snap(p)["slides"][0]["objects"]

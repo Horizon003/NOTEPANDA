@@ -67,9 +67,9 @@ const strokes = {
   format: 'M3 20 10 4l7 16M6 14H14M16 6H21M18 10H21',
   style: 'M5 4V20M15 4V20M5 12H15M19 15V20',
   align: 'M3 5H21M3 10H15M3 15H21M3 20H12',
-  undo: 'M9 4 3.5 9.5 9 15M4 9.5H14Q21 9.5 21 17V19',
-  redo: 'M15 4l5.5 5.5L15 15M20 9.5H10Q3 9.5 3 17V19',
-  export: 'M7 10H4V21H20V10H17M12 3V15M8 7l4-4 4 4',
+  undo: 'M8 3 3 8l5 5M3 8h12a6 6 0 0 1 0 12H8',
+  redo: 'M16 3l5 5-5 5M21 8H9a6 6 0 0 0 0 12h7',
+  export: 'M6 10H5Q3 10 3 12V19Q3 21 5 21H19Q21 21 21 19V12Q21 10 19 10H18M12 15V2M7.5 6.5 12 2l4.5 4.5',
   layout: 'M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4ZM3 9H21M10 9V20',
   design: 'M3 3H10V21H3ZM10 9 16 3l5 5-11 11M17 14H21V21H8M6.5 17h.1',
   images: 'M3 4H21V20H3ZM4 17l5-4 3 2 4-5 5 5M7 9a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
@@ -93,11 +93,12 @@ const strokes = {
   next: 'M9 5l7 7-7 7',
   prev: 'M15 5l-7 7 7 7',
   notes: 'M5 3H20V21H5ZM3 7H7M3 12H7M3 17H7M10 8H16M10 12H14',
+  dropper: 'M14 8l5-5a2 2 0 0 1 3 3l-5 5M11 5l8 8M13 7 3 17l-1 5 5-1 10-10',
   find: 'M3 10.5a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M16 16l5 5',
   time: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7V12l4 2',
 }
 export function icon(name) {
-  if (iconsax[name])
+  if (iconsax[name] && !['undo', 'redo', 'export', 'check', 'insert', 'close'].includes(name))
     return `<svg aria-hidden="true" viewBox="0 0 1024 1024" fill="currentColor" stroke="none"><path d="${iconsax[name]}"/></svg>`
   const path = strokes[name]
   if (!path) throw Error('Missing icon ' + name)
@@ -149,7 +150,7 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
     if (sheet.open) sheet.close()
     sheet.replaceChildren()
     sheet.classList.toggle('wide', wide)
-    sheet.classList.remove('inspector')
+    sheet.classList.remove('inspector', 'color-sheet', 'compact-colors', 'mixing')
     const header = el('div', 'sheet-head', sheet)
     el('h2', '', header, title).id = 'sheetTitle'
     const content = el('div', 'sheet-body', sheet)
@@ -274,7 +275,7 @@ export function swatches(value, change) {
     '#0097b2', '#0cc0df', '#5ce1e6', '#38b6ff', '#5271ff', '#004aad',
     '#00bf63', '#7ed957', '#c1ff72', '#ffde59', '#ffbd59', '#ff914d',
   ]) {
-    const b = button(color, () => change(color), '', 'swatch')
+    const b = button(color, () => change(color), '', 'swatch', false)
     b.style.setProperty('--swatch', color)
     b.setAttribute('aria-pressed', String(value === color))
     wrap.append(b)
