@@ -173,6 +173,7 @@ export class Toolbar {
       }
       if (opts.active) this.watch.push(() => b.setAttribute('aria-pressed', String(!!opts.active())))
       this.controls.append(b)
+      return b
     }
     switch (key) {
       case 'format':

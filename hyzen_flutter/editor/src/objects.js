@@ -360,7 +360,46 @@ export class ObjectTools {
       ['Right', 1, 0, 'next'],
       ['Down', 0, 1, 'down'],
     ]) {
-      add(label, () => this.shift(x * this.increment, y * this.increment), mark)
+      const dx = x * this.increment, dy = y * this.increment
+      const button = add(label, () => this.shift(dx, dy), mark)
+      button.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0) return
+        delete button.dataset.repeated
+        const selection = [...s.activeObjects]
+        const controller = new AbortController()
+        const options = { signal: controller.signal }
+        let repeat
+        let started = false
+        const stop = () => {
+          clearTimeout(repeat)
+          controller.abort()
+        }
+        const tick = () => {
+          if (!button.isConnected || document.hidden || !button.hasPointerCapture(event.pointerId)) {
+            stop()
+            return
+          }
+          button.dataset.repeated = 'true'
+          const frame = started ? null : s.frame()
+          this.moveObjects(selection, dx, dy)
+          s.drawObjects()
+          if (frame) {
+            s.record(frame)
+            started = true
+          } else s.changed()
+          repeat = setTimeout(tick, 90)
+        }
+        button.setPointerCapture(event.pointerId)
+        repeat = setTimeout(tick, 420)
+        button.addEventListener('lostpointercapture', stop, options)
+        window.addEventListener('blur', stop, options)
+      })
+      button.addEventListener('click', event => {
+        if (event.detail && button.dataset.repeated) {
+          event.stopImmediatePropagation()
+          delete button.dataset.repeated
+        }
+      }, true)
     }
     if (s.selected.length === 1) add('Resize', () => this.resize(), 'resize')
     add('Align', () => this.align(), 'align')
@@ -587,15 +626,15 @@ export class ObjectTools {
     if (values) this.shift(values.x - o.x, values.y - o.y, values.page)
   }
   shift(dx, dy, page) {
-    const s = this.s,
-      [w, h] = s.size
-    s.edit(() => {
-      for (const o of s.activeObjects) {
-        o.x = clamp(o.x + dx, 1 - o.w, w - 1)
-        o.y = clamp(o.y + dy, 1 - o.h, h - 1)
-        if (page) o.page = page - 1
-      }
-    })
+    this.s.edit(() => this.moveObjects(this.s.activeObjects, dx, dy, page))
+  }
+  moveObjects(objects, dx, dy, page) {
+    const [w, h] = this.s.size
+    for (const o of objects) {
+      o.x = clamp(o.x + dx, 1 - o.w, w - 1)
+      o.y = clamp(o.y + dy, 1 - o.h, h - 1)
+      if (page) o.page = page - 1
+    }
   }
   async layerPicker(focusGroup=null) {
     const s = this.s,

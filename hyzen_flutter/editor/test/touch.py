@@ -118,6 +118,19 @@ def object_motion(p):
     t.slide(center(p.locator(".scene .object.shape")), (-27, -18))
     assert obj()["x"] < moved["x"]
     assert p.locator(".typing").count() == 0
+    right = p.locator('.context-tools button[aria-label="Right"]')
+    right.scroll_into_view_if_needed()
+    before_hold = obj()
+    t.send("Start", center(right))
+    p.wait_for_timeout(830)
+    t.send("End")
+    assert obj()["x"] >= before_hold["x"] + 3
+    after_hold = obj()
+    p.wait_for_timeout(200)
+    assert obj() == after_hold
+    click(p, "Undo")
+    assert obj() == before_hold
+    tab(p, "Move")
     before = obj()
     zoom = float(p.locator(".zoom-label").inner_text().replace("%", ""))
     p.evaluate("""() => {
