@@ -32,6 +32,25 @@ with sync_playwright() as pw:
     grouped=objects()
     assert grouped[0]['childrenOf']==[pair[0]['group']]
     assert grouped[0]['group']==grouped[2]['group']
+    drag(p, p.locator('.handle.rotate'), 38, 0)
+    rotated = objects()
+    assert rotated[0]['angle'] and len({o['angle'] for o in rotated[:3]}) == 1
+    assert rotated[3] == grouped[3]
+    drag(p, p.locator('.handle.se'), 25, 15)
+    resized = objects()
+    assert all(resized[i]['w'] > rotated[i]['w'] for i in range(3))
+    assert resized[0]['childrenOf'] == grouped[0]['childrenOf']
+    if not p.locator('.context-tools button[aria-label="Ungroup"]').is_visible():
+        tab(p, "Arrange")
+    tool(p, 'Ungroup')
+    ungrouped = objects()
+    for old, new in zip(resized, ungrouped):
+        assert all(old[key] == new[key] for key in ('x', 'y', 'w', 'h', 'angle'))
+    for expected in (resized, rotated, grouped):
+        click(p, 'Undo')
+        assert objects() == expected
+    if not p.locator('.context-tools button[aria-label="Duplicate"]').is_visible():
+        tab(p, "Arrange")
     tool(p,'Duplicate')
     copies=objects()
     assert copies[-3]['childrenOf']!=grouped[0]['childrenOf']

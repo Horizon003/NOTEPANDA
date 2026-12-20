@@ -38,5 +38,19 @@ with sync_playwright() as pw:
         click(p,'Undo')
         assert obj()==original
         print('PASS',side)
+    small = snap(p)
+    small["slides"][0]["objects"][0].update(x=620, y=330, w=18, h=14, angle=35)
+    p.close()
+    p=start(browser, "slides", size=(320, 740), data=json.dumps(small), reduce=True)
+    p.locator(".scene .object.shape").first.click()
+    for action in ["move", "remove", "se"]:
+        target = p.locator(".handle." + action)
+        box = target.bounding_box()
+        assert box and min(box["width"], box["height"]) >= 47.9
+    drag(p, p.locator(".handle.se"), 12, 20)
+    assert obj()["w"] > 18 and obj()["h"] > 14
+    click(p, "Undo")
+    assert obj() == small["slides"][0]["objects"][0]
+    print("PASS small rotated object and touch targets")
     assert not p.errors,p.errors
     browser.close()
