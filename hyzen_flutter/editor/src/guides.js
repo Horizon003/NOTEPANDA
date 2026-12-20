@@ -12,6 +12,15 @@ export function gaps(items,span){
  }
  return candidates
 }
+export function spacingTargets(neighbours, group, horizontal) {
+  const [axis, span, cross, crossSpan] = horizontal
+    ? ['x', 'w', 'y', 'h']
+    : ['y', 'h', 'x', 'w']
+  const aligned = neighbours.filter(item =>
+    item[cross] < group[cross] + group[crossSpan] &&
+    group[cross] < item[cross] + item[crossSpan])
+  return gaps(aligned.map(item => [item[axis], item[span]]), group[span])
+}
 export function nearest(value,targets,tolerance){
  let best=null
  for(const n of targets){
@@ -26,6 +35,7 @@ export function snapSize(start,size,sign,targets,sizes,mode,tolerance,step){
  const edge=fixed+sign*size.live
  const match=mode==='grid'?Math.round(edge/step)*step:nearest(edge,targets,tolerance)
  if(match!==null&&(match-fixed)*sign>=8)return [(match-fixed)*sign,match]
+ if(mode==='grid')return [size.live,null]
  const same=nearest(size.live,sizes,tolerance)
  return same!==null?[same,fixed+sign*same]:[size.live,null]
 }

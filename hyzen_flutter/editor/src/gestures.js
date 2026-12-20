@@ -1,4 +1,4 @@
-import {gaps,nearest,snapSize} from './guides.js'
+import {spacingTargets,nearest,snapSize} from './guides.js'
 import { notice as cropNotice } from './ui.js'
 import { button, el, $$, notice } from './ui.js'
 import { position } from './render.js'
@@ -347,7 +347,7 @@ export class CanvasGestures {
       targetsY = [0, h / 2, h]
     const neighbours=[]
     for (const o of s.objects) {
-      if (o.hidden||o.page !== first.page || s.selected.includes(o.id)) continue
+      if (o.hidden||(o.page || 0) !== (selected[0].page || 0) || s.selected.includes(o.id)) continue
       neighbours.push(o)
       targetsX.push(o.x, o.x + o.w / 2, o.x + o.w)
       targetsY.push(o.y, o.y + o.h / 2, o.y + o.h)
@@ -367,8 +367,8 @@ export class CanvasGestures {
       group,
       targetsX,targetsY,
       widths:neighbours.map(o=>o.w),heights:neighbours.map(o=>o.h),
-      gapsX:gaps(neighbours.map(o=>[o.x,o.w]),group.w),
-      gapsY:gaps(neighbours.map(o=>[o.y,o.h]),group.h),
+      gapsX:spacingTargets(neighbours,group,true),
+      gapsY:spacingTargets(neighbours,group,false),
       cx,
       cy,
       theta: Math.atan2(e.clientY - cy, e.clientX - cx),
