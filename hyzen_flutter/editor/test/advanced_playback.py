@@ -20,6 +20,14 @@ with sync_playwright() as pw:
     click(p,'Next')
     assert item.evaluate('e=>e.getAnimations().some(a=>a.effect.getTiming().duration===800)')
     click(p,'Close slideshow')
+    tab(p, 'Slides')
+    tool(p, 'Animation order')
+    p.locator('dialog input[type=number]').fill('3')
+    apply(p)
+    assert snap(p)['slides'][0]['objects'][0]['order'] == 3
+    click(p, 'Undo')
+    assert not snap(p)['slides'][0]['objects'][0].get('order')
+    click(p, 'Redo')
     model=snap(p)
     o=model['slides'][0]['objects'][0]
     assert (o['entrance'],o['exit'],o['trigger'])==('pop','wipe','tap')

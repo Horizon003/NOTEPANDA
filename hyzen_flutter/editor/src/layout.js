@@ -134,6 +134,7 @@ export class LayoutTools {
     add('Layout', () => this.layout(true), 'layout')
     add('Reorder', () => this.reorder(), 'move', { disabled: s.pageTotal < 2 })
     add('Notes', () => this.notes(), 'notes')
+    add('Animation order', () => this.timeline(), 'time')
     add('Transition', () => this.transition(), 'time')
     add('Delete slide', () => this.deleteSlide(), 'delete', { danger: true, disabled: s.pageTotal < 2 })
   }
@@ -235,6 +236,42 @@ export class LayoutTools {
       ['push', 'Push'],
     ])
     if (value) s.edit(() => (s.slide.transition = value), 'meta')
+  }
+  async timeline() {
+    const s = this.s
+    const effects = s.objects.filter(o => !o.hidden &&
+      [o.entrance, o.exit].some(name => name && name !== 'none'))
+    const sorted = effects.slice().sort((a, b) => (a.order || 0) - (b.order || 0))
+    const changes = await dialog('Animation order', (body, done) => {
+      if (!sorted.length) {
+        el('p', '', body, 'Select an element and choose Animate to add an effect.')
+        return
+      }
+      el('p', '', body, 'Use the same order number to play effects together.')
+      const form = el('form', 'form', body)
+      const controls = sorted.map(o => {
+        const title = o.alt || s.nodeFor(o.id)?.textContent.trim().slice(0, 42) ||
+          o.type + ' ' + (s.objects.indexOf(o) + 1)
+        const [label, input] = field(title, o.order || 0, 'number', {
+          required: true, min: 0, max: 99, disabled: !!o.locked,
+        })
+        form.append(label)
+        const start = o.trigger === 'tap' ? 'On tap' : 'Automatic'
+        const names = [o.entrance, o.exit].filter(name => name && name !== 'none')
+        el('small', '', label, [names.join(' → '), start, (o.duration || 380) + ' ms'].join(' · '))
+        return input
+      })
+      el('button', 'primary', form, 'Apply').type = 'submit'
+      form.onsubmit = event => {
+        event.preventDefault()
+        done(controls.map(input => input.valueAsNumber))
+      }
+    })
+    if (changes && sorted.some((o, i) => !o.locked && changes[i] !== (o.order || 0))) {
+      s.edit(() => sorted.forEach((o, i) => {
+        if (!o.locked) o.order = changes[i]
+      }), 'meta')
+    }
   }
   async animate() {
     const s = this.s,
