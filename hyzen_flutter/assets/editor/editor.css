@@ -1952,3 +1952,9 @@ input.spectrum {appearance:none;background:linear-gradient(90deg,red,#ff0,lime,c
 .studio .viewport.paging {touch-action:pan-y}
 .download-options label {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:8px}
 .download-options select {border-radius:12px;min-height:48px;max-width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);padding-inline:8px;font:inherit}
+.gradient-options {display:grid;grid-template-columns:1fr 2fr;gap:12px;align-items:center}
+.gradient-options input {width:100%;min-width:0}
+.gradient-dot:before {content:'';width:34px;height:34px;border-radius:50%;background:var(--swatch)}
+.quick-fonts {margin-bottom:10px}
+.quick-fonts .font-chip {padding:0 13px;white-space:nowrap;background:var(--bg);font-size:calc(14 * var(--s))}
+.surface-area.inspecting .handles,.studio:has(.inspecting) .object-actions {visibility:hidden}

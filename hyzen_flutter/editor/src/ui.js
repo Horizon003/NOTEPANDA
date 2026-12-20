@@ -182,7 +182,16 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
     }
     viewport?.addEventListener('resize', fitSheet)
     viewport?.addEventListener('scroll', fitSheet)
+    // Keep the slide visible above a live inspector without mutating the
+    // saved zoom, object coordinates or export surface.
+    let observer
+    const surface=document.querySelector('.studio .surface-area')
     sheet.onclose = () => {
+      observer?.disconnect()
+      if(surface){
+        surface.style.transform=''
+        surface.classList.remove('inspecting')
+      }
       viewport?.removeEventListener('resize', fitSheet)
       viewport?.removeEventListener('scroll', fitSheet)
       for (const key of ['bottom', 'top', 'maxHeight']) sheet.style[key] = ''
@@ -192,6 +201,23 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
     build(content, done)
     sheet.showModal()
     fitSheet()
+    if(surface && sheet.classList.contains('inspector')){
+      const reposition=()=>{
+        if(!sheet.open)return
+        const top=canvas.getBoundingClientRect().top
+        const available=Math.min(canvas.clientHeight,sheet.offsetTop-top)
+        if(available<50)return
+        const scale=Math.min(1,(available-24)/surface.offsetHeight,(canvas.clientWidth-24)/surface.offsetWidth)
+        const dx=(canvas.clientWidth-surface.offsetWidth)/2-surface.offsetLeft+canvas.scrollLeft
+        const dy=(available-surface.offsetHeight)/2-surface.offsetTop+canvas.scrollTop
+        surface.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')'
+      }
+      surface.classList.add('inspecting')
+      observer=new ResizeObserver(reposition)
+      observer.observe(sheet)
+      observer.observe(canvas)
+      reposition()
+    }
   })
 }
 export function ask(title, initial = '', label = 'Name', opts = {}) {
@@ -260,9 +286,9 @@ export function swatches(value, change) {
   custom.onchange = () => change(custom.value)
   return wrap
 }
-export function colorChoice(label, value, clear = false,session,preview) {
+export function colorChoice(label, value, clear = false,session,preview,paint) {
   return dialog(label, (body, done) => {
-    if(session)palette(body,done,value,session,el,button,swatches,preview)
+    if(session)palette(body,done,value,session,el,button,swatches,preview,paint)
     else body.append(swatches(value, done))
     if (clear) body.append(button('Clear color', () => done('clear'), 'close', 'choice', true))
   })

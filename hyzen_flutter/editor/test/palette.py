@@ -14,6 +14,21 @@ with sync_playwright() as pw:
         p.locator('summary').click()
         return p.locator('input[aria-label=HEX]')
     code=picker()
+    choose(p,'Gradient')
+    p.get_by_label('End color',exact=True).fill('#ef705b')
+    p.get_by_label('Color opacity').fill('63')
+    assert p.locator('.scene .object.shape').first.evaluate('e=>e.style.opacity')=='0.63'
+    p.wait_for_timeout(100)
+    box=p.locator('.surface-area').bounding_box()
+    assert box['y']+box['height'] <= p.locator('#sheet').bounding_box()['y']
+    p.screenshot(path=str(OUTPUT/'gradient.png'))
+    apply(p)
+    obj=snap(p)['slides'][0]['objects'][0]
+    assert obj['gradient']['end']=='#ef705b' and obj['opacity']==.63
+    click(p,'Undo')
+    assert snap(p)==before
+    print('PASS gradient picker, live opacity, apply and undo')
+    code=picker()
     code.fill('#268B71')
     assert p.locator('.scene .object.shape').first.evaluate('e=>e.style.backgroundColor')=='rgb(38, 139, 113)'
     choose(p,'Close')

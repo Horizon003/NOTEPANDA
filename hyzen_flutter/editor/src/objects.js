@@ -561,15 +561,18 @@ export class ObjectTools {
   async fill() {
     const s=this.s,o=this.o
     const node=s.nodeFor(o.id)
-    const paint=col=>{
+    const settings=!s.word && o.type==='shape' && ['rect','round','ellipse'].includes(o.style)
+      ? {gradient:o.gradient,opacity:o.opacity}:undefined
+    const paint=(col,style=settings)=>{
       if(!node)return
-      const temp=drawObject({...o,fill:col},s.model.assets)
+      const temp=drawObject({...o,...style,fill:col},s.model.assets)
       node.replaceChildren(...temp.childNodes)
       node.style.background=temp.style.background
+      node.style.opacity=temp.style.opacity
     }
-    const value = await colorChoice('Color',o.fill,false,s,paint)
-    paint(o.fill)
-    if (value) this.change({ fill: value })
+    const value = await colorChoice('Color',o.fill,false,s,paint,settings)
+    paint(o.fill,{})
+    if (value) this.change({ fill:value,...settings })
   }
   async opacity() {
     const s = this.s
