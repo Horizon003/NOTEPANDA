@@ -182,6 +182,14 @@ export class Session {
       this.endPlayback()
       return
     }
+    if(this.canvasOptions && !this.viewBar.hidden){
+      this.toggleView(false)
+      return
+    }
+    if(this.strip?.classList.contains('expanded')){
+      this.toggleThumbnails(false)
+      return
+    }
     if (this.toolbar.open) {
       this.toolbar.show('')
       return
@@ -233,6 +241,7 @@ export class Session {
   mount() {
     const app = $('#app')
     app.replaceChildren()
+    app.classList.toggle('studio',!this.word)
     this.top = el('header', 'top', app)
     this.nameButton = button(
       'Rename file',
@@ -263,9 +272,15 @@ export class Session {
       this.nameButton,
       actions,
     )
+    if(!this.word){
+      this.canvasOptions=button('Canvas options',()=>this.toggleView(this.viewBar.hidden),'more')
+      this.canvasOptions.setAttribute('aria-controls','canvas-view')
+      this.canvasOptions.setAttribute('aria-expanded','false')
+    }
     actions.append(
       this.undoButton,
       this.redoButton,
+      ...(!this.word ? [this.canvasOptions] : []),
       button('Export', () => this.exportFile(), 'export', 'export'),
     )
     this.viewport = el('div', 'viewport', app)
@@ -289,13 +304,24 @@ export class Session {
       button('Zoom in', () => this.setZoom(this.zoom * 1.22), 'insert'),
       button('Fit to screen', () => this.fitView(), 'fit'),
     )
-    if (!this.word) this.viewBar.append(button('Play slideshow', () => this.play(), 'play'))
     if (!this.word) {
+      this.viewBar.hidden=true
+      this.viewBar.id='canvas-view'
+      this.top.after(this.viewBar)
+      this.viewBar.append(
+        button('Play slideshow', () => this.play(), 'play'),
+        button('Share options', () => this.shareOptions(), 'share'),
+      )
+      this.dots=button('Slide thumbnails',()=>this.toggleThumbnails(!this.strip.classList.contains('expanded')),'','slide-dots',false)
+      this.dots.setAttribute('aria-controls','slide-list')
+      this.dots.setAttribute('aria-expanded','false')
+      app.append(this.dots)
       this.strip = el('nav', 'slide-strip', app)
+      this.strip.id='slide-list'
       this.strip.addEventListener('contextmenu', (e) => e.preventDefault())
       this.compact = matchMedia('(max-height: 600px)')
       this.compact.addEventListener('change', () => {
-        this.strip.classList.remove('expanded')
+        this.toggleThumbnails(false)
         this.toolbar.refresh()
       })
     }
@@ -332,6 +358,20 @@ export class Session {
     if (this.created) this.changed()
   }
 
+  toggleView(open){
+    if(open)this.toggleThumbnails(false)
+    this.viewBar.hidden=!open
+    this.canvasOptions.setAttribute('aria-expanded',String(open))
+  }
+  toggleThumbnails(open){
+    if(open){
+      this.toggleView(false)
+      if(this.compact.matches)this.toolbar.show('')
+    }
+    this.strip.classList.toggle('expanded',open)
+    this.dots.setAttribute('aria-expanded',String(open))
+    if(open)this.strip.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
   updateHeader() {
     this.undoButton.disabled = !this.history.past.length
     this.redoButton.disabled = !this.history.future.length
@@ -417,6 +457,7 @@ export class Session {
     const targetX = (this.viewport.scrollLeft + x - this.surfaceArea.offsetLeft) / old
     const targetY = (this.viewport.scrollTop + y - this.surfaceArea.offsetTop) / old
     this.zoom = clamp(value, 0.06, 3.5)
+    this.viewport.classList.toggle('paging', !this.word && auto && this.pageTotal>1)
     const [w, h] = this.size
     const height = this.word ? this.pageCount * (h + GAP) - GAP : h
     this.surfaceArea.style.width = w * this.zoom + 'px'
@@ -567,7 +608,7 @@ export class Session {
       target.replaceWith(drawObject(obj, this.model.assets, (obj.page || 0) * this.objectOffset))
     this.editingId = null
   }
-  editText(cursor = null) {
+  editText(cursor = null, selectAll = false) {
     const obj = this.object
     if (obj?.type !== 'text' || this.move) return
     if (this.textEditor) {
@@ -583,7 +624,7 @@ export class Session {
       doc: obj.doc,
       update: (doc) => this.updateText(doc, obj.id),
       ready: (editor) => {
-        editor.commands.focus('end', { scrollIntoView: false })
+        editor.commands.focus(selectAll ? 'all' : 'end', { scrollIntoView: false })
         if (cursor) setSelection(editor, ...cursor)
         this.followCursor(editor)
       },
@@ -657,12 +698,12 @@ export class Session {
     if (view.editing && this.object?.type === 'text') this.editText(view.cursor)
     this.changed()
   }
-  insert(o) {
+  insert(o, selectAll = false) {
     if (this.word) o.page = this.pageIndex
     this.setMove(false)
     this.edit(() => this.objects.push(o))
     this.select([o.id])
-    if (o.type === 'text') this.editText()
+    if (o.type === 'text') this.editText(null, selectAll)
   }
   deleteSelection() {
     if (!this.selected.length) return
@@ -747,6 +788,13 @@ export class Session {
   renderStrip() {
     const previous = this.strip.scrollLeft
     this.strip.replaceChildren()
+    this.dots.replaceChildren()
+    const total=this.model.slides.length
+    const count=Math.min(total,7)
+    const start=clamp(this.slideIndex-3,0,total-count)
+    for(let i=0;i<count;i++)el('span',i+start===this.slideIndex?'current':'',this.dots)
+    this.dots.setAttribute('aria-description','Slide '+(this.slideIndex+1)+' of '+total)
+    this.dots.title='Slide '+(this.slideIndex+1)+' of '+total+' · Show or hide thumbnails'
     this.strip.setAttribute('aria-label', 'Presentation slides')
     const [w, h] = this.size
     const items = this.model.slides.map((slide, i) => {
@@ -806,6 +854,8 @@ export class Session {
   }
   play() {
     if (this.playback) return
+    this.toggleView(false)
+    this.toggleThumbnails(false)
     this.select([])
     this.setMove(false)
     this.toolbar.show('')
@@ -816,7 +866,15 @@ export class Session {
     this.playback = null
   }
 
-  async exportFile() {
+  async shareOptions(){
+    const action=await choose('Share or present',[
+      ['play','Present','play'],['export','Export and share','export'],
+      ['pptx','Microsoft PowerPoint','layout']
+    ],'Save a copy to Workspace, then share it or save it to your phone.')
+    if(action==='play')this.play()
+    else if(action)await this.exportFile(action==='pptx'?'pptx':'pdf')
+  }
+  async exportFile(preferred='pdf') {
     if (this.exporting) return
     const output = await dialog('Export a copy', (body, done) => {
       const field = el('label', 'field', body, 'File name')
@@ -836,7 +894,7 @@ export class Session {
         radio.type = 'radio'
         radio.name = 'format'
         radio.value = ext
-        radio.checked = ext === 'pdf'
+        radio.checked = ext === preferred
         el('span', '', row, title)
       }
       el(

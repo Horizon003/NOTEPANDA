@@ -290,7 +290,7 @@ export class ObjectTools {
       return
     }
     if (s.selected.length === 1) {
-      this.sizeControl(o, o.type === 'text')
+
       if (o.type === 'text') {
         add(
           'Edit text',
@@ -301,6 +301,7 @@ export class ObjectTools {
           },
           'text',
         )
+        this.toolbar.studio.typography(add)
         add('Box style', () => this.boxStyle(), 'format')
       } else if (o.type === 'image') {
         add('Crop', () => this.crop(), 'crop')
@@ -310,6 +311,10 @@ export class ObjectTools {
         add('Alt text', () => this.alt(), 'text')
       } else if (o.type === 'shape') {
         add('Fill', () => this.fill(), 'palette')
+        if (!s.word && !['line','arrow'].includes(o.style)) {
+          add('Shape', () => this.toolbar.studio.replaceShape(), 'elements')
+          add('Corners', () => this.toolbar.studio.corners(), 'corner')
+        }
         if (!s.word && ['rect', 'round', 'ellipse'].includes(o.style))
           add('Shape style', () => this.shapeStyle(), 'shape')
         if (!['line', 'arrow'].includes(o.style)) add('Border', () => this.border(), 'shape')
@@ -323,13 +328,19 @@ export class ObjectTools {
         add('Edit chart', () => this.slideChart(false), 'chart')
         add('Bar color', () => this.fill(), 'palette')
       }
-      add('Resize', () => this.resize(), 'resize')
+      if (!s.word) {
+        add('Position', () => this.toolbar.studio.position(), 'positionBox')
+        add('Layers', () => this.layerPicker(), 'layers')
+
+      }
+      if(o.type!=='text')this.sizeControl(o,false)
+      if(s.word)add('Resize', () => this.resize(), 'resize')
       add('Rotate', () => this.rotate(), 'rotate')
       add('Opacity', () => this.opacity(), 'opacity')
       add('Lock ratio', () => this.change({ lock: !o.lock }), 'lock', { active: () => !!o.lock })
     }
-    add('Move', () => this.toolbar.show('move'), 'move')
-    add('Arrange', () => this.toolbar.show('arrange'), 'layers')
+
+
     add('Duplicate', () => s.duplicate(), 'duplicate')
     add('Delete', () => s.deleteSelection(), 'delete', { danger: true })
   }
@@ -340,7 +351,7 @@ export class ObjectTools {
       add('Choose element', () => this.layerPicker(), 'layers')
       return
     }
-    add('Position', () => this.coords(), 'move')
+    add('Position', () => s.word || s.selected.length > 1 ? this.coords() : this.toolbar.studio.position(), 'positionBox')
     this.increment ??= 1
     add(
       'Step ' + this.increment,
@@ -403,7 +414,7 @@ export class ObjectTools {
         }
       }, true)
     }
-    if (s.selected.length === 1) add('Resize', () => this.resize(), 'resize')
+    if (s.word && s.selected.length === 1) add('Resize', () => this.resize(), 'resize')
     add('Align', () => this.align(), 'align')
   }
   arrange(add) {
@@ -708,11 +719,11 @@ export class ObjectTools {
     if (s.word && s.object) s.viewport.scrollTop = s.object.page * s.objectOffset * s.zoom
     s.nodeFor(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
-  async align() {
+  async align(operation) {
     const s = this.s,
       objects = s.activeObjects,
       [w, h] = s.size
-    const op = await choose(objects.length > 1 ? 'Align to selection' : 'Align to page', [
+    const op = operation || await choose(objects.length > 1 ? 'Align to selection' : 'Align to page', [
       ['left', 'Left', 'left'],
       ['h', 'Horizontal center', 'center'],
       ['right', 'Right', 'right'],

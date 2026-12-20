@@ -27,6 +27,9 @@ const fonts = await Promise.all(
 // Metric-compatible OFL families keep Office font choices distinct offline
 // on Android. Office export continues to use the requested family names.
 const previews = {
+  'DM Sans': 'dm-sans', Montserrat: 'montserrat', 'Open Sans': 'open-sans',
+  'League Spartan': 'league-spartan', Anton: 'anton', 'Dancing Script': 'dancing-script',
+  'Archivo Black': 'archivo-black', Roboto: 'roboto',
   Arial: 'arimo',
   Georgia: 'gelasio',
   'Times New Roman': 'tinos',
@@ -35,6 +38,8 @@ const previews = {
 for (const [alias, id] of Object.entries(previews)) {
   for (const weight of [400, 700])
     for (const style of ['normal', 'italic']) {
+      const file = id + '-latin-' + weight + '-' + style + '.woff2'
+      if (!(await readdir('node_modules/@fontsource/' + id + '/files')).includes(file)) continue
       const data = await readFile(
         'node_modules/@fontsource/' + id + '/files/' + id + '-latin-' + weight + '-' + style + '.woff2',
         'base64',

@@ -1,3 +1,4 @@
+import {polygon} from './polygon.js'
 import {pathOf} from './hierarchy.js'
 import { spanGrid, fractions } from './table-spans.js'
 import { writeTiming } from './slide-timing.js'
@@ -104,7 +105,7 @@ async function addObject(pptx, slide, o, index, model) {
     })
   } else if (o.type === 'shape') {
     const rule = o.style === 'line' || o.style === 'arrow'
-    const type = { round: 'roundRect', arrow: 'line', star: 'star5' }[o.style] || o.style
+    const type = { polygon:'rect', round: 'roundRect', arrow: 'line', star: 'star5' }[o.style] || o.style
     slide.addShape(type, {
       ...opts,
       ...(o.shadow ? {shadow: {type: 'outer', opacity: 0.25, color: '000000',
@@ -223,10 +224,19 @@ async function finishSlide(zip, index, slide, height) {
   )
   if (nodes.length !== slide.objects.length)
     throw Error('Check the elements on slide ' + (index + 1) + '.')
+  // PptxGenJS repeats paragraph properties between differently styled
+  // runs. DrawingML allows just one pPr before the first run.
+  for(const paragraph of doc.getElementsByTagNameNS(nsA,'p')){
+    const properties=Array.from(paragraph.children).filter(n=>n.localName==='pPr')
+    if(properties.length){
+      paragraph.prepend(properties[0])
+      for(const extra of properties.slice(1))extra.remove()
+    }
+  }
   const groups = new Map()
   let id = 10000 + nodes.length
   for (const [i, o] of slide.objects.entries()) {
-    if (o.type === 'shape' && (o.gradient || o.radius !== undefined)) {
+    if (o.type === 'shape' && (o.style==='polygon'||o.gradient || o.radius !== undefined)) {
       const properties = nodes[i].getElementsByTagNameNS(nsP, 'spPr')[0]
       if (o.gradient) {
         const solid = Array.from(properties.children).find(node => node.localName === 'solidFill')
@@ -240,7 +250,22 @@ async function finishSlide(zip, index, slide, height) {
         xmlNode(doc, gradient, 'a:lin', {ang: Math.round(o.gradient.angle * 60000), scaled: 0})
         solid.replaceWith(gradient)
       }
-      if (o.radius !== undefined && o.style !== 'ellipse') {
+      if(o.style==='polygon'){
+        const geometry=properties.getElementsByTagNameNS(nsA,'prstGeom')[0]
+        const custom=xmlNode(doc,properties,'a:custGeom')
+        geometry.replaceWith(custom)
+        for(const name of ['avLst','gdLst','ahLst','cxnLst'])xmlNode(doc,custom,'a:'+name)
+        xmlNode(doc,custom,'a:rect',{l:'l',t:'t',r:'r',b:'b'})
+        const path=xmlNode(doc,xmlNode(doc,custom,'a:pathLst'),'a:path',{w:100000,h:100000})
+        const point=(parent,[x,y])=>xmlNode(doc,parent,'a:pt',{x:Math.round(x*1000),y:Math.round(y*1000)})
+        polygon(o).forEach(([a,b,c],index)=>{
+          point(xmlNode(doc,path,index?'a:lnTo':'a:moveTo'),a)
+          const curve=xmlNode(doc,path,'a:quadBezTo')
+          point(curve,b)
+          point(curve,c)
+        })
+        xmlNode(doc,path,'a:close')
+      }else if (o.radius !== undefined && o.style !== 'ellipse') {
         const geometry = properties.getElementsByTagNameNS(nsA, 'prstGeom')[0]
         geometry.setAttribute('prst', 'roundRect')
         const adjustments = geometry.getElementsByTagNameNS(nsA, 'avLst')[0]

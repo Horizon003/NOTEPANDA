@@ -16,6 +16,7 @@ function fromHSV(h,s,v){
  }))
 }
 export function palette(body,done,initial,session,el,button,swatches,preview){
+ body.closest('dialog').classList.add('inspector')
  const recent=session.recentColors??=[]
  const saved=session.model.savedColors||[]
  const used=new Set()
@@ -27,7 +28,21 @@ export function palette(body,done,initial,session,el,button,swatches,preview){
      else if(valid(val))used.add(val.toLowerCase())
    }
  }
- collect(session.word?session.model:session.slide)
+ collect(session.model)
+ const filter=el('input','studio-search',body)
+ filter.type='search'
+ filter.placeholder='Search blue, green or #ff5757'
+ filter.setAttribute('aria-label','Search colors')
+ const names=['red','orange','yellow','lime','green','teal','cyan','blue','blue','purple','pink','red']
+ filter.oninput=()=>{
+   const query=filter.value.trim().toLowerCase()
+   for(const b of body.querySelectorAll('.swatch')){
+     const [h,s,v]=hsv(b.title)
+     const name=v<.12?'black':s<.1?(v>.95?'white':'gray grey'):names[Math.floor(h/30)]
+     b.hidden=!(b.title+' '+name).includes(query)
+   }
+ }
+ el('strong','palette-label',body,'Colors in this design')
  let current=valid(initial)?initial.toLowerCase():'#242431'
  const bookmarks=new Set(saved)
  function apply(color){
@@ -60,10 +75,26 @@ export function palette(body,done,initial,session,el,button,swatches,preview){
    save.title=bookmarks.has(current)?'Remove swatch':'Save swatch'
    save.setAttribute('aria-label',save.title)
  }
- body.append(swatches(current,apply))
+ el('strong','palette-label',body,'Solid colors')
+ const defaults=swatches(current,apply)
+ body.append(defaults)
  const details=el('details','advanced-color',body)
  el('summary','',details,'Custom color')
+ body.insertBefore(details,filter)
+ const quick=button('Mix color',()=>{details.open=true;details.scrollIntoView({block:'start'})},'insert','mix')
+ defaults.prepend(quick)
  const form=el('form','form',details)
+ const plane=el('div','color-plane',form)
+ plane.setAttribute('aria-hidden','true')
+ const pointer=el('span','',plane)
+ function pick(event){
+   const rect=plane.getBoundingClientRect()
+   sliders[1].value=100*(event.clientX-rect.left)/rect.width
+   sliders[2].value=100*(1-(event.clientY-rect.top)/rect.height)
+   sliders[1].oninput()
+ }
+ plane.onpointerdown=e=>{plane.setPointerCapture(e.pointerId);pick(e)}
+ plane.onpointermove=e=>{if(plane.hasPointerCapture(e.pointerId))pick(e)}
  const header=el('div','color-row',form)
  const sample=el('div','color-sample',header)
  const code=el('input','',header)
@@ -84,6 +115,9 @@ export function palette(body,done,initial,session,el,button,swatches,preview){
    input.oninput=()=>set(fromHSV(+sliders[0].value,sliders[1].value/100,sliders[2].value/100),true)
    return input
  })
+ const hue=sliders[0]
+ hue.className='spectrum'
+ plane.after(hue.parentNode)
  function set(color,keepHSV=false){
    current=color.toLowerCase()
    sample.style.background=current
@@ -91,6 +125,9 @@ export function palette(body,done,initial,session,el,button,swatches,preview){
    rgb(current).forEach((v,i)=>numbers[i].value=v)
    if(!keepHSV)hsv(current).forEach((v,i)=>sliders[i].value=Math.round(v*(i?100:1)))
    mark()
+   plane.style.backgroundColor='hsl('+hue.value+' 100% 50%)'
+   pointer.style.left=sliders[1].value+'%'
+   pointer.style.top=(100-sliders[2].value)+'%'
    preview?.(current)
  }
  code.oninput=()=>{if(valid(code.value))set(code.value)}

@@ -1787,3 +1787,122 @@ dialog:has(.canvas-crop) .sheet-head { background: var(--paper); }
 .sheet-body:has(.canvas-crop) .action-row { background: var(--paper); padding: 4px 12px; }
 
 .word-flow p, .object.text p { unicode-bidi: plaintext; }
+
+/* Presentation workspace and touch inspectors. */
+ .studio { --workspace:#f4f1ed; background:var(--workspace) }
+.dark .studio { --workspace:#191715 }
+.studio .top {background:linear-gradient(112deg,#ffe7ab,#ffcb86 52%,#f7a27e);color:#271a18}
+.dark .studio .top {background:linear-gradient(112deg,#30251f,#55342a 54%,#753e2e);color:#fff2de}
+.studio .top .action-pill,.studio .top>button:first-child,.studio .top .editor-title,
+.studio .top .save-state,.studio .top .action-pill button {background:transparent;border:0;box-shadow:none;color:inherit}
+.studio .category svg,.studio .tool svg {width:23px;height:23px}
+.studio .finish {border-radius:50%;background:var(--active);color:var(--reverse);flex:none}
+.studio .selected-tools .hide-tools {display:none}
+.studio .tool[aria-label=Color] {text-decoration:underline 3px var(--letter-color);text-underline-offset:3px}
+.studio .category[data-key=templates] svg {color:var(--link)}
+
+
+dialog.inspector::backdrop {background:#1516220c;backdrop-filter:none}
+dialog.inspector .sheet-body {max-height:48dvh}
+.studio-search {width:100%;min-height:48px;margin:4px 0 12px}
+.studio-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.studio-grid:empty {display:none}
+.studio-action {border:1px solid var(--line);border-radius:13px;padding:8px;min-width:0;min-height:48px;gap:6px;white-space:normal;overflow-wrap:anywhere}
+.studio-action[aria-pressed=true] {background:var(--tint);color:var(--ink);border-color:var(--link)}
+.studio-action svg {flex:none}
+.studio-grid.catalog {grid-template-columns:repeat(3,minmax(0,1fr))}
+.catalog button,.deck-option {flex-direction:column;font-size:calc(13 * var(--s))}
+.catalog button {min-height:86px}
+.catalog .object {pointer-events:none}
+.studio-preview {position:relative;overflow:hidden;width:100%;border-radius:6px;pointer-events:none}
+.studio-preview>.paper {transform-origin:0 0;position:absolute;top:0;left:0}
+.studio-grid.position-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+.position-tabs button {font-size:calc(13 * var(--s));padding:3px}
+.geometry,.geometry .primary {grid-column:1/-1}
+.geometry input {width:100%;min-width:0}
+.style-option {width:100%;justify-content:start;margin-bottom:8px}
+.studio-grid.font-library {grid-template-columns:1fr;max-height:25dvh;overflow:auto}
+.font-library button {justify-content:space-between;font-size:calc(18 * var(--s))}
+.font-library small {font:500 12px Outfit;color:var(--muted)}
+.format-grid {grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.format-grid button {font-size:calc(13 * var(--s));padding:4px}
+.studio-range {display:block;margin:4px 0 12px}
+.studio-step {display:flex;align-items:center;gap:2px}
+.studio-step input[type=number] {width:78px;padding:3px;text-align:center}
+.studio-step input[type=range] {min-width:40px;flex:1}
+.studio-step button {flex:none}
+.palette-label {display:block;margin:8px 0;font-size:calc(14 * var(--s))}
+.color-plane {position:relative;width:100%;height:clamp(80px,16vh,175px);border-radius:12px;touch-action:none;background-image:linear-gradient(transparent,#000),linear-gradient(90deg,#fff,transparent)}
+.color-plane span {position:absolute;border-radius:50%;width:22px;height:22px;box-shadow:0 1px 5px #0008;border:3px solid white;transform:translate(-50%,-50%);pointer-events:none}
+input.spectrum {appearance:none;background:linear-gradient(90deg,red,#ff0,lime,cyan,blue,magenta,red) center/100% 12px no-repeat;border:0;padding:0}
+.mix {background:conic-gradient(red,#ff0,lime,cyan,blue,magenta,red);border-radius:50%;color:#151521}
+.mix svg {background:white;border-radius:50%;padding:3px}
+.inspector .swatches {justify-content:flex-start}
+.inspector .swatches .custom-color {display:none}
+.inspector .advanced-color {margin-bottom:8px}
+
+.studio .categories {border-radius:15px}
+.studio .category {flex-direction:column;padding:3px 7px;gap:3px;border-radius:14px}
+.studio .category .category-label,.studio .move-tab span {font-size:calc(11 * var(--s));max-width:40vw;opacity:1;padding:0}
+.studio .move-tab {padding-inline:8px}
+.editor-dock.contextual {padding:0;width:100%;max-width:900px;border-radius:20px}
+.editor-dock.contextual .context {flex:1;min-width:0;margin:0;max-width:100%;box-shadow:none;padding:4px}
+.editor-dock.contextual .categories {flex:none;overflow:visible;gap:4px;border-radius:0}
+.editor-dock.contextual .categories:before {content:'';width:1px;height:30px;background:var(--line)}
+.selected-tools .hide-tools {display:none}
+.editor-dock .move-tab:not(.active) {background:transparent}
+.editor-dock .move-tab .category-label {max-width:none;opacity:1;padding-inline:3px}
+
+.studio .category {min-width:60px;padding:5px 8px}
+.studio .category.suggested {background:transparent}
+.studio .category.active,.studio .category.active[aria-pressed=true] {background:var(--tint);color:var(--ink)}
+.studio .category .category-label {font-weight:500;font-size:calc(12 * var(--s))}
+
+.studio .context-tools {gap:2px}
+.studio .context-tools .tool {padding-inline:8px}
+.studio-search {background:var(--paper);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;padding-inline:14px}
+@media(max-height:520px){.studio .footer{padding-block:0}.studio .category{padding-block:0}}
+
+/* Edge-to-edge dock. Keep the slide switcher independent of the tool rail. */
+#app.editing > .footer {
+  background:var(--paper);
+  padding:0 0 env(safe-area-inset-bottom);
+  border-top:1px solid var(--line)
+}
+.footer .editor-dock,.footer .editor-dock .context,.footer > .context {
+  background:var(--paper);
+  width:100%;
+  max-width:100%;
+  border-radius:0;
+  box-shadow:none;
+  margin:0;
+  backdrop-filter:none;
+  padding:4px 6px
+}
+.footer .editor-dock.contextual {padding:0}
+.footer .editor-dock .categories,.footer .context-tools {border-radius:0}
+.footer .editor-dock .move-tab {border-radius:12px}
+.studio .view-bar {background:var(--paper);justify-content:safe center;gap:0;padding-inline:0}
+.studio .view-bar button {min-width:48px}
+.studio .slide-dots {
+  display:flex;flex:none;align-self:center;align-items:center;justify-content:center;
+  min-height:48px;min-width:64px;padding:0 16px;gap:6px;background:transparent;color:var(--muted)
+}
+.slide-dots span {height:5px;width:5px;border-radius:5px;background:currentColor;opacity:.4}
+.slide-dots .current {opacity:1;width:16px}
+.slide-dots[aria-expanded=true] .current {background:var(--link)}
+.studio .slide-strip:not(.expanded) {display:none}
+.studio .slide-strip.expanded {display:flex;background:var(--workspace);border:0;padding-block:2px 10px}
+.studio .slide-thumb[aria-current=true] {outline:2px solid var(--link);outline-offset:1px}
+@media(max-height:520px){
+  #app.editing.studio {display:flex}
+  .studio .view-bar {flex-direction:row;max-width:100%;overflow-x:auto;overflow-y:hidden}
+  .studio .slide-strip.expanded {padding-block:1px}
+  .studio .slide-dots {min-height:48px}
+  .studio .footer .editor-dock,.studio .footer .editor-dock .context {padding-block:0}
+}
+@media(max-width:280px){
+  .studio .top {gap:0;padding-inline:0}
+  .studio .top .action-pill button {min-width:36px;width:36px}
+}
+.studio .viewport.paging {touch-action:pan-y}

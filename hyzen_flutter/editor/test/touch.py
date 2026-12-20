@@ -50,6 +50,17 @@ def slide_drag(p):
     t = Touch(p)
     ids = lambda: [s["id"] for s in snap(p)["slides"]]
     start = ids()
+    assert not p.locator(".slide-strip").is_visible()
+    assert not p.locator(".view-bar").is_visible()
+    shot(p,"slides-collapsed")
+    t.slide((248,145),(-130,0))
+    assert p.locator('.slide-thumb[aria-current=true]').get_attribute('data-index')=='1'
+    click(p,"Slide thumbnails")
+    shot(p,"slides-expanded")
+    click(p,"Slide 1")
+    click(p,"Slide thumbnails")
+    assert not p.locator(".slide-strip").is_visible()
+    click(p,"Slide thumbnails")
     thumbs = p.locator(".slide-thumb")
     tab(p, "Slides")
     a = center(thumbs.nth(0))
@@ -73,7 +84,7 @@ def slide_drag(p):
         tab(p, "Slides")
     tool(p, "Thumbnails")
     assert p.locator(".slide-strip").is_visible()
-    assert p.locator(".view-bar").is_visible()
+    assert p.locator(".slide-dots").is_visible()
     shot(p, "compact-slides")
 
 
@@ -158,6 +169,7 @@ def object_motion(p):
     )
     t.slide(start, (-65, -15))
     assert v.evaluate("v=>v.scrollLeft") > pan + 20, (pan, v.evaluate("v=>v.scrollLeft"))
+    if slides: click(p,"Canvas options")
     click(p, "Fit to screen")
     assert obj() == before
     t.slide(center(p.locator(".handle.se")), (18, 15))
@@ -175,6 +187,7 @@ def object_motion(p):
 
 def scrub_zoom(p, template):
     create(p, template)
+    if p.locator(".slide-dots").count(): click(p,"Canvas options")
     label = p.locator(".zoom-label")
     before = label.inner_text()
     x, y = center(label)

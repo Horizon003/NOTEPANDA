@@ -7,7 +7,7 @@ export const clamp = (x, min, max) => Math.min(Math.max(x, min), max)
 export const uid = () => crypto.getRandomValues(new Uint32Array(2)).join('-')
 export const ink = '#242431'
 export const paper = '#ffffff'
-export const fontList = ['Arial', 'Georgia', 'Times New Roman', 'Courier New', 'Outfit', 'Poppins']
+export const fontList = ['Arial', 'Georgia', 'Times New Roman', 'Courier New', 'Outfit', 'Poppins', 'DM Sans', 'Montserrat', 'Open Sans', 'League Spartan', 'Anton', 'Dancing Script', 'Archivo Black', 'Roboto']
 export function wordSize(page) {
   const [w, h] = PAGE_SIZES[page.size]
   return page.landscape ? [h, w] : [w, h]

@@ -30,7 +30,7 @@ def exercise(browser, model, reduce):
               return animate.call(this,frames,timing)
            }
         }""")
-        click(p, "Play slideshow")
+        click(p, "Canvas options"); click(p, "Play slideshow")
         p.wait_for_selector(".playback[open]")
         p.wait_for_timeout(660)
         counter = lambda: p.locator(".play-controls span").inner_text()

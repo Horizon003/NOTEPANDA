@@ -1,9 +1,11 @@
 import { button, el, $$, notice } from './ui.js'
+import { Studio } from './studio.js'
 import { TextTools } from './format.js'
 import { ObjectTools } from './objects.js'
 import { LayoutTools } from './layout.js'
 
 const sections = {
+  templates: ['Templates','design'], elements: ['Elements','elements'], lettering: ['Text','textBox'], photos: ['Photos','images'],
   format: ['Format', 'format'],
   paragraph: ['Paragraph', 'align'],
   edit: ['Text', 'text'],
@@ -29,6 +31,7 @@ export class Toolbar {
   constructor(s, parent) {
     this.s = s
     this.text = new TextTools(this)
+    this.studio = new Studio(this)
     this.layout = new LayoutTools(this)
     this.objects = new ObjectTools(this)
     this.root = el('section', 'footer', parent)
@@ -40,6 +43,8 @@ export class Toolbar {
     this.controls = el('div', 'context-tools', this.panel)
     this.controls.setAttribute('role', 'toolbar')
     this.panel.append(button('Close tools', () => this.show(''), 'close', 'hide-tools'))
+    this.finish = button('Finish selection', () => { this.s.setMove(false); this.s.select([]); this.show('') }, 'check','finish')
+    this.panel.append(this.finish)
     this.dock = el('nav', 'editor-dock', this.root)
     this.dock.setAttribute('aria-label', 'Editing categories')
     this.tabs = el('div', 'categories', this.dock)
@@ -50,7 +55,7 @@ export class Toolbar {
       'category move-tab',
       true,
     )
-    this.dock.append(this.moveButton)
+    this.moveButton.lastElementChild.classList.add('category-label')
     this.watch = []
   }
   categories() {
@@ -75,7 +80,7 @@ export class Toolbar {
         'page',
       ]
     }
-    return ['slides', 'insert', 'design', 'arrange']
+    return ['templates', 'elements', 'lettering', 'photos', 'slides', 'insert', 'design', 'arrange']
   }
   selectionChanged() {
     if (this.s.move) this.open = 'move'
@@ -85,6 +90,10 @@ export class Toolbar {
     this.refresh()
   }
   show(key) {
+    if (['templates','elements','lettering','photos'].includes(key)) {
+      if (this.s.move) this.s.setMove(false)
+      return this.studio[key]()
+    }
     const s = this.s
     if (key === 'move') s.setMove(true)
     else if (s.move) s.setMove(false)
@@ -120,6 +129,8 @@ export class Toolbar {
         b.lastElementChild.classList.add('category-label')
         this.tabs.append(b)
       }
+      this.tabs.append(this.moveButton)
+      this.tabs.scrollLeft = 0
     }
     const key = this.open
     for (const b of $$('.category', this.tabs)) {
@@ -130,13 +141,25 @@ export class Toolbar {
     }
     this.moveButton.classList.toggle('active', key === 'move')
     this.moveButton.setAttribute('aria-pressed', String(key === 'move'))
+    this.finish.hidden = !s.selected.length
+    this.panel.classList.toggle('selected-tools',!!s.selected.length)
     this.panel.hidden = !key
+    // The same rail changes contents on selection. Keep one scroll owner,
+    // including Move, so short screens have the full canvas height.
+    const single = !!key && (!!s.selected.length || !s.word)
+    this.dock.classList.toggle('contextual',single)
+    if(single){
+      if(this.panel.parentElement!==this.dock)this.dock.prepend(this.panel)
+    }else{
+      if(this.panel.parentElement!==this.root)this.root.prepend(this.panel)
+      if(this.tabs.parentElement!==this.dock)this.dock.append(this.tabs)
+    }
     this.watch = []
     const prev = key === this.last ? this.controls.scrollLeft : 0
     this.last = key
     this.controls.replaceChildren()
     if (!key) return
-    const category = this.tabs.querySelector('.active')
+    const category = !single && this.tabs.querySelector('.active')
     if (category) {
       const bringIntoView = () => {
         if (!category.isConnected || !category.classList.contains('active')) return
@@ -213,6 +236,10 @@ export class Toolbar {
       case 'design':
         this.layout.design(add)
         break
+    }
+    if(single){
+      this.controls.append(this.tabs)
+      this.tabs.scrollLeft = 0
     }
     this.controls.scrollLeft = prev
     this.sync()

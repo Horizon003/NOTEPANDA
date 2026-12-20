@@ -107,21 +107,8 @@ export class LayoutTools {
   slides(add) {
     const s = this.s
     add('Add slide', () => this.layout(false), 'addPage')
-    if (s.compact.matches)
-      add(
-        'Thumbnails',
-        () => {
-          s.strip.classList.toggle('expanded')
-          if (s.strip.classList.contains('expanded')) {
-            s.toolbar.show('')
-            s.strip
-              .querySelector('[aria-current=true]')
-              ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-          }
-        },
-        'layout',
-        { active: () => s.strip.classList.contains('expanded') },
-      )
+    add('Thumbnails',()=>s.toggleThumbnails(!s.strip.classList.contains('expanded')),
+      'layout',{active:()=>s.strip.classList.contains('expanded')})
     add(
       'Duplicate',
       () =>

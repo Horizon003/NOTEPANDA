@@ -108,7 +108,7 @@ export class TextTools {
     const toggle = (name, mark, command, letter) =>
       add(name, () => this.run((c) => c[command]()), '', { active: active(mark), letter })
     if (this.s.word && !this.s.object) add('Styles', () => this.style(), 'style')
-    add('Font', () => this.font(), 'text')
+    add('Font', () => this.font(), 'typeface')
     add('Font size', () => this.size(), '', {
       letter: () => Math.round(this.fontSize * 0.75 * 2) / 2 + ' pt',
     })

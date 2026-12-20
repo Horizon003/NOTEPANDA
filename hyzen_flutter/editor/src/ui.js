@@ -23,6 +23,14 @@ export const esc = (value) =>
   )
 // 24-unit pen shared with the Flutter navigation and Workspace controls.
 const strokes = {
+  typeface: 'M5 20h5M7 20l4-16h9l-1 4M9 12h7M4 4h7',
+  typeSize: 'M2 8V5h13v3M8.5 5v14M5 19h7M16 8l3-3 3 3M19 5v14M16 16l3 3 3-3',
+  positionBox: 'M3 3v18M21 3v18M6 8h12v8H6ZM12 3v2M12 19v2',
+  corner: 'M3 20V12a9 9 0 0 1 9-9h8M3 5V3h2M17 16h4v4h-4ZM3 16h4v4H3ZM17 3h4v4h-4Z',
+  elements: 'M3 3h7v7H3ZM14 6.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M6.5 14l4 7h-8ZM14 17.5l3.5-3.5 3.5 3.5-3.5 3.5Z',
+  textBox: 'M3 6v12h18V6ZM9 10V9h6v1M12 9v6M10 15h4M3 4v4M21 4v4M3 16v4M21 16v4',
+  sliders: 'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8ZM14 10h4v4h-4ZM6 16h4v4H6Z',
+  tickColor: 'M6 16l6-13 6 13M8 12h8M3 21h18',
   share:
     'M8 11 16 6M8 13 16 18M2 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
@@ -141,6 +149,7 @@ export function dialog(title, build, { dismiss = true, wide = false } = {}) {
     if (sheet.open) sheet.close()
     sheet.replaceChildren()
     sheet.classList.toggle('wide', wide)
+    sheet.classList.remove('inspector')
     const header = el('div', 'sheet-head', sheet)
     el('h2', '', header, title).id = 'sheetTitle'
     const content = el('div', 'sheet-body', sheet)
@@ -234,7 +243,10 @@ export function swatches(value, change) {
     '#f7d564',
     '#f7ebaa',
     '#eae4ff',
-    '#ffffff',
+    '#ffffff', '#000000', '#545454', '#737373', '#a6a6a6', '#d9d9d9',
+    '#ff3131', '#ff5757', '#ff66c4', '#cb6ce6', '#8c52ff', '#5e17eb',
+    '#0097b2', '#0cc0df', '#5ce1e6', '#38b6ff', '#5271ff', '#004aad',
+    '#00bf63', '#7ed957', '#c1ff72', '#ffde59', '#ffbd59', '#ff914d',
   ]) {
     const b = button(color, () => change(color), '', 'swatch')
     b.style.setProperty('--swatch', color)

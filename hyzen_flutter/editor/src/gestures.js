@@ -63,7 +63,7 @@ export class CanvasGestures {
           },
           'group',
         ),
-        button('Show layers', () => session.toolbar.objects.layerPicker(), 'layers'),
+        button('Delete selection', () => session.deleteSelection(), 'delete'),
         button('More actions', () => session.toolbar.show('arrange'), 'more'),
         button('Deselect', () => session.select([]), 'check'),
       )
@@ -464,7 +464,7 @@ export class CanvasGestures {
         item.w = orig.w * fx
         item.h = orig.h * fy
         if(orig.fontSize&&(a.items.length>1||(x&&y&&item.type==='text'))){
-          item.fontSize=clamp(orig.fontSize*fx,6,250)
+          item.fontSize=clamp(orig.fontSize*fx,6,400)
           a.nodes[i].style.fontSize=item.fontSize+'px'
         }
       }
@@ -523,6 +523,14 @@ export class CanvasGestures {
         } else this.lastImage = { id: s.object.id, time: now }
       }
       return
+    }
+    if(tap && !tap.object && !cancel && tap.id===e.pointerId && !this.pinch &&
+        !s.word && s.fit && !s.move && !s.multi && !s.selected.length){
+      const dx=e.clientX-tap.x, dy=e.clientY-tap.y
+      if(Math.abs(dx)>Math.max(45,Math.abs(dy)*1.6)){
+        s.selectSlide(s.slideIndex+(dx<0?1:-1))
+        return
+      }
     }
     if (
       !tap ||

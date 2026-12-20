@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     assert not p.errors,p.errors
     p.close()
     p=start(browser,'slides',size=(360,800),data=json.dumps(model),reduce=True)
-    click(p,'Play slideshow')
+    click(p,'Canvas options'); click(p,'Play slideshow')
     click(p,'Next')
     assert p.locator('.play-content .object').first.evaluate("e=>!e.getAnimations().length&&e.style.visibility!=='hidden'")
     click(p,'Close slideshow')

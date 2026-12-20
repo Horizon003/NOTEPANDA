@@ -26,7 +26,7 @@ def inspect(p, canvas=True):
       const issues=[]
       const viewport=document.querySelector('.viewport')
       const head=document.querySelector('.top'),footer=document.querySelector('.footer')
-      for(const n of document.querySelectorAll('.top,.top>button,.editor-dock,.view-bar,.footer,.context,.move-tab,.preview-actions,.blank-button,.gallery-grid,.gallery-grid button')){
+      for(const n of document.querySelectorAll('.top,.top>button,.editor-dock,.view-bar,.footer,.context,.preview-actions,.blank-button,.gallery-grid,.gallery-grid button')){
         if(!visible(n))continue
         const r=rect(n)
         if(r.right>innerWidth+1||r.left < -1)issues.push([n.className,'horizontal',r.x,r.width])
@@ -38,10 +38,20 @@ def inspect(p, canvas=True):
         if(r.width<47.8||r.height<47.8)issues.push([n.className,n.ariaLabel,'touch',r.width,r.height])
       }
       if(canvas){
+        const move=document.querySelector('.move-tab')
+        const scroller=move.closest('.context-tools')||move.closest('.categories')
+        if(!scroller||getComputedStyle(scroller).overflowX!=='auto'||!move.closest('.categories'))
+          issues.push(['Move outside scrolling controls'])
+        else{
+          const previous=scroller.scrollLeft
+          scroller.scrollLeft+=rect(move).right-rect(scroller).right
+          if(rect(move).right>rect(scroller).right+1||rect(move).left<rect(scroller).left-1)issues.push(['Move unreachable'])
+          scroller.scrollLeft=previous
+        }
         const v=rect(viewport)
         if(v.height<62||v.width<144)issues.push(['viewport',v.width,v.height])
         if(v.top<rect(head).bottom-1||v.bottom>rect(footer).top+1)issues.push(['canvas occluded'])
-        for(const sel of ['.move-tab','.top .export','.top .editor-title','.view-bar','.editor-dock','.viewport']){
+        for(const sel of ['.move-tab','.top .export','.top .editor-title',document.querySelector('.slide-dots')?'.slide-dots':'.view-bar','.editor-dock','.viewport']){
           if(!visible(document.querySelector(sel)))issues.push([sel,'unavailable'])
         }
       }

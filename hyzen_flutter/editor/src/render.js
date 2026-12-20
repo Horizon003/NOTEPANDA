@@ -1,3 +1,4 @@
+import {polygon} from './polygon.js'
 import { spanGrid, fractions } from './table-spans.js'
 import { $, el, esc } from './ui.js'
 import { richHTML, hydrateImages } from './rich.js'
@@ -56,7 +57,7 @@ export function drawObject(o, assets, offset = 0) {
         const point = el('div', 'arrowhead', node)
         point.style.borderLeftColor = o.fill
       }
-    } else if (['star', 'diamond', 'heart'].includes(o.style)) {
+    } else if (['star', 'diamond', 'heart','polygon'].includes(o.style)) {
       const paths = {
         star: 'M50 3 62 36 98 37 70 59 79 95 50 75 20 95 30 59 2 37 38 36Z',
         heart: 'M50 94 12 55 C-15 23 19 -10 50 18 C81 -10 115 23 88 55Z',
@@ -68,7 +69,9 @@ export function drawObject(o, assets, offset = 0) {
       svg.setAttribute('preserveAspectRatio', 'none')
       svg.setAttribute('width', '100%')
       svg.setAttribute('height', '100%')
-      p.setAttribute('d', paths[o.style])
+      p.setAttribute('d', o.style==='polygon'
+        ? polygon(o).map(([a,b,c],i)=>(i?'L':'M')+a+' Q'+b+' '+c).join(' ')+'Z'
+        : paths[o.style])
       p.setAttribute('fill', o.fill)
       p.setAttribute('stroke', o.stroke)
       p.setAttribute('stroke-width', (o.strokeWidth * 100) / o.w)

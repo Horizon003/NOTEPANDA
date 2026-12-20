@@ -24,7 +24,7 @@ def action(p, selector):
 
 
 def tab(p, name):
-    action(p, '.editor-dock button[aria-label="' + name + '"]')
+    action(p, '.editor-dock .category[aria-label="' + name + '"]')
 
 
 def tool(p, name):
@@ -387,7 +387,7 @@ def slide_management_case(p):
     assert snap(p)["slides"][2]["notes"] == "Ask the class about daylight."
     tool(p, "Transition")
     choose(p, "Push")
-    click(p, "Play slideshow")
+    click(p, "Canvas options"); click(p, "Play slideshow")
     p.wait_for_selector(".playback")
     click(p, "Next")
     assert p.locator(".play-controls span").inner_text() == "4 / 11"
@@ -429,6 +429,7 @@ def slide_management_case(p):
     original = snap(p)
     q = start(p.context.browser, "slides", data=json.dumps(original), dark=True)
     try:
+        click(q,"Slide thumbnails")
         q.wait_for_selector(".slide-thumb")
         assert q.locator(".slide-thumb").count() == 12
         assert "The quiet library" in q.locator(".scene").inner_text()
