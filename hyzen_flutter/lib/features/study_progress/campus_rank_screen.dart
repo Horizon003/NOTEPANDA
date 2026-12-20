@@ -521,6 +521,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
               const SizedBox(height: 16),
               SegmentedButton<String>(
                 segments: const [
+                  ButtonSegment(value: 'day', label: Text('Day')),
                   ButtonSegment(value: 'week', label: Text('Week')),
                   ButtonSegment(value: 'month', label: Text('Month')),
                   ButtonSegment(value: 'semester', label: Text('All time')),
@@ -710,7 +711,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                   title: const Text('How your score grows'),
                   children: const [
                     Text(
-                      'All-time account points include daily claims, badges and confirmed study time. Weekly and monthly ranks use focused minutes and study bonuses, with a limit of 360 minutes a day. Older servers use study scoring for all periods. Only public profiles appear.',
+                      'All-time account points include daily claims, badges and confirmed study time. Daily, weekly and monthly ranks use focused minutes and study bonuses, with a limit of 360 minutes a day. Older servers use study scoring for all periods. Only public profiles appear.',
                     ),
                   ],
                 ),

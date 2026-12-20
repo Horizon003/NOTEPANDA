@@ -79,9 +79,13 @@
       let minutes = dayMinutes(newDay)-dayMinutes(oldDay);
       let week = int((pulse.creditDay + 3) / 7);
       let month = studyMonth(pulse.creditDay);
-      return b.keys().hasOnly(['rankScope','academicYear','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
+      return b.keys().hasOnly(['rankScope','academicYear','dayKey','dayPoints','dayMinutes','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
         && rankEligible(memberData(uid)) && y == 0 && pulse.creditYear == 0 && pulse.version == oldPulse.version+1
         && b.get('rankScope','overall') == 'overall' && b.academicYear == 0 && b.sourceVersion == pulse.version && b.sourceVersion > prior.sourceVersion
+        && (!b.keys().hasAny(['dayKey','dayPoints','dayMinutes']) ||
+          (b.dayKey == pulse.creditDay
+          && b.dayPoints == (prior.get('dayKey',-1) == pulse.creditDay ? prior.dayPoints : 0)+points
+          && b.dayMinutes == (prior.get('dayKey',-1) == pulse.creditDay ? prior.dayMinutes : 0)+minutes))
         && b.weekKey == week && b.monthKey == month
         && b.weekPoints == (prior.weekKey == week ? prior.weekPoints : 0)+points
         && b.weekMinutes == (prior.weekKey == week ? prior.weekMinutes : 0)+minutes
@@ -100,8 +104,11 @@
       let m = getAfter(memberPath(uid)).data;
       let path = rankPath(uid,m.get('academicYear',0));
       let ledger = existsAfter(path) ? getAfter(path).data : emptyRank(0);
-      return rankEligible(m) && b.keys().hasOnly(['uid','alias','optOut','rankScope','academicYear','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
+      return rankEligible(m) && b.keys().hasOnly(['uid','alias','optOut','rankScope','academicYear','dayKey','dayPoints','dayMinutes','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
         && b.uid == uid && b.alias == m.get('alias','Student') && b.rankScope == 'overall' && b.academicYear == 0 && b.optOut == false
+        && b.get('dayKey',-1) == ledger.get('dayKey',-1)
+        && b.get('dayPoints',0) == ledger.get('dayPoints',0)
+        && b.get('dayMinutes',0) == ledger.get('dayMinutes',0)
         && b.academicYear == ledger.academicYear && b.weekKey == ledger.weekKey && b.weekPoints == ledger.weekPoints && b.weekMinutes == ledger.weekMinutes
         && b.monthKey == ledger.monthKey && b.monthPoints == ledger.monthPoints && b.monthMinutes == ledger.monthMinutes
         && b.totalPoints is int

@@ -275,6 +275,10 @@ void main() {
                     .get())
                 .data()!;
         expect(ledger['sourceVersion'], greaterThan(0));
+        expect(ledger['dayKey'], isA<int>());
+        final dailyBoard = await store.call('readCampusBoard', {'period': 'day'});
+        expect(dailyBoard['status'], 'ready');
+        expect(dailyBoard['generation'], 'overall:day:${ledger['dayKey']}');
         expect(
           (await FirebaseFirestore.instance
                   .doc('professionalRanks/${user.uid}')

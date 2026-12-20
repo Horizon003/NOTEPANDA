@@ -82,7 +82,7 @@ exports.refreshCampusRanks=onSchedule({schedule:'every 15 minutes',region:'us-ce
   if(!campuses.has(group))campuses.set(group,[]);
   campuses.get(group).push({uid:doc.id,alias:m.alias||'Student',academicYear:0,days,today});
  }
- for(const [campus,members]of campuses)for(const period of ['week','month','semester']){
+ for(const [campus,members]of campuses)for(const period of ['day','week','month','semester']){
   const ref=db.collection('campusLeaderboards').doc(campus).collection('periods').doc(period);
   const generation=randomUUID(),rows=rank(members.map(({days,today,...m})=>({...m,...score(days,period,today)}))).filter(r=>r.verifiedMinutes>0);
   // Re-rank after filtering zero-minute accounts.
@@ -94,7 +94,7 @@ exports.refreshCampusRanks=onSchedule({schedule:'every 15 minutes',region:'us-ce
 
 exports.readCampusBoard=onCall(options,async request=>{
  const uid=uidOf(request),period=request.data?.period;
- if(!['week','month','semester'].includes(period))throw new HttpsError('invalid-argument','Invalid period.');
+ if(!['day','week','month','semester'].includes(period))throw new HttpsError('invalid-argument','Invalid period.');
  const membership=(await memberRef(uid).get()).data();
  if(!eligible(membership))return {status:'Choose a display name and ranking visibility first.',entries:[],mine:null};
  const ref=db.collection('campusLeaderboards').doc('overall').collection('periods').doc(period),meta=(await ref.get()).data();

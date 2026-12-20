@@ -64,7 +64,7 @@ test('overall rank credit is available without a professional-year verification 
   await setDoc(doc(c.firestore(),`studyUsers/${uid}/state/activity`),old);
   await setDoc(doc(c.firestore(),`studyUsers/${uid}/verifiedDays/0_${d}`),{day:d,academicYear:0,totalMs:45000,completed:0,bonus:0,lastVersion:1});
  });
- const dt=new Date(d*86400000),stats={rankScope:'overall',academicYear:0,weekKey:Math.floor((d+3)/7),weekPoints:1,weekMinutes:1,monthKey:dt.getUTCFullYear()*12+dt.getUTCMonth()+1,monthPoints:1,monthMinutes:1,totalPoints:1,totalMinutes:1,sourceVersion:2};
+ const dt=new Date(d*86400000),stats={rankScope:'overall',academicYear:0,dayKey:d,dayPoints:1,dayMinutes:1,weekKey:Math.floor((d+3)/7),weekPoints:1,weekMinutes:1,monthKey:dt.getUTCFullYear()*12+dt.getUTCMonth()+1,monthPoints:1,monthMinutes:1,totalPoints:1,totalMinutes:1,sourceVersion:2};
  const batch=writeBatch(client);
  batch.set(doc(client,`studyUsers/${uid}/state/activity`),{...old,version:2,at:serverTimestamp(),previousAt:at,totalMs:60000,sessionMs:60000,deltaMs:15000});
  batch.set(doc(client,`studyUsers/${uid}/verifiedDays/0_${d}`),{day:d,academicYear:0,totalMs:60000,completed:0,bonus:0,lastVersion:2});
@@ -72,6 +72,7 @@ test('overall rank credit is available without a professional-year verification 
  batch.set(doc(client,`professionalRanks/${uid}`),{...stats,uid,alias:'Reader',optOut:false,rankScope:'overall'});
  await assertSucceeds(batch.commit());
  await assertFails(updateDoc(doc(client,`professionalRanks/${uid}`),{totalPoints:9999}));
+ await assertFails(updateDoc(doc(client,`professionalRanks/${uid}`),{dayPoints:9999}));
  await assertFails(updateDoc(doc(client,`campusMemberships/${uid}`),{firebaseRankConsent:false}));
  const board=query(collection(client,'professionalRanks'),where('rankScope','==','overall'),where('optOut','==',false));
  const rows=await assertSucceeds(getDocs(board));assert.equal(rows.size,1);

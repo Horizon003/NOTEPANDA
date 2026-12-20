@@ -36,6 +36,7 @@ function unionSeconds(intervals) {
 }
 function periodStart(period, today) {
   const date = new Date(today + 'T00:00:00Z');
+  if (period === 'day') return today;
   if (period === 'week') date.setUTCDate(date.getUTCDate() - (date.getUTCDay()+6)%7);
   else if (period === 'month') date.setUTCDate(1);
   else if (period === 'semester') { return '2000-01-01'; }

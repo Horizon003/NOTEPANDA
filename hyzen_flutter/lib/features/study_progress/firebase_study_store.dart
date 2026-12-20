@@ -133,9 +133,7 @@ class FirebaseStudyStore {
             if (prefix != 'total') {
               query = query.where(
                 '${prefix}Key',
-                isEqualTo: prefix == 'week'
-                    ? weekForDay(day)
-                    : monthForDay(day),
+                isEqualTo: _periodKey(period, day),
               );
             }
             rankSubscription = query
@@ -364,155 +362,193 @@ class FirebaseStudyStore {
     return rewardState();
   }
 
+  int _periodKey(String period, int day) => switch (period) {
+    'day' => day,
+    'week' => weekForDay(day),
+    'month' => monthForDay(day),
+    _ => 0,
+  };
+
+  bool _dailyLedgerAvailable = true;
+
   Future<void> _advance(String session, String action) async {
-    final ref = _state.doc('activity');
-    await _rankWrite((tx, account) async {
-      final old = (await tx.get(ref)).data();
-      final member = (await tx.get(_member)).data();
-      if (old == null) {
-        if (action != 'start') return;
-        tx.set(ref, {
-          'version': 1,
-          'session': session,
-          'active': true,
-          'closed': false,
-          'at': FieldValue.serverTimestamp(),
-          'previousAt': FieldValue.serverTimestamp(),
-          'previousActive': false,
-          'previousSession': session,
-          'totalMs': 0,
-          'sessionMs': 0,
-          'deltaMs': 0,
-          'creditDay': 0,
-          'creditYear': 0,
-          'completion': 0,
-          'academicYear': 0,
-          'rankScope': 'overall',
-        });
+    if (_dailyLedgerAvailable) {
+      try {
+        await db.runTransaction<void>(
+          (tx) => _writePulse(tx, session, action, !_legacyRanks, true),
+        );
         return;
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied') rethrow;
       }
-      if (action != 'start' && old['session'] != session) {
-        throw StateError('Start this file session first.');
-      }
-      if (old['active'] == true &&
-          old['session'] != session &&
-          _now.difference((old['at'] as Timestamp).toDate()).inSeconds < 30) {
-        throw StateError('Another device is already studying.');
-      }
-      if (old['closed'] == true && action != 'start') return;
-      final at = old['at'] as Timestamp,
-          previous = old['previousAt'] as Timestamp;
-      final gap = at.millisecondsSinceEpoch - previous.millisecondsSinceEpoch;
-      final day = epochDay(at.toDate()), creditYear = 0;
-      final delta =
-          old['previousActive'] == true &&
-              old['previousSession'] == old['session'] &&
-              gap >= 0 &&
-              gap <= 30000 &&
-              day == epochDay(previous.toDate())
-          ? gap
-          : 0;
-      final sessionMs = old['session'] == session
-          ? number(old['sessionMs']) + delta
-          : 0;
-      final completion =
-          action == 'stop' && old['closed'] != true && sessionMs >= 600000
-          ? 1
-          : 0;
-      final version = number(old['version']) + 1;
-      Map<String, dynamic>? dayRecord, yesterday, rank;
-      final ledger = _state.doc('rank_overall');
-      if (delta > 0 || completion > 0) {
-        dayRecord = (await tx.get(_day(creditYear, day))).data();
-        yesterday = (await tx.get(_day(creditYear, day - 1))).data();
-        if (eligible(member)) {
-          rank = (await tx.get(ledger)).data();
-        }
-      }
-      final next = {
-        'version': version,
+    }
+    // Installations may still use the previous rules while a release rolls out.
+    await _rankWrite(
+      (tx, account) => _writePulse(tx, session, action, account, false),
+    );
+    _dailyLedgerAvailable = false;
+  }
+
+  Future<void> _writePulse(
+    Transaction tx,
+    String session,
+    String action,
+    bool account,
+    bool daily,
+  ) async {
+    final ref = _state.doc('activity');
+    final old = (await tx.get(ref)).data();
+    final member = (await tx.get(_member)).data();
+    if (old == null) {
+      if (action != 'start') return;
+      tx.set(ref, {
+        'version': 1,
         'session': session,
-        'active': action == 'start' || action == 'heartbeat',
-        'closed': action == 'stop',
+        'active': true,
+        'closed': false,
         'at': FieldValue.serverTimestamp(),
-        'previousAt': at,
-        'previousActive': old['active'] == true,
-        'previousSession': old['session'],
-        'totalMs': number(old['totalMs']) + delta,
-        'sessionMs': sessionMs,
-        'deltaMs': delta,
-        'creditDay': day,
-        'creditYear': creditYear,
-        'completion': completion,
+        'previousAt': FieldValue.serverTimestamp(),
+        'previousActive': false,
+        'previousSession': session,
+        'totalMs': 0,
+        'sessionMs': 0,
+        'deltaMs': 0,
+        'creditDay': 0,
+        'creditYear': 0,
+        'completion': 0,
         'academicYear': 0,
         'rankScope': 'overall',
-      };
-      final score = account && eligible(member) && (delta > 0 || completion > 0)
-          ? await _accountPoints(tx, milliseconds: number(next['totalMs']))
-          : null;
-      tx.set(ref, next);
-      if (delta == 0 && completion == 0) return;
-      final beforeMs = number(dayRecord?['totalMs']),
-          afterMs = beforeMs + delta;
-      final beforeSessions = number(dayRecord?['completed']),
-          afterSessions = beforeSessions + completion;
-      final beforeBonus = number(dayRecord?['bonus']);
-      final afterBonus =
-          afterMs >= 900000 && number(yesterday?['totalMs']) >= 900000
-          ? 5
-          : beforeBonus;
-      final oldMinutes = math.min(360, beforeMs ~/ 60000),
-          newMinutes = math.min(360, afterMs ~/ 60000);
-      final points =
+      });
+      return;
+    }
+    if (action != 'start' && old['session'] != session) {
+      throw StateError('Start this file session first.');
+    }
+    if (old['active'] == true &&
+        old['session'] != session &&
+        _now.difference((old['at'] as Timestamp).toDate()).inSeconds < 30) {
+      throw StateError('Another device is already studying.');
+    }
+    if (old['closed'] == true && action != 'start') return;
+    final at = old['at'] as Timestamp,
+        previous = old['previousAt'] as Timestamp;
+    final gap = at.millisecondsSinceEpoch - previous.millisecondsSinceEpoch;
+    final day = epochDay(at.toDate()), creditYear = 0;
+    final delta =
+        old['previousActive'] == true &&
+            old['previousSession'] == old['session'] &&
+            gap >= 0 &&
+            gap <= 30000 &&
+            day == epochDay(previous.toDate())
+        ? gap
+        : 0;
+    final sessionMs = old['session'] == session
+        ? number(old['sessionMs']) + delta
+        : 0;
+    final completion =
+        action == 'stop' && old['closed'] != true && sessionMs >= 600000
+        ? 1
+        : 0;
+    final version = number(old['version']) + 1;
+    Map<String, dynamic>? dayRecord, yesterday, rank;
+    final ledger = _state.doc('rank_overall');
+    if (delta > 0 || completion > 0) {
+      dayRecord = (await tx.get(_day(creditYear, day))).data();
+      yesterday = (await tx.get(_day(creditYear, day - 1))).data();
+      if (eligible(member)) {
+        rank = (await tx.get(ledger)).data();
+      }
+    }
+    final next = {
+      'version': version,
+      'session': session,
+      'active': action == 'start' || action == 'heartbeat',
+      'closed': action == 'stop',
+      'at': FieldValue.serverTimestamp(),
+      'previousAt': at,
+      'previousActive': old['active'] == true,
+      'previousSession': old['session'],
+      'totalMs': number(old['totalMs']) + delta,
+      'sessionMs': sessionMs,
+      'deltaMs': delta,
+      'creditDay': day,
+      'creditYear': creditYear,
+      'completion': completion,
+      'academicYear': 0,
+      'rankScope': 'overall',
+    };
+    final score = account && eligible(member) && (delta > 0 || completion > 0)
+        ? await _accountPoints(tx, milliseconds: number(next['totalMs']))
+        : null;
+    tx.set(ref, next);
+    if (delta == 0 && completion == 0) return;
+    final beforeMs = number(dayRecord?['totalMs']), afterMs = beforeMs + delta;
+    final beforeSessions = number(dayRecord?['completed']),
+        afterSessions = beforeSessions + completion;
+    final beforeBonus = number(dayRecord?['bonus']);
+    final afterBonus =
+        afterMs >= 900000 && number(yesterday?['totalMs']) >= 900000
+        ? 5
+        : beforeBonus;
+    final oldMinutes = math.min(360, beforeMs ~/ 60000),
+        newMinutes = math.min(360, afterMs ~/ 60000);
+    final points =
+        newMinutes -
+        oldMinutes +
+        2 * (math.min(5, afterSessions) - math.min(5, beforeSessions)) +
+        afterBonus -
+        beforeBonus;
+    tx.set(_day(creditYear, day), {
+      'day': day,
+      'academicYear': creditYear,
+      'totalMs': afterMs,
+      'completed': afterSessions,
+      'bonus': afterBonus,
+      'lastVersion': version,
+    });
+    if (!eligible(member)) return;
+    final prior = rank ?? _emptyRank(0),
+        week = weekForDay(day),
+        month = monthForDay(day);
+    final stats = {
+      'academicYear': 0,
+      'rankScope': 'overall',
+      if (daily) 'dayKey': day,
+      if (daily)
+        'dayPoints':
+            (prior['dayKey'] == day ? number(prior['dayPoints']) : 0) + points,
+      if (daily)
+        'dayMinutes':
+            (prior['dayKey'] == day ? number(prior['dayMinutes']) : 0) +
+            newMinutes -
+            oldMinutes,
+      'weekKey': week,
+      'weekPoints':
+          (prior['weekKey'] == week ? number(prior['weekPoints']) : 0) + points,
+      'weekMinutes':
+          (prior['weekKey'] == week ? number(prior['weekMinutes']) : 0) +
           newMinutes -
-          oldMinutes +
-          2 * (math.min(5, afterSessions) - math.min(5, beforeSessions)) +
-          afterBonus -
-          beforeBonus;
-      tx.set(_day(creditYear, day), {
-        'day': day,
-        'academicYear': creditYear,
-        'totalMs': afterMs,
-        'completed': afterSessions,
-        'bonus': afterBonus,
-        'lastVersion': version,
-      });
-      if (!eligible(member)) return;
-      final prior = rank ?? _emptyRank(0),
-          week = weekForDay(day),
-          month = monthForDay(day);
-      final stats = {
-        'academicYear': 0,
-        'rankScope': 'overall',
-        'weekKey': week,
-        'weekPoints':
-            (prior['weekKey'] == week ? number(prior['weekPoints']) : 0) +
-            points,
-        'weekMinutes':
-            (prior['weekKey'] == week ? number(prior['weekMinutes']) : 0) +
-            newMinutes -
-            oldMinutes,
-        'monthKey': month,
-        'monthPoints':
-            (prior['monthKey'] == month ? number(prior['monthPoints']) : 0) +
-            points,
-        'monthMinutes':
-            (prior['monthKey'] == month ? number(prior['monthMinutes']) : 0) +
-            newMinutes -
-            oldMinutes,
-        'totalPoints': number(prior['totalPoints']) + points,
-        'totalMinutes': number(prior['totalMinutes']) + newMinutes - oldMinutes,
-        'sourceVersion': version,
-      };
-      tx.set(ledger, stats);
-      tx.set(_public, {
-        ...stats,
-        if (score != null) 'totalPoints': score,
-        'uid': uid,
-        'alias': member?['alias'] ?? 'Student',
-        'optOut': false,
-        'rankScope': 'overall',
-      });
+          oldMinutes,
+      'monthKey': month,
+      'monthPoints':
+          (prior['monthKey'] == month ? number(prior['monthPoints']) : 0) +
+          points,
+      'monthMinutes':
+          (prior['monthKey'] == month ? number(prior['monthMinutes']) : 0) +
+          newMinutes -
+          oldMinutes,
+      'totalPoints': number(prior['totalPoints']) + points,
+      'totalMinutes': number(prior['totalMinutes']) + newMinutes - oldMinutes,
+      'sourceVersion': version,
+    };
+    tx.set(ledger, stats);
+    tx.set(_public, {
+      ...stats,
+      if (score != null) 'totalPoints': score,
+      'uid': uid,
+      'alias': member?['alias'] ?? 'Student',
+      'optOut': false,
+      'rankScope': 'overall',
     });
   }
 
@@ -621,17 +657,12 @@ class FirebaseStudyStore {
     }
     await _ensureProjection();
     final period = input['period'];
-    if (!['week', 'month', 'semester'].contains(period)) {
+    if (!['day', 'week', 'month', 'semester'].contains(period)) {
       throw StateError('Invalid ranking period.');
     }
-    const year = 0;
     final day = epochDay(_now),
         prefix = period == 'semester' ? 'total' : period;
-    final periodKey = period == 'week'
-        ? weekForDay(day)
-        : period == 'month'
-        ? monthForDay(day)
-        : year;
+    final periodKey = _periodKey(period as String, day);
     final generation = 'overall:$period:$periodKey';
     if (input['generation'] != null && input['generation'] != generation) {
       return {'status': 'refresh', 'entries': [], 'mine': null};
@@ -719,7 +750,7 @@ class FirebaseStudyStore {
       'accountTotals': period == 'semester' && !_legacyRanks,
       'status': 'ready',
       'statusCode': 'ready',
-      'academicYear': year,
+      'academicYear': 0,
       'entries': entries,
       'mine': mine,
       'updatedAt': _now.millisecondsSinceEpoch,

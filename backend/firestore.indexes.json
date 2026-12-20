@@ -6,6 +6,30 @@
       "fields": [
         {"fieldPath": "rankScope", "order": "ASCENDING"},
         {"fieldPath": "optOut", "order": "ASCENDING"},
+        {"fieldPath": "dayKey", "order": "ASCENDING"},
+        {"fieldPath": "dayPoints", "order": "DESCENDING"},
+        {"fieldPath": "dayMinutes", "order": "DESCENDING"},
+        {"fieldPath": "uid", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "professionalRanks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "rankScope", "order": "ASCENDING"},
+        {"fieldPath": "optOut", "order": "ASCENDING"},
+        {"fieldPath": "dayKey", "order": "ASCENDING"},
+        {"fieldPath": "dayPoints", "order": "ASCENDING"},
+        {"fieldPath": "dayMinutes", "order": "ASCENDING"},
+        {"fieldPath": "uid", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "professionalRanks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "rankScope", "order": "ASCENDING"},
+        {"fieldPath": "optOut", "order": "ASCENDING"},
         {"fieldPath": "weekKey", "order": "ASCENDING"},
         {"fieldPath": "weekPoints", "order": "DESCENDING"},
         {"fieldPath": "weekMinutes", "order": "DESCENDING"},

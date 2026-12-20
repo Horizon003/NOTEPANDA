@@ -21,6 +21,7 @@ test('duplicates, overlaps and out-of-order intervals count once',()=>assert.equ
 test('daily scored minutes and session caps',()=>assert.deepEqual(score({'2026-11-07':{seconds:30000,completed:99}},'week','2026-11-07'),{score:370,verifiedMinutes:360,sessions:5,periodStart:'2026-11-02',policyVersion:2}));
 test('15-minute consecutive-day bonus starts on day two',()=>{
  const days={'2026-11-05':{seconds:900},'2026-11-06':{seconds:899},'2026-11-07':{seconds:900},'2026-11-08':{seconds:900}};
+ assert.equal(score(days,'day','2026-11-08').score,20);
  assert.equal(score(days,'week','2026-11-07').score,44);
  assert.equal(score(days,'week','2026-11-08').score,64);
 });
