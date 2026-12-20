@@ -310,6 +310,8 @@ export class ObjectTools {
         add('Alt text', () => this.alt(), 'text')
       } else if (o.type === 'shape') {
         add('Fill', () => this.fill(), 'palette')
+        if (!s.word && ['rect', 'round', 'ellipse'].includes(o.style))
+          add('Shape style', () => this.shapeStyle(), 'shape')
         if (!['line', 'arrow'].includes(o.style)) add('Border', () => this.border(), 'shape')
         else add('Thickness', () => this.thickness(), 'line')
       } else if (o.type === 'table') {
@@ -482,6 +484,22 @@ export class ObjectTools {
         ...(wasBold === isBold ? {} : { doc: boxWeight(o.doc, isBold) }),
       })
     }
+  }
+  async shapeStyle() {
+    const o = this.o
+    const values = await fields('Shape style', {
+      mode: ['Fill type', o.gradient ? 'Gradient' : 'Solid', ['Solid', 'Gradient']],
+      end: ['End color', o.gradient?.end || o.fill, 'color'],
+      angle: num('Gradient angle', o.gradient?.angle ?? 0, 0, 359),
+      ...(o.style === 'ellipse' ? {} : {
+        radius: num('Corner radius (% of short side)', o.radius ?? (o.style === 'round' ? 16 : 0), 0, 50),
+      }),
+    })
+    if (!values) return
+    this.change({
+      gradient: values.mode === 'Gradient' ? {end: values.end, angle: Number(values.angle)} : null,
+      ...(values.radius === undefined ? {} : {radius: Number(values.radius)}),
+    })
   }
   async border() {
     const o = this.o

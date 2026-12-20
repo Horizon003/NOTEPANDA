@@ -74,10 +74,13 @@ export function drawObject(o, assets, offset = 0) {
       svg.append(p)
       node.append(svg)
     } else {
-      node.style.background = o.fill
+      node.style.background = o.gradient
+        ? `linear-gradient(${o.gradient.angle + 90}deg, ${o.fill}, ${o.gradient.end})`
+        : o.fill
       node.style.border = o.strokeWidth + 'px solid ' + o.stroke
       if (o.style === 'ellipse') node.style.borderRadius = '50%'
-      if (o.style === 'round') node.style.borderRadius = Math.min(o.w, o.h) * 0.16 + 'px'
+      if (o.style === 'round' || o.radius)
+        node.style.borderRadius = Math.min(o.w, o.h) * (o.radius ?? 16) / 100 + 'px'
     }
   } else if (o.type === 'chart') {
     const ceiling = Math.max(1, ...o.values)

@@ -502,6 +502,10 @@ def slide_media_case(p):
     tool(p, "Image")
     p.wait_for_selector(".handle.move")
     tool(p, "Adjust")
+    p.get_by_label("Filter", exact=True).select_option("Warm")
+    p.get_by_label("Blur", exact=True).fill("9")
+    p.get_by_label("Sharpness", exact=True).fill("30")
+    assert p.get_by_label("Filter", exact=True).input_value() == "Custom"
     p.locator("input[aria-label=Brightness]").fill("25")
     choose(p, "Flip horizontal")
     apply(p)

@@ -32,6 +32,18 @@ with sync_playwright() as pw:
     assert snap(p)==before
     click(p,'Redo')
     assert snap(p)==after
+    tool(p, 'Shape style')
+    p.get_by_label('Fill type').select_option('Gradient')
+    p.get_by_label('End color').fill('#472890')
+    p.get_by_label('Corner radius (% of short side)').fill('30')
+    apply(p)
+    assert snap(p)['slides'][0]['objects'][-1]['gradient']['end'] == '#472890'
+    assert 'linear-gradient' in p.locator('.scene .object.shape').first.evaluate('e=>e.style.background')
+    export_file(p, 'Editable PowerPoint (.pptx)', OUTPUT/'shape-style.pptx')
+    with ZipFile(OUTPUT/'shape-style.pptx') as deck:
+        slide = etree.fromstring(deck.read('ppt/slides/slide1.xml'))
+        assert slide.xpath('//*[local-name()="gradFill"]//*[local-name()="srgbClr" and translate(@val,"ABCDEF","abcdef")="472890"]')
+        assert slide.xpath('//*[local-name()="gd" and @fmla="val 30000"]')
     assert not p.errors,p.errors
     print('PASS live color, cancel, slide sample, HEX, RGB, Undo and Redo')
     browser.close()

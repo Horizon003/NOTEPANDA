@@ -223,6 +223,28 @@ async function finishSlide(zip, index, slide, height) {
   const groups = new Map()
   let id = 10000 + nodes.length
   for (const [i, o] of slide.objects.entries()) {
+    if (o.type === 'shape' && (o.gradient || o.radius !== undefined)) {
+      const properties = nodes[i].getElementsByTagNameNS(nsP, 'spPr')[0]
+      if (o.gradient) {
+        const solid = Array.from(properties.children).find(node => node.localName === 'solidFill')
+        const gradient = xmlNode(doc, properties, 'a:gradFill')
+        const stops = xmlNode(doc, gradient, 'a:gsLst')
+        for (const [pos, value] of [[0, o.fill], [100000, o.gradient.end]]) {
+          const stop = xmlNode(doc, stops, 'a:gs', {pos})
+          const color = xmlNode(doc, stop, 'a:srgbClr', {val: hex(value)})
+          xmlNode(doc, color, 'a:alpha', {val: Math.round(o.opacity * 100000)})
+        }
+        xmlNode(doc, gradient, 'a:lin', {ang: Math.round(o.gradient.angle * 60000), scaled: 0})
+        solid.replaceWith(gradient)
+      }
+      if (o.radius !== undefined && o.style !== 'ellipse') {
+        const geometry = properties.getElementsByTagNameNS(nsA, 'prstGeom')[0]
+        geometry.setAttribute('prst', 'roundRect')
+        const adjustments = geometry.getElementsByTagNameNS(nsA, 'avLst')[0]
+        adjustments.replaceChildren()
+        xmlNode(doc, adjustments, 'a:gd', {name: 'adj', fmla: 'val ' + Math.round(o.radius * 1000)})
+      }
+    }
     if (o.type === 'table' && o.merges?.length) {
       const trs = nodes[i].getElementsByTagNameNS(nsA, 'tr')
       spanGrid(o).forEach((row, r) =>

@@ -11,6 +11,8 @@ const controls = [
   'Shadows',
   'Warmth',
   'Tint',
+  'Blur',
+  'Sharpness',
 ]
 function render(source, canvas, settings, limit) {
   const scale = Math.min(1, limit / Math.max(source.naturalWidth, source.naturalHeight))
@@ -19,7 +21,10 @@ function render(source, canvas, settings, limit) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   ctx.translate(settings.horizontal ? w : 0, settings.vertical ? h : 0)
   ctx.scale(settings.horizontal ? -1 : 1, settings.vertical ? -1 : 1)
+  const radius = (settings.Blur || 0) * Math.max(w, h) / 10000
+  if (radius > 0) ctx.filter = 'blur(' + radius + 'px)'
   ctx.drawImage(source, 0, 0, w, h)
+  ctx.filter = 'none'
   const pixels = ctx.getImageData(0, 0, w, h)
   const data = pixels.data
   const [brightness, contrast, saturation, exposure, highlights, shadows, warmth, tint] =
@@ -33,6 +38,20 @@ function render(source, canvas, settings, limit) {
       const channel = luma + (data[i + c] - luma) * (1 + saturation)
       const balance = c === 1 ? -tint * 36 : (c === 0 ? warmth : -warmth) * 42 + tint * 12
       data[i + c] = (channel * factor - 128) * (1 + contrast) + 128 + lift + balance
+    }
+  }
+  if (settings.Sharpness > 0) {
+    const original = data.slice()
+    const strength = settings.Sharpness / 100
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const index = (y * w + x) * 4
+        for (let channel = 0; channel < 3; channel++) {
+          const i = index + channel
+          const average = (original[i-4] + original[i+4] + original[i-w*4] + original[i+w*4]) / 4
+          data[i] = original[i] + strength * (original[i] - average) * 2
+        }
+      }
     }
   }
   ctx.putImageData(pixels, 0, 0)
@@ -62,23 +81,46 @@ export async function adjustImage(s, o) {
       sync()
       flips.append(b)
     }
+    const presets = {
+      Original: {},
+      Monochrome: {Saturation: -100},
+      Warm: {Warmth: 30, Saturation: 8},
+      Cool: {Warmth: -30},
+      Vivid: {Contrast: 14, Saturation: 24},
+    }
+    const filterLabel = el('label', 'adjust-value', body, 'Filter')
+    const filter = el('select', '', filterLabel)
+    filter.setAttribute('aria-label', 'Filter')
+    for (const name of [...Object.keys(presets), 'Custom']) filter.add(new Option(name, name))
+    filter.lastElementChild.disabled = true
+    resetters.push(() => {
+      filter.value = Object.keys(presets).find(name =>
+        controls.every(key => (settings[key] || 0) === (presets[name][key] || 0))) || 'Custom'
+    })
+    filter.onchange = () => {
+      const preset = presets[filter.value]
+      for (const key of controls) settings[key] = preset[key] || 0
+      resetters.forEach(sync => sync())
+      update()
+    }
     for (const key of controls) {
       const label = el('label', 'adjust-value', body, key)
       const output = el('output', '', label)
       const input = el('input', '', label)
       input.type = 'range'
-      input.min = -100
+      input.min = ['Sharpness', 'Blur'].includes(key) ? 0 : -100
       input.max = 100
       input.setAttribute('aria-label', key)
       const sync = () => (output.value = input.value = settings[key] || 0)
       input.oninput = () => {
         settings[key] = input.valueAsNumber
-        sync()
+        resetters.forEach(refresh => refresh())
         update()
       }
       resetters.push(sync)
       sync()
     }
+    resetters.forEach(sync => sync())
     const row = el('div', 'layer-tabs', body)
     row.append(
       button('Reset', () => {
