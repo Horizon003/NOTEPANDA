@@ -40,6 +40,18 @@ class HyzenBrandIcon extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
+      errorBuilder: (context, error, stack) => SizedBox.square(
+        dimension: size,
+        child: ColoredBox(
+          color: const Color(0xffffdc65),
+          child: Icon(
+            Icons.menu_book_rounded,
+            size: size * .6,
+            color: const Color(0xff24211c),
+            semanticLabel: Brand.appName,
+          ),
+        ),
+      ),
       semanticLabel: Brand.appName,
     ),
   );
