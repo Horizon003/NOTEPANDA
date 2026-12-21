@@ -1,3 +1,5 @@
+import 'dart:convert';
+import '../domain/import_formats.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../data/data_files.dart';
 import '../domain/import_templates.dart';
@@ -11,7 +13,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../academics/domain/models.dart';
-import '../../content/data/content_providers.dart';
+
 import '../../shell/app_shell.dart';
 import '../data/admin_repository.dart';
 import '../data/csv_files.dart';
@@ -35,13 +37,15 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
     try {
       final saved = format == 'xlsx'
           ? await saveDataBytes(
-              'hyzen_import_template.xlsx',
-              importTemplateXlsx(),
+              'NotePanda_resources.xlsx',
+              importTemplateXlsx(blank: true),
               'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             )
           : await saveDataText(
-              'hyzen_import_template.$format',
-              format == 'json' ? importTemplateJson() : importTemplateCsv(),
+              'NotePanda_resources.$format',
+              format == 'json'
+                  ? importTemplateJson()
+                  : importTemplateRows.first.keys.join(','),
               format == 'json' ? 'application/json' : 'text/csv',
             );
       if (mounted && saved) {
@@ -62,14 +66,39 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
     }
   }
 
-  Future<void> _choose({bool reuse = false}) async {
+  Future<void> _copy(String value) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (mounted) showHSnack(context, 'Copied');
+    } catch (_) {
+      if (mounted) showHSnack(context, 'Clipboard unavailable', error: true);
+    }
+  }
+
+  Future<void> _choose({bool reuse = false, bool paste = false}) async {
     setState(() {
       _busy = true;
       _error = null;
+      _preview = null;
     });
     try {
-      final files = reuse ? _files : await pickCsvFiles();
-      if (files.isEmpty) return;
+      List<SelectedCsv> files;
+      if (paste) {
+        final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+        if (text == null || text.trim().isEmpty) {
+          throw FriendlyException('Copy your table with its header first.');
+        }
+        files = [
+          SelectedCsv('Clipboard', dataFileCsv('Clipboard', utf8.encode(text))),
+        ];
+      } else {
+        files = reuse ? _files : await pickCsvFiles();
+      }
+      if (!mounted || files.isEmpty) return;
+      setState(() {
+        _preview = null;
+        _files = files;
+      });
       final rows = <ImportRow>[], errors = <String>[];
       for (final f in files) {
         if (f.error != null) {
@@ -115,6 +144,13 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
           _skipped = skipped;
         });
       }
+    } on FriendlyException catch (e) {
+      if (mounted) {
+        setState(() {
+          _preview = null;
+          _error = e.message;
+        });
+      }
     } on PlatformException catch (e) {
       if (mounted) {
         setState(
@@ -154,7 +190,8 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
       for (final kind in preview.rows.map((r) => r.kind).toSet()) {
         ref.invalidate(adminTreeProvider(kind));
       }
-      await refreshContent(ref, preview.rows.map((r) => r.storageKey).toSet());
+      // The existing live Firestore subscriptions receive this transaction.
+      ref.invalidate(adminValueProvider('pw_import_history'));
       if (mounted) {
         setState(() {
           _preview = null;
@@ -194,40 +231,49 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
           padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
           sliver: SliverList.list(
             children: [
-              // Template stays at the top, above file selection.
-              HButton(
-                label: 'CSV template',
-                icon: Iconsax.document_download_copy,
-                onPressed: _busy ? null : _template,
-                outlined: true,
-              ),
-              const Gap(HSpace.sm),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _template('json'),
-                    icon: const Icon(Iconsax.document_code_copy, size: 18),
-                    label: const Text('JSON template'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _template('xlsx'),
-                    icon: const Icon(Iconsax.grid_1_copy, size: 18),
-                    label: const Text('Excel template'),
-                  ),
-                ],
-              ),
-              const Gap(HSpace.md),
               const HeroPanel(
-                eyebrow: 'Admin',
-                title: 'Add many files at once',
+                eyebrow: 'Library',
+                title: 'Import study materials',
                 subtitle:
-                    'Choose multiple CSV, JSON or XLSX files, review the preview, then import.',
+                    'One file per row. Use an individual Drive link that students can open, or a YouTube link for lectures.',
                 icon: Iconsax.document_upload_copy,
               ),
               const Gap(HSpace.md),
+              const SectionHeader(title: '1. Prepare your sheet'),
+              HButton(
+                label: 'Download Excel template',
+                icon: Iconsax.document_download_copy,
+                onPressed: _busy ? null : () => _template('xlsx'),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _copy(sheetHeader),
+                    child: const Text('Copy sheet header'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _copy(sheetPrompt),
+                    child: const Text('Copy ChatGPT prompt'),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : _template,
+                    child: const Text('Blank CSV'),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : () => _template('json'),
+                    child: const Text('JSON examples'),
+                  ),
+                ],
+              ),
               const Text(
-                'Use the website’s CSV, JSON or Excel templates. Sheets and resource types are detected automatically. Review valid rows, skipped duplicates and errors before importing.',
+                'Paste the header into A1 in Google Sheets. Fill in year, semester, subject, file name and link. Add Type for precise placement. Blank published cells mean visible.',
+              ),
+              const Gap(HSpace.md),
+              const SectionHeader(title: '2. Preview files'),
+              const Text(
+                'Upload XLSX, CSV, TSV or JSON, or copy rows including the header. Only links and details are published. Check student access in Drive first.',
               ),
               const Gap(HSpace.md),
               DropdownButtonFormField<String>(
@@ -273,11 +319,14 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                     style: const TextStyle(color: HColors.error),
                   ),
                 ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _choose(paste: true),
+                icon: const Icon(Icons.content_paste),
+                label: const Text('Paste copied rows'),
+              ),
               if (preview != null) ...[
                 const Gap(HSpace.lg),
-                SectionHeader(
-                  title: '${_files.length} CSV, JSON or XLSX files selected',
-                ),
+                SectionHeader(title: '${_files.length} sources selected'),
                 for (final file in _files)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -305,7 +354,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 if (preview.rows.isNotEmpty) ...[
                   HeroPanel(
                     eyebrow: 'Import preview',
-                    title: '$_added new files',
+                    title: _added == 1 ? '1 new file' : '$_added new files',
                     subtitle:
                         '$_skipped duplicate links will be skipped. Conflicting lecture links are excluded.',
                     icon: Iconsax.task_square_copy,
@@ -326,6 +375,8 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                   HButton(
                     label: _added == 0
                         ? 'All files already exist'
+                        : _added == 1
+                        ? 'Import 1 new file'
                         : 'Import $_added new files',
                     icon: Iconsax.cloud_add_copy,
                     onPressed: _busy || _added == 0 ? null : _import,

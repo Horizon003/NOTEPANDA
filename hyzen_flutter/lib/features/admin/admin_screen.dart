@@ -28,11 +28,19 @@ const adminGroups = <String, List<(String, IconData, String)>>{
     ('Catalog', Iconsax.element_3_copy, 'manage/catalog'),
     ('Delivery', Iconsax.truck_copy, 'manage/delivery'),
   ],
+  'Alerts': [
+    ('Push notifications', Iconsax.notification_bing_copy, 'push'),
+    ('Student verification', Iconsax.people_copy, 'manage/rank-verification'),
+  ],
   'Inbox': [('Messages', Iconsax.message_copy, 'manage/messages')],
   'Platform': [
-    ('Theme studio', Iconsax.color_swatch_copy, 'manage/theme'),
-    ('Announcement', Iconsax.notification_bing_copy, 'manage/announcement'),
-    ('Full-screen notifications', Iconsax.notification_copy, 'manage/notice'),
+    ('Theme logos', Iconsax.color_swatch_copy, 'manage/theme'),
+    (
+      'Home announcement',
+      Iconsax.notification_bing_copy,
+      'manage/announcement',
+    ),
+    ('In-app notices', Iconsax.notification_copy, 'manage/notice'),
     ('About & Blog', Iconsax.people_copy, 'manage/about'),
     ('Blog posts', Iconsax.note_text_copy, 'manage/blogs'),
     ('Section visibility', Iconsax.toggle_on_copy, 'sections'),
@@ -113,11 +121,6 @@ class _AdminState extends ConsumerState<AdminScreen> {
                 title: const Text('Dashboard'),
                 selected: true,
                 onTap: () => Navigator.of(context).pop(),
-              ),
-              ListTile(
-                leading: const Icon(Iconsax.notification_bing_copy),
-                title: const Text('Push Notification Center'),
-                onTap: () => context.push('/admin/push'),
               ),
               for (final group in adminGroups.entries) ...[
                 Padding(
@@ -266,6 +269,11 @@ class _AdminState extends ConsumerState<AdminScreen> {
                         Iconsax.document_text_copy,
                         'content/notes',
                       ),
+                      (
+                        'Push notifications',
+                        Iconsax.notification_bing_copy,
+                        'push',
+                      ),
                       ('Import content', Iconsax.cloud_add_copy, 'import'),
                       ('Section visibility', Iconsax.eye_copy, 'sections'),
                       (
@@ -279,7 +287,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                         'manage/announcement',
                       ),
                       (
-                        'Theme settings',
+                        'Theme logos',
                         Iconsax.color_swatch_copy,
                         'manage/theme',
                       ),

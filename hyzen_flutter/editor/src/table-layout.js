@@ -3,7 +3,7 @@ import { newSlide } from './model.js'
 
 // Measure with the same font metrics and wrapping rules as the slide renderer.
 // Native PowerPoint cells need extra leading compared with HTML table cells.
-function measure(table) {
+export function measure(table) {
   const host = drawObject({ ...table, angle: 0, h: 1 }, {})
   Object.assign(host.style, { position: 'fixed', visibility: 'hidden', left: '0', top: '0' })
   host.querySelector('table').style.fontFamily = 'Arial'

@@ -184,3 +184,41 @@ test('only earned badges may be shown and private learners remain private',async
  await assertFails(getDocs(collection(visitor,'rankBadges')));
  await assertSucceeds(deleteDoc(doc(owner,path)));
 });
+test('hourly checkpoints cap credit by server time, local time and day',async()=>{
+  const session='a'.repeat(32), d=day(Date.now())-1;
+  for (const [uid,gap,recorded,allowed] of [
+    ['hour',3600500,3600000,3600000],['localCap',3600000,1200000,1200000],
+    ['serverCap',10000,3600000,10000],['expired',3660001,3600000,0],
+    ['midnight',3600000,3600000,0],
+  ]){
+    const client=env.authenticatedContext(uid).firestore();
+    const at=Timestamp.fromMillis(d*86400000+(uid==='midnight'?-18000000:0));
+    const old={version:1,session,active:true,closed:false,at,previousAt:Timestamp.fromMillis(at.toMillis()-gap),
+      previousActive:true,previousSession:session,recordedMs:recorded,totalMs:0,sessionMs:0,deltaMs:0,
+      creditDay:d,creditYear:0,completion:0,academicYear:0,rankScope:'overall'};
+    const path='studyUsers/'+uid+'/state/activity';
+    await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),path),old));
+    function settle(ms, nextLimit=0){
+      const batch=writeBatch(client);
+      batch.set(doc(client,path),{...old,version:2,at:serverTimestamp(),previousAt:at,
+        recordedMs:nextLimit,totalMs:ms,sessionMs:ms,deltaMs:ms});
+      if(ms)batch.set(doc(client,'studyUsers/'+uid+'/verifiedDays/0_'+d),
+        {day:d,academicYear:0,totalMs:ms,completed:0,bonus:0,lastVersion:2});
+      return batch.commit();
+    }
+    await assertFails(settle(allowed+1));
+    await assertFails(settle(allowed,3600001));
+    await assertSucceeds(settle(allowed));
+    await assertFails(settle(allowed));
+  }
+});
+
+test('library content is readable, import filenames and undo history are admin only',async()=>{
+ await assertSucceeds(setDoc(doc(admin,'settings/pw_import_history'),{value:[]}));
+ await assertSucceeds(getDoc(doc(admin,'settings/pw_import_history')));
+ await assertFails(getDoc(doc(a,'settings/pw_import_history')));
+ for(const key of ['pw_notes_tree','pw_special_tree','pw_mcqs_tree','pw_pastpapers','pw_lectures_tree']){
+   await assertSucceeds(getDoc(doc(a,'settings/'+key)));
+   await assertFails(setDoc(doc(a,'settings/'+key),{value:[]}));
+ }
+});

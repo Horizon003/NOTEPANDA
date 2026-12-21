@@ -7,10 +7,12 @@ with sync_playwright() as pw:
     p=start(browser,"slides",reduce=True)
     p.set_viewport_size({"width":768,"height":1024})
     click(p,"Create with Code")
+    click(p,"Advanced")
     p.locator('.code-import textarea').fill(json.dumps({
         'format':'notepanda','version':'1.0','type':'presentation','aspectRatio':'16:9',
         'title':'Geometry','slides':[{'title':'Position','elements':[
           dict(type='rect',x=380,y=200,width=520,height=320,fill='#B05326')]}]}))
+    click(p,'Preview')
     click(p,'Make Slides')
     until(p,'host.saved?.data')
     p.locator('.scene .object.shape').first.click()

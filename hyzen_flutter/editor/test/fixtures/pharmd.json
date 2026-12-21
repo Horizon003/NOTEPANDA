@@ -1,0 +1,20 @@
+{
+  "title": "PharmD | Medication review",
+  "slides": [
+    {"title":"Medication review","text":"Record the source of each item before reconciliation.","table":[["Source","What to check"],["Patient","Current use"],["Dispensing record","Fill dates"],["Care team","Recent changes"]]},
+    {"title":"Review workflow","diagram":["Collect history","Compare lists","Discuss gaps","Document"],"notes":"Invite questions."},
+    {"title":"A patient’s perspective","text":"Begin with the patient’s priorities. Ask what has been working well and what has been difficult. Invite the patient to describe a typical day in their own words. Compare that account with the available records. Ask about medicines that are taken only occasionally, products bought without a prescription, recently stopped medicines and any questions about the list. Document which details are confirmed and which still need clarification. Close by agreeing how the team will communicate the updated list."},
+    {"title":"Sources","image":"A labeled medicine container","text":"Bring current labels to the discussion."},
+    {"title":"Prescription history","text":"Compare the written directions and the reported routine."},
+    {"title":"Nonprescription products","text":"Ask about vitamins and supplements."},
+    {"title":"Allergies","text":"Document the reported reaction and when it happened."},
+    {"title":"Recent changes","text":"Check what changed since the last visit."},
+    {"title":"Unresolved items","text":"Clearly mark any details that need confirmation."},
+    {"title":"Communication","diagram":["Listen","Clarify","Confirm"]},
+    {"title":"Documentation","text":"Record when the history was taken and by whom."},
+    {"title":"Access","text":"Ask about practical barriers to obtaining medicines."},
+    {"title":"Teach-back","text":"Invite the patient to explain the plan in their own words."},
+    {"title":"Follow-up","text":"Agree who will follow up and when."},
+    {"title":"Reflection","text":"Which source was the most useful and why?"}
+  ]
+}

@@ -356,9 +356,17 @@ class FirebaseStudyStore {
         !['start', 'heartbeat', 'pause', 'stop'].contains(action)) {
       throw StateError('Invalid study pulse.');
     }
-    if (action == 'stop') await _advance(session, 'pause');
-    await _advance(session, action as String);
+    final recorded = input['recordedMs'] as int?;
+    if (recorded != null && (recorded < 0 || recorded > 3600000)) {
+      throw StateError('Invalid recorded duration.');
+    }
+    // The ending timestamp becomes authoritative only after it commits.
+    if (action == 'stop') await _advance(session, 'pause', recorded);
+    await _advance(session, action as String, action == 'stop' ? null : recorded);
     if (action == 'pause') await _advance(session, 'settle');
+    if (action == 'heartbeat' && recorded != null) {
+      await _advance(session, 'heartbeat', 0);
+    }
     return rewardState();
   }
 
@@ -371,11 +379,11 @@ class FirebaseStudyStore {
 
   bool _dailyLedgerAvailable = true;
 
-  Future<void> _advance(String session, String action) async {
+  Future<void> _advance(String session, String action, [int? recorded]) async {
     if (_dailyLedgerAvailable) {
       try {
         await db.runTransaction<void>(
-          (tx) => _writePulse(tx, session, action, !_legacyRanks, true),
+          (tx) => _writePulse(tx, session, action, !_legacyRanks, true, recorded),
         );
         return;
       } on FirebaseException catch (error) {
@@ -384,7 +392,7 @@ class FirebaseStudyStore {
     }
     // Installations may still use the previous rules while a release rolls out.
     await _rankWrite(
-      (tx, account) => _writePulse(tx, session, action, account, false),
+      (tx, account) => _writePulse(tx, session, action, account, false, recorded),
     );
     _dailyLedgerAvailable = false;
   }
@@ -395,6 +403,7 @@ class FirebaseStudyStore {
     String action,
     bool account,
     bool daily,
+    int? recorded,
   ) async {
     final ref = _state.doc('activity');
     final old = (await tx.get(ref)).data();
@@ -434,13 +443,14 @@ class FirebaseStudyStore {
         previous = old['previousAt'] as Timestamp;
     final gap = at.millisecondsSinceEpoch - previous.millisecondsSinceEpoch;
     final day = epochDay(at.toDate()), creditYear = 0;
+    final recordedLimit = old['recordedMs'] as int?;
     final delta =
         old['previousActive'] == true &&
             old['previousSession'] == old['session'] &&
             gap >= 0 &&
-            gap <= 30000 &&
+            gap <= (recordedLimit == null ? 30000 : 3660000) &&
             day == epochDay(previous.toDate())
-        ? gap
+        ? math.min(gap, recordedLimit ?? gap)
         : 0;
     final sessionMs = old['session'] == session
         ? number(old['sessionMs']) + delta
@@ -460,6 +470,7 @@ class FirebaseStudyStore {
       }
     }
     final next = {
+      if (recorded != null) 'recordedMs': recorded,
       'version': version,
       'session': session,
       'active': action == 'start' || action == 'heartbeat',

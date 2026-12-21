@@ -8,7 +8,7 @@ service cloud.firestore {
     }
     function isPrivateDoc(id) {
       return id in [
-        'pw_orders', 'pw_users', 'pw_messages', 'pw_session', 'pw_cart',
+        'pw_import_history', 'pw_orders', 'pw_users', 'pw_messages', 'pw_session', 'pw_cart',
         'pw_firebase_config', 'pw_cloudinary_config'
       ];
     }
@@ -122,7 +122,12 @@ service cloud.firestore {
     function rankData(uid,y) { return exists(rankPath(uid,y)) ? get(rankPath(uid,y)).data : emptyRank(y); }
     function pulseDelta(a) {
       let gap = a.at.toMillis() - a.previousAt.toMillis();
-      return a.previousActive && a.previousSession == a.session && gap >= 0 && gap <= 30000 && studyDay(a.at) == studyDay(a.previousAt) ? gap : 0;
+      // Legacy pulses keep their 30s limit. New checkpoints can only
+      // reduce credit below the gap between two committed server times.
+      let recorded = a.get('recordedMs', gap);
+      let limit = a.keys().hasAny(['recordedMs']) ? 3660000 : 30000;
+      return a.previousActive && a.previousSession == a.session && gap >= 0 && gap <= limit
+        && studyDay(a.at) == studyDay(a.previousAt) ? (recorded < gap ? recorded : gap) : 0;
     }
     function walletShape(d) {
       return d.keys().hasOnly(['points','lastDay','streak','best','days','badges','action','milestone','updatedAt'])
@@ -147,7 +152,8 @@ service cloud.firestore {
         && b.diff(a).affectedKeys().hasOnly(['action','milestone','badges','points','updatedAt']);
     }
     function activityShape(b) {
-      return b.keys().hasOnly(['version','session','active','closed','at','previousAt','previousActive','previousSession','totalMs','sessionMs','deltaMs','creditDay','creditYear','completion','academicYear','rankScope'])
+      return b.keys().hasOnly(['version','session','active','closed','at','previousAt','previousActive','previousSession','recordedMs','totalMs','sessionMs','deltaMs','creditDay','creditYear','completion','academicYear','rankScope'])
+        && b.get('recordedMs',0) is int && b.get('recordedMs',0) >= 0 && b.get('recordedMs',0) <= 3600000
         && b.session is string && b.session.matches('^[a-f0-9]{32}$') && b.previousSession is string
         && b.active is bool && b.closed is bool && b.previousActive is bool
         && b.version is int && b.totalMs is int && b.sessionMs is int && b.deltaMs is int && b.creditDay is int

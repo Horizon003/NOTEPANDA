@@ -6,11 +6,13 @@ with sync_playwright() as pw:
     p=start(browser,"slides",size=(390,844),reduce=True)
     p.set_default_timeout(3500)
     click(p,'Create with Code')
+    click(p,'Advanced')
     data=dict(format='notepanda',version='1.0',type='presentation',title='Layer study',
               aspectRatio='16:9',slides=[dict(title='Geometry',elements=[
                   dict(type='rect',x=80+i*295,y=220,width=220,height=220,fill=color)
                   for i,color in enumerate(['#914911','#226656','#975344','#182735'])])])
     p.locator('.code-import textarea').fill(json.dumps(data))
+    click(p,'Preview')
     click(p,'Make Slides')
     until(p,'host.saved?.data')
     def objects():

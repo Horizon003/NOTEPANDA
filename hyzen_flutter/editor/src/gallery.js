@@ -110,6 +110,7 @@ export class Gallery {
     await this.start(model || this.make(index), title)
   }
   back() {
+    if (this.importBack) return this.importBack()
     if (this.previewing) this.list()
     else native('exit')
   }

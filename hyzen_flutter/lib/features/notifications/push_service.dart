@@ -16,7 +16,8 @@ class PushService {
   final subscriptionState = ValueNotifier<String>(
     'Push unavailable on this platform',
   );
-  bool _loggedSubscription = false;
+
+  Future<bool>? _ready;
   Future<void> _identity = Future.value();
   final events = StreamController<Map<String, dynamic>>.broadcast();
   final pending = <Map<String, dynamic>>[];
@@ -27,7 +28,8 @@ class PushService {
       return;
     }
     initialized = true;
-    OneSignal.initialize(hyzenOneSignalAppId);
+    _ready = _initializeSdk();
+    OneSignal.Notifications.addPermissionObserver((_) => _updateSubscription());
     OneSignal.User.pushSubscription.addObserver((_) => _updateSubscription());
     _updateSubscription();
     OneSignal.Notifications.addForegroundWillDisplayListener((event) {
@@ -38,6 +40,20 @@ class PushService {
     );
   }
 
+  Future<bool> _initializeSdk() async {
+    try {
+      await OneSignal.initialize(
+        hyzenOneSignalAppId,
+      ).timeout(const Duration(seconds: 15));
+      _updateSubscription();
+      return true;
+    } catch (_) {
+      subscriptionState.value =
+          'Push registration failed. Tap Enable to retry.';
+      return false;
+    }
+  }
+
   void _updateSubscription() {
     if (identityError != null) {
       subscriptionState.value = identityError!;
@@ -45,28 +61,28 @@ class PushService {
     }
     final id = OneSignal.User.pushSubscription.id;
     final registered = id != null && id.isNotEmpty && !id.startsWith('local-');
-    subscriptionState.value = !registered
+    subscriptionState.value = !OneSignal.Notifications.permission
+        ? 'Allow notifications in Android settings'
+        : uid == null
+        ? 'Sign in for study updates'
+        : !registered
         ? 'Waiting for device registration'
         : OneSignal.User.pushSubscription.optedIn == true
         ? 'Device registered · push enabled'
         : 'Device registered · push disabled';
-    if (kDebugMode && registered && !_loggedSubscription) {
-      _loggedSubscription = true;
-      debugPrint('NotePanda OneSignal test subscription: $id');
-    }
   }
 
   void _receive(OSNotification notification, bool opened) {
     final data = notification.additionalData ?? {};
     final target = data['recipientUid'];
-    if (target != null && target != uid) return;
+    if (target != null && uid != null && target != uid) return;
     final item = <String, dynamic>{
       'id': 'push_${data['messageId'] ?? notification.notificationId}',
       'title': notification.title ?? 'NotePanda',
       'body': notification.body ?? '',
       'url': safePushRoute(data['route']),
       'opened': opened,
-      'owner': uid,
+      'owner': target ?? uid,
       'needsVerification': true,
     };
     if (!events.hasListener) {
@@ -83,7 +99,12 @@ class PushService {
         .catchError((Object _) {})
         .then((_) async {
           if (_identityBound && uid == next && identityError == null) return;
-          await OneSignal.logout();
+          if (await _ready != true) {
+            throw StateError('Push initialization failed');
+          }
+          if (next == null || uid != null && next != uid) {
+            await OneSignal.logout();
+          }
           uid = null;
           if (next != null) await OneSignal.login(next);
           uid = next;
@@ -103,6 +124,11 @@ class PushService {
 
   Future<bool> enable(bool on) async {
     if (!initialized) return false;
+    if (await _ready != true) {
+      _ready = _initializeSdk();
+      if (await _ready != true) return false;
+    }
+    await _identity;
     if (identityError != null) {
       await identify(_desiredUid);
       if (identityError != null) return false;
@@ -114,6 +140,7 @@ class PushService {
       }
       final allowed = await OneSignal.Notifications.requestPermission(true);
       if (allowed) await OneSignal.User.pushSubscription.optIn();
+      _updateSubscription();
       return allowed;
     } catch (_) {
       subscriptionState.value =

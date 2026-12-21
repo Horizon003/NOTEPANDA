@@ -14,7 +14,7 @@ class PushCenter extends ConsumerStatefulWidget {
 
 class _PushCenterState extends ConsumerState<PushCenter> {
   final title = TextEditingController(), body = TextEditingController();
-  String target = 'all', category = 'announcement', route = '/notifications';
+  String target = 'self', category = 'announcement', route = '/notifications';
   String? college, error, result;
   int year = 1;
   bool busy = false;
@@ -34,15 +34,22 @@ class _PushCenterState extends ConsumerState<PushCenter> {
     super.dispose();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool refreshAudience = true}) async {
     final user = ref.read(authStateProvider).valueOrNull;
     if (user == null || !ref.read(isAdminProvider)) return;
     try {
-      final audiences = await PushApi.call(user, '/audiences');
-      final sent = await PushApi.call(user, '/history');
-      if (mounted) {
+      final audiences = refreshAudience && target == 'college'
+          ? await PushApi.read(user, '/audiences')
+          : null;
+      final sent = await PushApi.read(user, '/history');
+      if (mounted &&
+          ref.read(isAdminProvider) &&
+          ref.read(authStateProvider).valueOrNull?.uid == user.uid) {
         setState(() {
-          colleges = (audiences['colleges'] as List).cast<String>();
+          if (audiences != null) {
+            colleges = (audiences['colleges'] as List).cast<String>();
+            if (!colleges.contains(college)) college = null;
+          }
           history = (sent['results'] as List)
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
@@ -87,6 +94,7 @@ class _PushCenterState extends ConsumerState<PushCenter> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    if (!ref.read(isAdminProvider)) return;
     final content =
         '${title.text}|${body.text}|$target|$college|$year|$route|$category';
     if (content != attemptContent) {
@@ -117,11 +125,12 @@ class _PushCenterState extends ConsumerState<PushCenter> {
       );
       if (mounted) {
         setState(
-          () => result =
-              'Accepted by OneSignal: ${response['id']}. Device delivery has not yet been confirmed.',
+          () => result = response['reused'] == true
+              ? 'Already accepted. No duplicate sent.'
+              : 'Accepted by OneSignal. Check the Android panel or use Check provider status below.',
         );
       }
-      await load();
+      if (mounted) await load(refreshAudience: false);
     } catch (e) {
       if (mounted) {
         setState(
@@ -156,6 +165,7 @@ class _PushCenterState extends ConsumerState<PushCenter> {
         padding: const EdgeInsets.all(20),
         children: [
           const Text(
+            'First enable Phone alerts in Notifications on your Android phone. Send a test to your account and check the notification panel.\n\n'
             'Send public study announcements only. Do not include private student '
             'details, health information or confidential messages in push alerts.',
           ),
@@ -187,9 +197,14 @@ class _PushCenterState extends ConsumerState<PushCenter> {
             onChanged: (v) => setState(() => category = v!),
           ),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: target,
             decoration: const InputDecoration(labelText: 'Recipients'),
             items: const [
+              DropdownMenuItem(
+                value: 'self',
+                child: Text('Test · my account only'),
+              ),
               DropdownMenuItem(
                 value: 'all',
                 child: Text('All verified students'),
@@ -203,7 +218,12 @@ class _PushCenterState extends ConsumerState<PushCenter> {
                 child: Text('Specific professional year'),
               ),
             ],
-            onChanged: (v) => setState(() => target = v!),
+            onChanged: busy
+                ? null
+                : (v) {
+                    setState(() => target = v!);
+                    if (target == 'college' && colleges.isEmpty) load();
+                  },
           ),
           if (target == 'professional')
             DropdownButtonFormField<int>(
@@ -214,8 +234,13 @@ class _PushCenterState extends ConsumerState<PushCenter> {
               ],
               onChanged: (v) => setState(() => year = v!),
             ),
+          if (target == 'college' && colleges.isEmpty)
+            const Text(
+              'Assign a college ID in Student verification, then refresh this page.',
+            ),
           if (target == 'college')
             DropdownButtonFormField<String>(
+              key: ValueKey(colleges.join(',')),
               initialValue: college,
               decoration: const InputDecoration(labelText: 'Verified college'),
               items: [
@@ -244,24 +269,31 @@ class _PushCenterState extends ConsumerState<PushCenter> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: busy ? null : send,
+            onPressed: busy || pushApiBase.isEmpty ? null : send,
             icon: const Icon(Iconsax.send_2_copy),
             label: Text(busy ? 'Sending…' : 'Preview and send'),
           ),
-          if (error != null) SelectableText(error!),
+          if (pushApiBase.isEmpty)
+            const Text(
+              'This build has no push server configured. Configure PUSH_API_BASE before sending.',
+            )
+          else if (error != null)
+            SelectableText(error!),
           if (result != null) SelectableText(result!),
           const Divider(height: 32),
           const Text('Send history'),
           for (final item in history)
             ListTile(
               title: Text(item['title'] ?? ''),
-              subtitle: Text('${item['state']} · ${item['created_at']}'),
+              subtitle: Text(
+                "${item['state']} · ${DateTime.fromMillisecondsSinceEpoch(item['created_at'] as int).toLocal().toString().split('.').first}",
+              ),
               trailing: IconButton(
                 tooltip: 'Check provider status',
                 icon: const Icon(Iconsax.info_circle_copy),
                 onPressed: () async {
                   try {
-                    final status = await PushApi.call(
+                    final status = await PushApi.read(
                       ref.read(authStateProvider).valueOrNull!,
                       '/status/${item['id']}',
                     );
@@ -271,7 +303,7 @@ class _PushCenterState extends ConsumerState<PushCenter> {
                         builder: (c) => AlertDialog(
                           title: const Text('OneSignal status'),
                           content: Text(
-                            '$status\nDispatched counts are not proof that the phone displayed the alert.',
+                            "Dispatched  ${status['successful'] ?? '—'}\nReceived  ${status['received'] ?? '—'}\nOpened  ${status['converted'] ?? '—'}\nFailed  ${status['failed'] ?? '—'}\n\nCheck the phone to confirm display.",
                           ),
                         ),
                       );

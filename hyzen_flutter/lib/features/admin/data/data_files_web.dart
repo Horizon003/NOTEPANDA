@@ -13,7 +13,7 @@ Future<List<SelectedDataFile>> pickDataFiles() {
   final result = Completer<List<SelectedDataFile>>();
   final input = web.HTMLInputElement()
     ..type = 'file'
-    ..accept = '.csv,.json,.xlsx'
+    ..accept = '.csv,.tsv,.json,.xlsx'
     ..multiple = true;
   input.style.display = 'none';
   web.document.body?.append(input);

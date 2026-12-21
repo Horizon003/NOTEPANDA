@@ -97,7 +97,7 @@ class NotificationsController extends Notifier<List<Map<String, dynamic>>> {
       {
         ...item,
         'read': item['opened'] == true,
-        'receivedAt': DateTime.now().toIso8601String(),
+        'receivedAt': item['receivedAt'] ?? DateTime.now().toIso8601String(),
       },
       ...state,
     ].take(100).toList();
@@ -165,6 +165,7 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(notificationsProvider);
+    final account = ref.watch(authStateProvider).valueOrNull?.uid;
     return HBackground(
       child: Scaffold(
         appBar: HTopBar(
@@ -214,6 +215,12 @@ class NotificationsScreen extends ConsumerWidget {
                                 '$status\n\nEnable announcements, new material, rank and app updates. Study reminders use local device schedules.',
                               ),
                             ),
+                            if (account != null)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Student account ID'),
+                                subtitle: SelectableText(account),
+                              ),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Daily goal reminders'),
@@ -279,6 +286,24 @@ class NotificationsScreen extends ConsumerWidget {
         ),
         body: NotificationInboxView(
           items: list,
+          pushStatus: PushService.instance.initialized
+              ? ValueListenableBuilder<String>(
+                  valueListenable: PushService.instance.subscriptionState,
+                  builder: (context, status, _) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Phone alerts'),
+                    subtitle: Text(status),
+                    trailing: status.contains('push enabled')
+                        ? null
+                        : TextButton(
+                            onPressed: () async {
+                              await PushService.instance.enable(true);
+                            },
+                            child: const Text('Enable'),
+                          ),
+                  ),
+                )
+              : null,
           onOpen: (m) {
             ref.read(notificationsProvider.notifier).read('${m['id']}');
             if (m['imageOnly'] == true) {
@@ -290,7 +315,10 @@ class NotificationsScreen extends ConsumerWidget {
               return;
             }
             if ('${m['url'] ?? ''}'.isNotEmpty) {
-              if (m['url'] == '/study-progress') {
+              if ('${m['id']}'.startsWith('push_')) {
+                final route = safePushRoute(m['url']);
+                if (route != '/notifications') context.go(route);
+              } else if (m['url'] == '/study-progress') {
                 context.push('/study-progress');
               } else {
                 openLink(context, '${m['url']}');

@@ -6,11 +6,12 @@ with sync_playwright() as pw:
     browser = browser_for(pw)
     p = start(browser, "slides", reduce=True)
     click(p, "Create with Code")
+    click(p, "Advanced")
     click(p, "Copy Prompt")
     until(p, 'host.clipboard?.includes("APPROVED")')
     field = p.locator('.code-import textarea')
     field.fill('{}')
-    click(p, 'Make Slides')
+    click(p, 'Preview')
     assert 'NotePanda' in p.locator('.code-import [role=alert]').first.text_content()
     rows = [['Reference', 'Observation']] + [[str(i), 'Record '+str(i)] for i in range(34)]
     rows[9][0]=''
@@ -28,9 +29,10 @@ with sync_playwright() as pw:
         dict(type="svg",x=0,y=0,width=30,height=30,svg='<svg viewBox="0 0 30 30"><image href="https://example.org/a"/></svg>'),
         dict(type="table",x=0,y=0,width=100,height=100,rows=[['A','B']],merges=[[0,0,1,2]])]:
         field.fill(json.dumps(dict(data,slides=[dict(title='Unsafe',elements=[invalid])])))
-        click(p,'Make Slides')
+        click(p,'Preview')
         assert p.locator('.code-import [role=alert]').first.text_content()
     field.fill(json.dumps(data))
+    click(p, 'Preview')
     click(p, 'Make Slides')
     until(p, 'host.saved?.data')
     assert len(snap(p)['slides'][0]['objects'])==2

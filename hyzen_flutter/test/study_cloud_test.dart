@@ -25,17 +25,72 @@ class _Cloud extends StudyCloud {
 class _PulseCloud extends StudyCloud {
   _PulseCloud() : super(_User());
   final actions = <String>[];
+  final durations = <int?>[];
   @override
   Future<Map<String, dynamic>> call(
     String method,
     Map<String, dynamic> data,
   ) async {
-    if (method == 'studyPulse') actions.add(data['action'] as String);
+    if (method == 'syncStudy') {
+      actions.add('upload');
+      return {
+        'accepted': (data['events'] as List).map((e) => e['id']).toList(),
+      };
+    }
+    if (method != 'rewardPulse') throw StateError('Unexpected call');
+    actions.add(data['action'] as String);
+    durations.add(data['recordedMs'] as int?);
     return <String, dynamic>{};
   }
 }
 
 void main() {
+  testWidgets(
+    'one study hour produces one check, one upload and one rank signal',
+    (tester) async {
+      final cloud = _PulseCloud();
+      var ms = 0, refreshes = 0;
+      final now = DateTime.utc(2026, 1, 5, 6);
+      final pending = <StudyEvent>[];
+      final worker = StudySyncWorker(
+        cloud: cloud,
+        events: () => pending,
+        acknowledge: (ids) async =>
+            pending.removeWhere((e) => ids.contains(e.id)),
+        running: () => true,
+        session: () => 'a' * 32,
+        recordedMs: (_) => ms,
+        onRank: () => refreshes++,
+        onStatus: (_) {},
+        now: () => now,
+      );
+
+      await tester.pump(const Duration(milliseconds: 1));
+      pending.add(
+        StudyEvent(
+          'b' * 32,
+          'a' * 32,
+          now,
+          now.add(const Duration(seconds: 1)),
+          '2026-01-05',
+        ),
+      );
+      ms = 3599000;
+      await tester.pump(const Duration(seconds: 3599));
+      expect(cloud.actions, ['start']);
+      expect(refreshes, 0);
+      ms = 3600000;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(cloud.actions.where((e) => e == 'heartbeat').length, 1);
+      expect(cloud.actions.where((e) => e == 'upload').length, 1);
+      expect(cloud.durations.last, 3600000);
+      worker.dispose();
+      expect(refreshes, 1);
+      expect(pending, isEmpty);
+    },
+  );
+
   testWidgets(
     'a paused rank lease is stopped when automatic close grace ends',
     (tester) async {

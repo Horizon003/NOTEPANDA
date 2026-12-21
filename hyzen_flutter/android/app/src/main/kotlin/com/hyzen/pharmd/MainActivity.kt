@@ -37,6 +37,13 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val channel = android.app.NotificationChannel(
+                "notepanda_updates", "Study updates",
+                android.app.NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Announcements and new study materials from NotePanda" }
+            getSystemService(android.app.NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
         study.hide()
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/study")
             .setMethodCallHandler { call, result ->
@@ -78,7 +85,7 @@ class MainActivity : FlutterActivity() {
                                 addCategory(Intent.CATEGORY_OPENABLE)
                                 type = "*/*"
                                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "text/plain", "application/octet-stream", "application/json", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/csv", "text/tab-separated-values", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "text/plain", "application/octet-stream", "application/json", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                             }
                             startActivityForResult(intent, pickCode)
                         } catch (e: Exception) { finishError("picker", "Could not open the file picker.") }

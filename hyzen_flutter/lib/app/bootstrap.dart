@@ -1,3 +1,4 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import '../features/auth/presentation/splash_welcome_screens.dart';
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
@@ -27,6 +28,20 @@ Future<void> bootstrap() async {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
+      // Enable after registering the signed Android build in Firebase.
+      if (!kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          const bool.fromEnvironment('ENABLE_APP_CHECK')) {
+        try {
+          await FirebaseAppCheck.instance.activate(
+            androidProvider: AndroidProvider.playIntegrity,
+          );
+        } catch (_) {
+          debugPrint(
+            'App Check initialization failed. Check Play Integrity registration.',
+          );
+        }
+      }
       return true;
     } catch (e) {
       if (kDebugMode) debugPrint('Firebase init failed: $e');

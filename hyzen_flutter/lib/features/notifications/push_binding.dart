@@ -28,7 +28,12 @@ class _PushBindingState extends ConsumerState<PushBinding>
     ref.listenManual(authStateProvider, (_, next) async {
       if (next.isLoading) return;
       await PushService.instance.identify(next.valueOrNull?.uid);
-      if (!mounted || next.valueOrNull == null) return;
+      if (!mounted ||
+          ref.read(authStateProvider).valueOrNull?.uid !=
+              next.valueOrNull?.uid) {
+        return;
+      }
+      if (next.valueOrNull == null) return;
       final buffered = [...PushService.instance.pending];
       PushService.instance.pending.clear();
       for (final item in buffered) {
@@ -102,12 +107,12 @@ class _PushBindingState extends ConsumerState<PushBinding>
       final path = requestedId == null
           ? '/inbox'
           : '/inbox/${Uri.encodeComponent(requestedId.replaceFirst('push_', ''))}';
-      final inbox = await PushApi.call(user, path);
+      final inbox = await PushApi.read(user, path);
       final rows = List<dynamic>.from(inbox['items'] as List? ?? []);
       if (requestedId == null &&
           openedId != null &&
           !rows.any((row) => 'push_${row['id']}' == openedId)) {
-        final older = await PushApi.call(
+        final older = await PushApi.read(
           user,
           '/inbox/${Uri.encodeComponent(openedId.replaceFirst('push_', ''))}',
         );
@@ -117,10 +122,14 @@ class _PushBindingState extends ConsumerState<PushBinding>
           ref.read(authStateProvider).valueOrNull?.uid != user.uid) {
         return false;
       }
-      for (final row in rows) {
+      for (final row in rows.reversed) {
         await receive({
           'id': 'push_${row['id']}',
           'title': row['title'],
+          if (row['created_at'] is int)
+            'receivedAt': DateTime.fromMillisecondsSinceEpoch(
+              row['created_at'],
+            ).toIso8601String(),
           'body': row['body'],
           'url': safePushRoute(row['route']),
           'owner': user.uid,

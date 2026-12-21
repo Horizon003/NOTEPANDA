@@ -9,12 +9,29 @@ String csvCell(Object? value) => '"${'${value ?? ''}'.replaceAll('"', '""')}"';
 String tableCsv(List<List<Object?>> rows) =>
     rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 String dataFileCsv(String name, Uint8List bytes) {
-  final ext = name.toLowerCase().split('.').last;
-  if (ext == 'csv') return utf8.decode(bytes);
-  if (ext == 'json') {
-    final decoded = jsonDecode(
-      utf8.decode(bytes).replaceFirst(RegExp(r'^\uFEFF'), ''),
-    );
+  if (bytes.length > 25 * 1024 * 1024) {
+    throw FriendlyException('Choose a file under 25 MB.');
+  }
+  final workbook =
+      bytes.length >= 4 &&
+      bytes[0] == 80 &&
+      bytes[1] == 75 &&
+      bytes[2] == 3 &&
+      bytes[3] == 4;
+  if (!workbook) {
+    var text = utf8.decode(bytes).trim().replaceFirst(RegExp(r'^\uFEFF'), '');
+    final fenced = RegExp(
+      r'^```(?:csv|tsv|json)?\s*\n([\s\S]*?)\n```$',
+      caseSensitive: false,
+    ).firstMatch(text);
+    if (fenced != null) text = fenced.group(1)!;
+    if (!text.startsWith('[') && !text.startsWith('{')) {
+      if (text.contains('\u0000')) {
+        throw FriendlyException('Export as UTF-8 CSV or XLSX.');
+      }
+      return text;
+    }
+    final decoded = jsonDecode(text);
     final maps = resourceJsonRows(decoded);
     if (maps.isEmpty) {
       throw FriendlyException(
@@ -27,12 +44,10 @@ String dataFileCsv(String name, Uint8List bytes) {
       for (final row in maps) [for (final key in headers) row[key]],
     ]);
   }
-  if (ext != 'xlsx') {
-    throw FriendlyException(
-      'Choose CSV, JSON or XLSX. Save older XLS files as CSV first.',
-    );
+  final zip = ZipDecoder().decodeBytes(bytes, verify: false);
+  if (zip.files.length > 1000) {
+    throw FriendlyException('Workbook contains too many entries.');
   }
-  final zip = ZipDecoder().decodeBytes(bytes, verify: true);
   var total = 0;
   for (final f in zip) {
     total += f.size;
@@ -43,7 +58,11 @@ String dataFileCsv(String name, Uint8List bytes) {
   XmlDocument? document(String path) {
     final files = zip.files.where((f) => f.name == path);
     if (files.isEmpty) return null;
-    return XmlDocument.parse(utf8.decode(files.first.content as List<int>));
+    final raw = files.first.content as List<int>;
+    if (raw.length != files.first.size || getCrc32(raw) != files.first.crc32) {
+      throw FriendlyException('Damaged workbook. Export a fresh copy.');
+    }
+    return XmlDocument.parse(utf8.decode(raw));
   }
 
   final shared = <String>[];
@@ -90,6 +109,22 @@ String dataFileCsv(String name, Uint8List bytes) {
   for (final file in sheet) {
     final rows = <List<Object?>>[];
     final doc = document(file.name)!;
+    final relPath = 'xl/worksheets/_rels/${file.name.split('/').last}.rels';
+    final targets = {
+      for (final rel
+          in document(relPath)?.findAllElements('Relationship') ??
+              <XmlElement>[])
+        if (rel.getAttribute('Type')?.endsWith('/hyperlink') == true)
+          rel.getAttribute('Id'): rel.getAttribute('Target'),
+    };
+    final links = {
+      for (final link in doc.findAllElements('hyperlink'))
+        link.getAttribute('ref'):
+            targets[link.attributes
+                .where((a) => a.name.local == 'id')
+                .firstOrNull
+                ?.value],
+    };
     for (final row in doc.findAllElements('row')) {
       final columns = <int, String>{};
       for (final cell in row.findElements('c')) {
@@ -117,9 +152,30 @@ String dataFileCsv(String name, Uint8List bytes) {
             : type == 'inlineStr'
             ? cell.findAllElements('t').map((e) => e.innerText).join()
             : raw;
-        columns[column] = value;
+        final formula = cell.getElement('f')?.innerText ?? '';
+        final literal = RegExp(
+          r'^HYPERLINK\(\s*"([^"]+)"\s*[,;)]',
+          caseSensitive: false,
+        ).firstMatch(formula);
+        final header = rows.isNotEmpty && column < rows.first.length
+            ? canonicalHeader('${rows.first[column]}')
+            : '';
+        final link = links[cell.getAttribute('r')] ?? literal?.group(1);
+        columns[column] = header == 'url' && link != null
+            ? link
+            : type == 'b'
+            ? (raw == '1' ? 'true' : 'false')
+            : value;
       }
-      if (columns.isEmpty) continue;
+      if (columns.isEmpty || columns.values.every((v) => v.trim().isEmpty)) {
+        continue;
+      }
+      if (rows.isEmpty) {
+        while (columns.isNotEmpty &&
+            columns[columns.keys.last]!.trim().isEmpty) {
+          columns.remove(columns.keys.last);
+        }
+      }
       final max = columns.keys.reduce((a, b) => a > b ? a : b);
       rows.add([for (var i = 0; i <= max; i++) columns[i] ?? '']);
       if (rows.length > 2001) {

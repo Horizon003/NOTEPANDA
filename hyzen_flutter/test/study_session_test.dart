@@ -16,6 +16,24 @@ void main() {
       '2026-11-08': 10,
     });
   });
+  test('one continuous hour stays one personal history interval', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    var ms = 0;
+    final t = StudyTracker(prefs, 'hour', (_) {},
+      clock: () => DateTime(2026, 1, 1, 9).add(Duration(milliseconds: ms)),
+      elapsedMs: () => ms, scheduleDevice: false);
+    t.start();
+    for (var i = 0; i < 180; i++) {
+      ms += 20000;
+      t.checkpoint();
+    }
+    t.stop();
+    await t.flush();
+    expect(t.todaySeconds, 3600);
+    expect(t.pendingEvents, hasLength(1));
+    t.dispose();
+  });
   test(
     'explicit start, pause, resume, stop and restart preserve durable events',
     () async {

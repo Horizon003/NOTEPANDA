@@ -1,3 +1,5 @@
+import 'package:hyzen_pharmd/features/content/data/content_source.dart';
+import 'package:hyzen_pharmd/features/academics/domain/models.dart';
 import 'dart:convert';
 // Opt-in end-to-end test against local emulators. Never connects to production.
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -255,7 +257,19 @@ void main() {
           jsonEncode(await admin.read('pw_notes_tree')),
           contains('Revision'),
         );
-        await admin.setProfessionalVerification(user.uid, 2, true);
+        await admin.setProfessionalVerification(
+          user.uid,
+          2,
+          true,
+          campusId: 'test-campus',
+        );
+        expect(
+          (await FirebaseFirestore.instance
+                  .doc('campusMemberships/${user.uid}')
+                  .get())
+              .data()?['campusId'],
+          'test-campus',
+        );
         expect(
           (await FirebaseFirestore.instance
                   .doc('campusMemberships/${user.uid}')
@@ -268,6 +282,15 @@ void main() {
         final readerToken =
             '${encode({'alg': 'none', 'typ': 'JWT'})}.${encode({'iss': issuer, 'sub': issuer, 'aud': 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', 'iat': nowSeconds, 'exp': nowSeconds + 3600, 'uid': user.uid})}.';
         await FirebaseAuth.instance.signInWithCustomToken(readerToken);
+        final db = FirebaseFirestore.instance;
+        final source = LegacyContentSource(db, online: true);
+        await db.disableNetwork();
+        final update = source.watch('pw_notes_tree').first;
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await db.enableNetwork();
+        final fresh = await update.timeout(const Duration(seconds: 12));
+        expect(fresh.fromCache, isFalse);
+        expect(Library.parse(LibraryKind.notes, fresh.value).fileCount, 1);
         expect(
           (await store.call('readCampusBoard', {'period': 'week'}))['status'],
           'ready',
@@ -289,6 +312,7 @@ void main() {
         await store.call('rewardPulse', {
           'session': rankedSession,
           'action': 'heartbeat',
+          'recordedMs': 100,
         });
         await Future<void>.delayed(const Duration(milliseconds: 150));
         await store.call('rewardPulse', {

@@ -15,11 +15,14 @@ Firebase competitive scores.
   the committed batch; unsent intervals remain queued. Personal timestamps do
   not award competitive points. Local history is uploaded once during upgrade.
 - `state/activity`: one active file session/account. Every interval is bounded by
-  two committed **server timestamps**. The next pulse settles the preceding
-  interval; points lag roughly one 15-second heartbeat. Gaps over 30 seconds,
-  paused intervals and intervals crossing Pakistan midnight earn zero. File
-  close pauses immediately; the uncredited 30-second UI grace then closes the
-  session. No manual Start button is required.
+  two committed **server timestamps**. Active study checkpoints run hourly,
+  at session transitions and near Pakistan midnight. Each checkpoint settles
+  the previous interval. Credit is capped by both server elapsed time and
+  recorded active time (up to one hour). Gaps over 61 minutes, paused intervals
+  and intervals crossing Pakistan midnight earn zero. Legacy clients without
+  recordedMs retain the 30-second limit. File close requests a pause immediately.
+  The uncredited 30-second UI grace then closes the session.
+  Deploy compatible merged rules before releasing the updated client.
 - `state/wallet`: daily claim 100; each seventh consecutive claim +200; milestones
   5/7/14/30/60/100 +50 once each. Rules validate the server date and exact deltas.
   Study points are floor(confirmed milliseconds × 100 / 3,600,000).

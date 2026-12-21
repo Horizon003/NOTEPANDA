@@ -6,9 +6,11 @@ import '../../core/widgets/surfaces.dart';
 class NotificationInboxView extends StatefulWidget {
   const NotificationInboxView({
     super.key,
+    this.pushStatus,
     required this.items,
     required this.onOpen,
   });
+  final Widget? pushStatus;
   final List<Map<String, dynamic>> items;
   final ValueChanged<Map<String, dynamic>> onOpen;
   @override
@@ -68,6 +70,7 @@ class _NotificationInboxViewState extends State<NotificationInboxView> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (widget.pushStatus != null) widget.pushStatus!,
                 Wrap(
                   spacing: 8,
                   children: [

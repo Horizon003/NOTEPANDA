@@ -5,6 +5,7 @@ with sync_playwright() as pw:
     browser = browser_for(pw)
     p = start(browser, "slides", reduce=True)
     click(p, "Create with Code")
+    click(p, "Advanced")
     text = "Clinical observation and follow up. " * 115 + "END"
     rows = [["ID", "Observation"], ["A", text], ["B", "Final row"]]
     table = dict(type="table", rows=rows, widths=[1, 3], x=60, y=100,
@@ -12,6 +13,7 @@ with sync_playwright() as pw:
     data = dict(format="notepanda", version="1.0", type="presentation", title="Long row",
                 aspectRatio="16:9", slides=[dict(title="Observations", elements=[table])])
     p.locator(".code-import textarea").fill(json.dumps(data))
+    click(p, "Preview")
     click(p, "Make Slides")
     until(p, "host.saved?.data")
     draft = snap(p)
@@ -36,9 +38,11 @@ with sync_playwright() as pw:
     # one slide. The last column carries independent values in both rows.
     p = start(browser, "slides", reduce=True)
     click(p, "Create with Code")
+    click(p, "Advanced")
     table.update(rows=[["Notes", "", "ID"], [text, "", "A"], ["", "", "B"]],
                  widths=[2, 2, 1], merges=[[0, 0, 1, 2], [1, 0, 2, 2]])
     p.locator(".code-import textarea").fill(json.dumps(data))
+    click(p, "Preview")
     click(p, "Make Slides")
     until(p, "host.saved?.data")
     draft = snap(p)
@@ -60,10 +64,12 @@ with sync_playwright() as pw:
     p.close()
     p = start(browser, "slides", reduce=True)
     click(p, "Create with Code")
+    click(p, "Advanced")
     data["slides"][0]["elements"][0].update(
         rows=[[text, "", "ID"], ["After heading", "", "C"]],
         merges=[[0, 0, 1, 2]])
     p.locator(".code-import textarea").fill(json.dumps(data))
+    click(p, "Preview")
     click(p, "Make Slides")
     until(p, "host.saved?.data")
     draft = snap(p)

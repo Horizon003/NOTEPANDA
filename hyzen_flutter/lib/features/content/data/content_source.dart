@@ -43,6 +43,14 @@ const publicContentKeys = {
   'pw_about',
 };
 
+const liveLibraryKeys = {
+  'pw_notes_tree',
+  'pw_special_tree',
+  'pw_mcqs_tree',
+  'pw_pastpapers',
+  'pw_lectures_tree',
+};
+
 /// Cached copies younger than this are used without re-downloading (big trees are 1–2 MB).
 const contentFreshFor = Duration(minutes: 15);
 
@@ -70,6 +78,37 @@ class LegacyContentSource {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Stream<ContentSnapshot> watch(String key) async* {
+    // Firestore owns reconnect and replays any changes missed while offline.
+    await for (final snap
+        in _db!
+            .collection('settings')
+            .doc(key)
+            .snapshots(includeMetadataChanges: true)) {
+      if (snap.metadata.isFromCache || snap.metadata.hasPendingWrites) continue;
+      final data = snap.data();
+      final now = DateTime.now();
+      final exists = snap.exists && data != null && data.containsKey('value');
+      final value = data?['value'];
+      try {
+        final raw = await compute(_encode, {
+          'value': value,
+          'exists': exists,
+          'fetchedAt': now.toIso8601String(),
+        });
+        await _box.put(key, raw);
+      } catch (_) {
+        /* A full cache must not block fresh content. */
+      }
+      yield ContentSnapshot(
+        value: value,
+        fromCache: false,
+        exists: exists,
+        fetchedAt: now,
+      );
     }
   }
 
@@ -122,13 +161,19 @@ final contentProvider = StreamProvider.family<ContentSnapshot, String>((
 ) async* {
   final src = ref.watch(contentSourceProvider);
   final force = forcedRefresh.remove(key);
+  final live =
+      src.online &&
+      (liveLibraryKeys.contains(key) ||
+          key == 'pw_settings' ||
+          key == 'pw_announcement');
   final c = await src.cached(key);
   if (c != null && !force) {
     yield c;
     final age = c.fetchedAt == null
         ? null
         : DateTime.now().difference(c.fetchedAt!);
-    if (key != 'pw_settings' &&
+    if (!live &&
+        key != 'pw_settings' &&
         key != 'pw_announcement' &&
         !force &&
         age != null &&
@@ -137,30 +182,42 @@ final contentProvider = StreamProvider.family<ContentSnapshot, String>((
     }
   }
   try {
-    if ((key == 'pw_settings' || key == 'pw_announcement') &&
-        ref.read(firebaseReadyProvider)) {
-      await for (final snap
-          in ref
-              .read(firestoreProvider)
-              .collection('settings')
-              .doc(key)
-              .snapshots(includeMetadataChanges: true)) {
-        final data = snap.data();
-        final now = DateTime.now();
-        final value = data?['value'];
-        final exists = snap.exists && data != null && data.containsKey('value');
-        final raw = await compute(_encode, {
-          'value': value,
-          'exists': exists,
-          'fetchedAt': now.toIso8601String(),
+    if (live) {
+      // One listener also serves pull-to-refresh. On a slow connection,
+      // release the spinner without giving up the next confirmed update.
+      final stream = src.watch(key);
+      if (c != null && !force) {
+        yield* stream;
+      } else {
+        yield* Stream<ContentSnapshot>.multi((sink) {
+          final deadline = Timer(const Duration(seconds: 20), () {
+            if (c != null) {
+              sink.add(c);
+            } else {
+              sink.addError(
+                ContentUnavailable(key, TimeoutException('offline')),
+              );
+            }
+          });
+          final sub = stream.listen(
+            (snap) {
+              deadline.cancel();
+              sink.add(snap);
+            },
+            onError: (Object error, StackTrace stack) {
+              deadline.cancel();
+              sink.addError(error, stack);
+            },
+            onDone: () {
+              deadline.cancel();
+              sink.close();
+            },
+          );
+          sink.onCancel = () {
+            deadline.cancel();
+            return sub.cancel();
+          };
         });
-        await Hive.box<String>(Boxes.contentCache).put(key, raw);
-        yield ContentSnapshot(
-          value: value,
-          fromCache: snap.metadata.isFromCache,
-          exists: exists,
-          fetchedAt: now,
-        );
       }
       return;
     }

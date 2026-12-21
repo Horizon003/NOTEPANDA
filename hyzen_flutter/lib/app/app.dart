@@ -1,3 +1,4 @@
+import '../features/content/data/content_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +17,12 @@ class HyzenApp extends ConsumerWidget {
   const HyzenApp({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Warm shared providers without rebuilding the application on every update.
+    if (ref.watch(authStateProvider.select((s) => s.valueOrNull != null))) {
+      for (final key in liveLibraryKeys) {
+        ref.listen(contentProvider(key), (_, __) {});
+      }
+    }
     final router = ref.watch(routerProvider);
     StudyNotificationScheduler.instance.bindOpenHandler((route) {
       WidgetsBinding.instance.addPostFrameCallback((_) => router.go(route));

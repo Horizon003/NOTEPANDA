@@ -323,6 +323,22 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Once the uploader takes a snapshot, its IDs are immutable, even if
+  // the response gets lost. Only extend an unsent, uninterrupted interval.
+  StudyEvent? _openInterval;
+  void _record(DateTime start, DateTime end) {
+    final last = _openInterval;
+    if (last != null && _events.isNotEmpty && identical(last, _events.last) &&
+        last.session == _session && last.end == start &&
+        dayKey(start) == last.day && dayKey(end) == last.day) {
+      _openInterval = StudyEvent(last.id, last.session, last.start, end, last.day);
+      _events.last = _openInterval!;
+    } else {
+      _events.addAll(splitSession(_session!, start, end));
+      _openInterval = _events.last;
+    }
+  }
+
   DateTime? _lastTick;
   Timer? _timer;
   int _elapsedTicks = 0;
@@ -516,7 +532,7 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
       } else if (delta >= 1000) {
         final used = delta ~/ 1000 * 1000;
         final end = _lastTick!.add(Duration(milliseconds: used));
-        _events.addAll(splitSession(_session!, _lastTick!, end));
+        _record(_lastTick!, end);
         _lastTick = end;
         _lastMs += used;
         if (_qualified) {
@@ -607,7 +623,13 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
       cloud: cloud,
       onRewards: onRewards,
       onRank: onRank,
-      events: () => pendingEvents,
+      events: () {
+        _openInterval = null;
+        return pendingEvents;
+      },
+      recordedMs: (id) => _events
+          .where((event) => event.session == id)
+          .fold<int>(0, (sum, e) => sum + e.end.difference(e.start).inMilliseconds),
       acknowledge: (ids) async {
         acknowledge(ids);
         await flush();
@@ -626,6 +648,7 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   void start() {
     if (running) return;
     _session ??= studyId();
+    _openInterval = null;
     running = true;
     if (_qualified) unawaited(_live(true));
     _sync?.changed();

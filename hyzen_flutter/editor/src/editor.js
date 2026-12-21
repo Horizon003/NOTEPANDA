@@ -925,6 +925,9 @@ export class Session {
       name.oninput()
     })
     if (!output) return
+    return this.saveOutput(output)
+  }
+  async saveOutput(output) {
     const { name, format } = output
     this.exporting = true
     let file
@@ -1061,6 +1064,7 @@ async function boot() {
         busy()
       }
     } else if (!config.hasPreview) session.previewLater()
+    return session
   }
   if (config.data)
     await start(validateModel(JSON.parse(config.data), config.kind), config.title, false)

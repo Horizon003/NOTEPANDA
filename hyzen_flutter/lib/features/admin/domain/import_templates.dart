@@ -78,24 +78,26 @@ String importTemplateCsv() => tableCsv([
 ]);
 String importTemplateJson() =>
     const JsonEncoder.withIndent('  ').convert(importTemplateRows);
-Uint8List importTemplateXlsx() {
+Uint8List importTemplateXlsx({bool blank = false}) {
   final zip = Archive();
   void put(String path, String text) {
     final bytes = utf8.encode(text);
     zip.addFile(ArchiveFile(path, bytes.length, bytes));
   }
 
-  const names = [
-    'Notes',
-    'Special Books and Notes',
-    'MCQs',
-    'Past Papers',
-    'Lectures',
-  ];
+  final names = blank
+      ? const ["Resources"]
+      : const [
+          'Notes',
+          'Special Books and Notes',
+          'MCQs',
+          'Past Papers',
+          'Lectures',
+        ];
   String esc(String s) => XmlText(s).toXmlString();
   put(
     '[Content_Types].xml',
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${[for (var i = 1; i <= 5; i++) '<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}</Types>',
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${[for (var i = 1; i <= names.length; i++) '<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}</Types>',
   );
   put(
     '_rels/.rels',
@@ -103,13 +105,13 @@ Uint8List importTemplateXlsx() {
   );
   put(
     'xl/workbook.xml',
-    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${[for (var i = 0; i < 5; i++) '<sheet name="${names[i]}" sheetId="${i + 1}" r:id="rId${i + 1}"/>'].join()}</sheets></workbook>',
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${[for (var i = 0; i < names.length; i++) '<sheet name="${names[i]}" sheetId="${i + 1}" r:id="rId${i + 1}"/>'].join()}</sheets></workbook>',
   );
   put(
     'xl/_rels/workbook.xml.rels',
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[for (var i = 1; i <= 5; i++) '<Relationship Id="rId$i" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet$i.xml"/>'].join()}</Relationships>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[for (var i = 1; i <= names.length; i++) '<Relationship Id="rId$i" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet$i.xml"/>'].join()}</Relationships>',
   );
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < names.length; i++) {
     final rows = importTemplateRows
         .where(
           (r) => switch (i) {
@@ -123,14 +125,22 @@ Uint8List importTemplateXlsx() {
         .toList();
     final table = [
       importTemplateRows.first.keys.toList(),
-      for (final row in rows) row.values.toList(),
+      if (!blank)
+        for (final row in rows) row.values.toList(),
     ];
     put(
       'xl/worksheets/sheet${i + 1}.xml',
-      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${[
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="6" width="23" customWidth="1"/><col min="7" max="8" width="45" customWidth="1"/><col min="9" max="9" width="14" customWidth="1"/></cols><sheetData>${[
         for (var y = 0; y < table.length; y++) '<row r="${y + 1}">${[for (var x = 0; x < table[y].length; x++) '<c r="${String.fromCharCode(65 + x)}${y + 1}" t="inlineStr"><is><t xml:space="preserve">${esc(table[y][x])}</t></is></c>'].join()}</row>',
-      ].join()}</sheetData></worksheet>',
+      ].join()}</sheetData><autoFilter ref="A1:I1"/><dataValidations count="2"><dataValidation type="list" allowBlank="1" sqref="A2:A2001"><formula1>"Notes,Books,Slides,Special Books,MCQs,Past Papers,Lectures"</formula1></dataValidation><dataValidation type="list" allowBlank="1" sqref="I2:I2001"><formula1>"true,false"</formula1></dataValidation></dataValidations></worksheet>',
     );
   }
   return Uint8List.fromList(ZipEncoder().encode(zip)!);
 }
+
+String get sheetHeader => importTemplateRows.first.keys.join('\t');
+String get sheetPrompt =>
+    '''Prepare a NotePanda import sheet from the files and links I supply.
+Return a tab-separated table only. Use this exact header once:
+$sheetHeader
+One file per row. Use only real supplied links. Never guess IDs, invent links or use folder links. Use the individual HTTPS Drive share link, a direct HTTPS document link or a YouTube link for Lectures. Keep the original file extension and name. Type must be Notes, Books, Slides, Special Books, MCQs, Past Papers or Lectures. Keep years like 2nd Professional and semesters like Semester 1. Use the subject and topic from my folder structure. Use the resource type for Section unless I give a category. Use true for published unless marked draft (false). No formulas, markdown or extra commentary. Ask me first if the year, semester, subject or links are missing.''';

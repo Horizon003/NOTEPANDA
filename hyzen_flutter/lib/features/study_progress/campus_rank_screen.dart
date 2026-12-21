@@ -86,10 +86,9 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       );
     } else {
       WidgetsBinding.instance.addObserver(this);
-      _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-        if (_foreground) unawaited(load());
+      _timer = Timer.periodic(studySyncInterval, (_) {
+        refreshIfVisible();
       });
-      _watchLoaded(30);
       unawaited(load());
     }
   }
@@ -97,27 +96,37 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
   final SharedPreferences prefs;
   final String key, period;
   Timer? _timer;
-  StreamSubscription<Map<String, dynamic>>? _live;
+  bool _dueOnResume = false;
+  bool _refreshScheduled = false;
   bool _foreground = true;
   bool loading = false, _pending = false;
   bool _pendingMore = false;
-  int _watched = 0;
-  void _watchLoaded(int size) {
-    if (cloud?.supportsRealtime != true || _watched == size) return;
-    _watched = size;
-    unawaited(_live?.cancel());
-    _live = cloud!.watch('rank:$period:$size').listen((_) {
-      if (mounted && _foreground) unawaited(load());
-    }, onError: (Object _) {
-      // Reattach after the next successful refresh, including after reconnect.
-      _watched = 0;
+  int _window = 30;
+
+  void refreshIfVisible() {
+    if (!_foreground) {
+      _dueOnResume = true;
+      return;
+    }
+    _dueOnResume = false;
+    // Merge timer and study events raised in the same turn.
+    if (_refreshScheduled) return;
+    _refreshScheduled = true;
+    scheduleMicrotask(() {
+      _refreshScheduled = false;
+      if (!mounted) return;
+      if (!_foreground) {
+        _dueOnResume = true;
+        return;
+      }
+      unawaited(load());
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground) unawaited(load());
+    if (_foreground && _dueOnResume) refreshIfVisible();
   }
 
   CampusBoard decode(Map<String, dynamic> data, {bool cached = false}) =>
@@ -152,10 +161,10 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
     }
     loading = true;
     final prior = state.valueOrNull;
-    final window = _watched < 30 ? 30 : _watched;
+    final window = _window;
     try {
-      // Read the expanded live window in one snapshot. A learner can cross
-      // the old page boundary between a cursor read and a listener refresh.
+      // Read the expanded window in one snapshot. A learner can cross
+      // the old page boundary between a cursor read and an hourly refresh.
       final expand = more && cloud!.supportsRealtime;
       var data = await cloud!.call('readCampusBoard', {
         'period': period,
@@ -180,7 +189,7 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       final board = decode(data);
       state = AsyncData(board);
       final pages = (board.entries.length + 29) ~/ 30;
-      _watchLoaded(pages > 1 ? pages * 30 : 30);
+      _window = pages > 1 ? pages * 30 : 30;
       try {
         await prefs.setString(key, jsonEncode(data));
       } catch (_) {
@@ -191,12 +200,22 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       if (error is FirebaseException) {
         final message = switch (error.code) {
           'unauthenticated' => 'Sign in again to refresh your rank.',
-          'permission-denied' => 'Your account cannot access this ranking. Check your account and try again.',
-          'failed-precondition' => 'This leaderboard is still being set up. Try again later.',
+          'permission-denied' =>
+            'Your account cannot access this ranking. Check your account and try again.',
+          'failed-precondition' =>
+            'This leaderboard is still being set up. Try again later.',
           _ => null,
         };
         if (message != null) {
-          state = AsyncData(CampusBoard(message, [], null, null, statusCode: 'unavailable'));
+          state = AsyncData(
+            CampusBoard(message, [], null, null, statusCode: 'unavailable'),
+          );
+          // A later connectivity failure must not restore rows after access was denied.
+          try {
+            await prefs.remove(key);
+          } catch (_) {
+            // The in-memory board is already cleared.
+          }
           return;
         }
       }
@@ -250,7 +269,6 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
   @override
   void dispose() {
     _timer?.cancel();
-    _live?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     cloud?.dispose();
     super.dispose();
@@ -271,7 +289,7 @@ final campusBoardProvider = StateNotifierProvider.autoDispose
         period,
       );
       ref.listen(rankRefreshProvider, (_, __) {
-        unawaited(controller.load());
+        controller.refreshIfVisible();
       });
       return controller;
     });
@@ -638,6 +656,11 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                     ),
                   ],
                 ),
+                if (!board.cached)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text('Rankings refresh hourly.'),
+                  ),
                 if (board.cached)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),

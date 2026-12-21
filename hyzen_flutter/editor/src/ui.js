@@ -82,6 +82,8 @@ const strokes = {
   rotate: 'M4 3V9H10M4 9a9 9 0 1 1 0 7',
   check: 'M4 12 9 17 20 6',
   more: 'M5 12h.2M12 12h.2M19 12h.2',
+  copySheet: 'M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2',
+  pasteSheet: 'M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 12h8M8 16h5',
   duplicate: 'M8 8H21V21H8ZM4 16H3V3H16V4',
   crop: 'M3 6H18V21M6 3V18H21',
   play: 'M7 4 20 12 7 20Z',

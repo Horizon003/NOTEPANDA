@@ -14,12 +14,14 @@ test('authenticated HTTP flow verifies tokens, roles, canonical membership and r
   const fields={verified:{booleanValue:true},academicYear:{integerValue:'1'},campusId:{stringValue:'college-a'},optOut:{booleanValue:false},alias:{stringValue:'Student'}};
   const doc=()=>({name:'projects/test-project/databases/(default)/documents/campusMemberships/student',fields:{...fields,verified:{booleanValue:verified}}});
   const originalFetch=globalThis.fetch;
-  globalThis.fetch=async input=>{
+  let lastPush;
+  globalThis.fetch=async (input,options)=>{
     const url=String(input);
     if(url.startsWith('https://www.googleapis.com/'))return Response.json({keys:[jwk]});
     if(url.includes('/documents/campusMemberships?'))return Response.json({documents:[doc()]});
     if(url.endsWith('/documents/campusMemberships/student'))return Response.json(doc());
     if(url==='https://api.onesignal.com/notifications'){
+      lastPush=JSON.parse(options.body);
       providerCalls++;
       if(concurrentAcceptedId){
         sql.prepare("UPDATE messages SET provider_id='accepted-by-other-request',state='accepted' WHERE id=?").run(concurrentAcceptedId);
@@ -85,5 +87,22 @@ test('authenticated HTTP flow verifies tokens, roles, canonical membership and r
     assert.equal(sql.prepare('SELECT state FROM messages WHERE id=?').get(concurrentAcceptedId).state,'accepted');
     const inbox=await (await call('/inbox','student')).json();
     assert.ok(inbox.items.some(item=>item.id===concurrentAcceptedId));
+  });
+  await t.test('self test uses only the signed-in administrator and Android channel',async()=>{
+    concurrentAcceptedId=null;
+    const message={id:'abcdef12-2222-4222-8222-222222222222',title:'Test',body:'Test alert',route:'/study',category:'material',target:'self'};
+    assert.equal((await call('/send','student',message)).status,403);
+    assert.equal((await call('/send','admin',message)).status,200);
+    assert.deepEqual(lastPush.include_aliases.external_id,['admin']);
+    assert.equal(lastPush.existing_android_channel_id,'notepanda_updates');
+    assert.equal((await (await call('/inbox/'+message.id,'student')).json()).items.length,0);
+    assert.equal((await (await call('/inbox/'+message.id,'admin')).json()).items.length,1);
+  });
+  await t.test('per-account limits run before sending or reading',async()=>{
+    const keys=[];
+    env.SEND_LIMIT=env.READ_LIMIT={limit:async({key})=>{keys.push(key);return {success:false}}};
+    assert.equal((await call('/send','admin',{})).status,429);
+    assert.equal((await call('/inbox','student')).status,429);
+    assert.deepEqual(keys,['admin','student']);
   });
 });

@@ -8,6 +8,8 @@ import 'study_session.dart';
 /// PUSH_API_BASE belongs only to the independent OneSignal sender.
 const studyApiBase = 'firestore://pharmawhisper-debd2';
 
+const studySyncInterval = Duration(hours: 1);
+
 class StudyCloud {
   StudyCloud(this.user, {FirebaseFirestore? firestore}) : _database = firestore;
   final User user;
@@ -34,8 +36,11 @@ class StudySyncWorker {
     required this.session,
     required this.onStatus,
     this.onRewards,
+    this.recordedMs,
+    this.now = DateTime.now,
     this.onRank,
   }) {
+    _uploadAfter(Duration.zero);
     _schedule(Duration.zero);
   }
   final void Function(Map<String, dynamic>)? onRewards;
@@ -46,10 +51,13 @@ class StudySyncWorker {
   final bool Function() running;
   final String? Function() session;
   final void Function(String) onStatus;
-  Timer? _timer;
-  bool _disposed = false, _busy = false, _dirty = false, _rankPaused = false;
-  int _failures = 0;
-  String? _lease, _rewardLease;
+  final int Function(String)? recordedMs;
+  final DateTime Function() now;
+  Timer? _timer, _uploadTimer, _offlineFlush;
+  bool _disposed = false, _busy = false, _dirty = false, _paused = false;
+  int _failures = 0, _baseline = 0;
+  String? _lease;
+
   void _schedule(Duration delay) {
     _timer?.cancel();
     if (!_disposed) _timer = Timer(delay, _run);
@@ -57,17 +65,124 @@ class StudySyncWorker {
 
   void changed() {
     _dirty = true;
-    if (!_busy) _schedule(const Duration(seconds: 1));
+    if (!running()) {
+      _offlineFlush?.cancel();
+      _offlineFlush = null;
+      _flushHistory();
+    }
+    if (!_busy) _schedule(Duration.zero);
+  }
+
+  // Close the interval just before the Pakistan calendar day changes.
+  // A further boundary at midnight keeps the uncredited crossing short.
+  Duration _nextCheck() {
+    final local = now().toUtc().add(const Duration(hours: 5));
+    final until = DateTime.utc(
+      local.year,
+      local.month,
+      local.day + 1,
+    ).difference(local);
+    const margin = Duration(seconds: 15);
+    final boundary = until > margin
+        ? until - margin
+        : until + const Duration(seconds: 1);
+    return boundary < studySyncInterval ? boundary : studySyncInterval;
   }
 
   Future<void> _run() async {
-    _timer = null;
     if (_disposed || _busy) return;
     _busy = true;
     _dirty = false;
-    var failed = false;
+    var retry = false;
     try {
-      final batch = events().take(100).toList();
+      final current = session();
+      final active = running() && current != null;
+      final id = _lease ?? current;
+      if (id == null || (!active && _lease == null)) return;
+      final action = current != id
+          ? 'stop'
+          : !active
+          ? 'pause'
+          : _lease == null || _paused
+          ? 'start'
+          : 'heartbeat';
+      if (action == 'pause' && _paused) return;
+      final total = recordedMs?.call(id) ?? 0;
+      final result = await cloud.call('rewardPulse', {
+        'session': id,
+        'action': action,
+        if (action != 'start' && recordedMs != null)
+          'recordedMs': (total - _baseline).clamp(
+            0,
+            studySyncInterval.inMilliseconds,
+          ),
+      });
+      if (_disposed) return;
+      _offlineFlush?.cancel();
+      _offlineFlush = null;
+      _baseline = total;
+      _lease = action == 'stop' ? null : id;
+      _paused = action == 'pause';
+      if (action == 'stop' && active) _dirty = true;
+      onRewards?.call(result);
+      if (action != 'start') onRank?.call();
+    } catch (_) {
+      // Keep history moving even if only the scoring endpoint is down.
+      if (!_disposed && running()) {
+        _offlineFlush ??= Timer.periodic(
+          studySyncInterval,
+          (_) => _flushHistory(),
+        );
+      }
+      retry = true;
+      if (!_disposed) onStatus('Offline · verified points pending');
+    } finally {
+      _busy = false;
+      if (!_disposed) {
+        if (_dirty) {
+          _schedule(Duration.zero);
+        } else if (retry) {
+          _schedule(const Duration(minutes: 1));
+        } else if (running()) {
+          _timer?.cancel();
+          _timer = Timer(_nextCheck(), () {
+            _flushHistory();
+            unawaited(_run());
+          });
+        }
+      }
+    }
+  }
+
+  // Drain a fixed snapshot. Upload retries must never trigger extra pulses.
+  List<StudyEvent> _queue = [];
+  bool _uploading = false, _again = false;
+  void _flushHistory() {
+    if (_queue.isNotEmpty || _uploading) {
+      _again = true;
+    } else {
+      _uploadAfter(Duration.zero);
+    }
+  }
+
+  void _uploadAfter(Duration delay) {
+    if (_disposed) return;
+    if (_uploading) {
+      _again = true;
+      return;
+    }
+    _uploadTimer?.cancel();
+    _uploadTimer = Timer(delay, _upload);
+  }
+
+  Future<void> _upload() async {
+    if (_disposed) return;
+    _uploadTimer = null;
+    _uploading = true;
+    var failed = false;
+    if (_queue.isEmpty) _queue = List.of(events());
+    try {
+      final batch = _queue.take(100).toList();
       if (batch.isNotEmpty) {
         final result = await cloud.call('syncStudy', {
           'events': batch.map((e) => e.toJson()).toList(),
@@ -78,12 +193,13 @@ class StudySyncWorker {
             .where(sent.contains)
             .toSet();
         if (!_disposed) await acknowledge(accepted);
+        _queue.removeWhere((e) => accepted.contains(e.id));
         if (accepted.isEmpty) throw StateError('No events acknowledged.');
       }
       if (!_disposed) {
         onStatus(
-          events().isEmpty
-              ? 'Personal study history synced'
+          _queue.isEmpty
+              ? 'Study history syncs hourly'
               : 'Syncing saved study history',
         );
       }
@@ -93,72 +209,20 @@ class StudySyncWorker {
       _failures = (_failures + 1).clamp(1, 6);
       if (!_disposed) onStatus('Offline · study history safely queued');
     }
-    if (!_disposed) {
-      try {
-        final current = session();
-        if (running() && current != null) {
-          final reward = await cloud.call('rewardPulse', {
-            'session': current,
-            'action': _rewardLease == current ? 'heartbeat' : 'start',
-          });
-          _rewardLease = current;
-          if (!_disposed) onRewards?.call(reward);
-        } else if (_rewardLease != null) {
-          final reward = await cloud.call('rewardPulse', {
-            'session': _rewardLease,
-            'action': current == null ? 'stop' : 'pause',
-          });
-          _rewardLease = null;
-          if (!_disposed) onRewards?.call(reward);
-        }
-      } catch (_) {
-        _rewardLease = null;
-      }
-      try {
-        final current = session();
-        if (running() && current != null) {
-          await cloud.call('studyPulse', {
-            'session': current,
-            'action': _lease == current && !_rankPaused ? 'heartbeat' : 'start',
-          });
-          _lease = current;
-          _rankPaused = false;
-          if (!_disposed) onRank?.call();
-        } else if (_lease != null && (!_rankPaused || current == null)) {
-          await cloud.call('studyPulse', {
-            'session': _lease,
-            'action': current == null ? 'stop' : 'pause',
-          });
-          if (current == null) {
-            _lease = null;
-          } else {
-            _rankPaused = true;
-          }
-          if (!_disposed) onRank?.call();
-        }
-      } catch (_) {
-        _lease = null; /* Unverified time never becomes rank points. */
-      }
+    _uploading = false;
+    if (failed) {
+      _uploadAfter(Duration(seconds: (5 * (1 << _failures)).clamp(10, 300)));
+    } else if (_queue.isNotEmpty || _again) {
+      if (_queue.isEmpty) _again = false;
+      _uploadAfter(const Duration(seconds: 1));
     }
-    _busy = false;
-    _schedule(
-      Duration(
-        seconds: _dirty
-            ? 0
-            : failed
-            ? (5 * (1 << _failures)).clamp(10, 300)
-            : running()
-            ? 15
-            : events().isNotEmpty
-            ? 1
-            : 60,
-      ),
-    );
   }
 
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _uploadTimer?.cancel();
+    _offlineFlush?.cancel();
     cloud.dispose();
   }
 }

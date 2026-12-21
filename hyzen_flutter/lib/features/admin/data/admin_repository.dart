@@ -54,8 +54,16 @@ class AdminRepository {
   Future<void> setProfessionalVerification(
     String uid,
     int year,
-    bool verified,
-  ) async {
+    bool verified, {
+    String? campusId,
+  }) async {
+    if (campusId != null &&
+        campusId.isNotEmpty &&
+        !RegExp(r'^[a-zA-Z0-9_-]{1,80}$').hasMatch(campusId)) {
+      throw FriendlyException(
+        'College ID must use 1–80 letters, digits, underscores or hyphens.',
+      );
+    }
     _guard();
     if (!RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(uid) ||
         year < 1 ||
@@ -68,11 +76,14 @@ class AdminRepository {
     await _db.runTransaction((tx) async {
       _guard();
       final old = (await tx.get(member)).data() ?? <String, dynamic>{};
+      final updated = Map<String, dynamic>.from(old);
+      if (campusId != null) updated.remove("campusId");
       tx.delete(_db.collection('professionalRanks').doc(uid));
       tx.set(member, {
-        ...old,
+        ...updated,
         'academicYear': year,
         'verified': verified,
+        if (campusId != null && campusId.isNotEmpty) 'campusId': campusId,
         'alias': old['alias'] ?? 'Student',
         'optOut': old['optOut'] ?? true,
         'verificationUpdatedAt': FieldValue.serverTimestamp(),

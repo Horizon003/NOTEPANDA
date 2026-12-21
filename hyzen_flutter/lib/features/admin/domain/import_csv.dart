@@ -54,6 +54,12 @@ List<List<String>> parseCsv(String input) {
     row = [];
   }
 
+  final first = text.split('\n').first;
+  final delimiter = first.contains('\t')
+      ? '\t'
+      : first.contains(';') && !first.contains(',')
+      ? ';'
+      : ',';
   for (var i = 0; i < text.length; i++) {
     final c = text[i];
     if (quoted) {
@@ -68,7 +74,7 @@ List<List<String>> parseCsv(String input) {
       } else {
         field.write(c);
       }
-    } else if (c == ',') {
+    } else if (c == delimiter) {
       cell();
     } else if (c == '\n' || c == '\r') {
       if (c == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
@@ -130,6 +136,9 @@ ImportPreview validateImport(
   for (var i = 1; i < csv.length; i++) {
     final row = csv[i];
     final origin = '$source row ${i + 1}';
+    if (row.length == headers.length - 1 && headers.last == 'published') {
+      row.add('');
+    }
     if (row.length != headers.length) {
       errors.add(
         '$origin: Expected ${headers.length} columns, found ${row.length}.',
@@ -142,6 +151,11 @@ ImportPreview validateImport(
     for (final key in required) {
       values.putIfAbsent(key, () => '');
     }
+    final rawLink = values['url']!;
+    if (RegExp(r'^[A-Za-z0-9_-]{20,128}$').hasMatch(rawLink)) {
+      values['url'] = 'https://drive.google.com/file/d/$rawLink/view';
+    }
+    final linkHost = Uri.tryParse(values['url']!)?.host ?? '';
     final type = values['kind']!.isEmpty
         ? defaultType
         : values['kind']!.toLowerCase();
@@ -161,6 +175,14 @@ ImportPreview validateImport(
     }
     if (type == 'auto' || type.isEmpty) {
       normalizedType ??= importResourceType(values['section'] ?? '');
+      if (linkHost == 'youtu.be' ||
+          linkHost == 'youtube.com' ||
+          linkHost.endsWith('.youtube.com')) {
+        normalizedType = 'lectures';
+      }
+      final name = values['title']!.toLowerCase();
+      normalizedType ??= importResourceType(source.split('.').first);
+      normalizedType ??= RegExp(r'\bmcqs?\b').hasMatch(name) ? 'mcqs' : 'notes';
     }
     final lecture = normalizedType == 'lectures';
     final kind = lecture
@@ -184,6 +206,29 @@ ImportPreview validateImport(
         _ => '',
       };
     }
+    if (!lecture && normalizedType != null) {
+      if (values['section']!.isEmpty) {
+        values['section'] = switch (normalizedType) {
+          'papers' => 'Past Papers',
+          'mcqs' => 'MCQs',
+          'special' => 'Special Books',
+          _ =>
+            RegExp(
+                  r'\b(text)?books?\b',
+                  caseSensitive: false,
+                ).hasMatch(values['title']!)
+                ? 'Books'
+                : 'Notes',
+        };
+      }
+      if (values['topic']!.isEmpty) {
+        values['topic'] = values['title']!.replaceFirst(
+          RegExp(r'\.[a-zA-Z0-9]{2,5}$'),
+          '',
+        );
+      }
+      if (values['title']!.isEmpty) values['title'] = values['topic']!;
+    }
     final labels = [for (final key in required.sublist(1, 6)) values[key]!];
     if (lecture) {
       if (labels[3].isEmpty) labels[3] = 'Lectures';
@@ -192,7 +237,11 @@ ImportPreview validateImport(
     }
     final title = values['title']!, url = values['url']!;
     final uri = Uri.tryParse(url);
-    final published = (values['published'] ?? 'true').toLowerCase();
+    final published = switch ((values['published'] ?? 'true').toLowerCase()) {
+      'yes' || 'published' => 'true',
+      'no' || 'draft' => 'false',
+      final flag => flag,
+    };
     final before = errors.length;
     if (kind == null) {
       errors.add(
@@ -207,8 +256,15 @@ ImportPreview validateImport(
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        RegExp(r'\s').hasMatch(url) ||
         url.length > 2000) {
       errors.add('$origin: Provide a complete HTTPS file URL.');
+    }
+    if (linkHost == 'drive.google.com' && DriveLinks.fileId(url).isEmpty) {
+      errors.add(
+        '$origin: Use an individual Drive file link instead of a folder.',
+      );
     }
     if (RegExp(r'REPLACE_WITH_FILE_ID|/FILE_ID|=VIDEO_ID').hasMatch(url)) {
       errors.add('$origin: Replace the example file link with your real link.');
@@ -375,6 +431,13 @@ String canonicalHeader(String value) {
     'url' ||
     'link' ||
     'filelink' ||
+    'googledrivelink' ||
+    'driveurl' ||
+    'fileurl' ||
+    'drivefileid' ||
+    'fileid' ||
+    'sharelink' ||
+    'googledrive' ||
     'drivelink' ||
     'pdflink' ||
     'pdfurl' ||

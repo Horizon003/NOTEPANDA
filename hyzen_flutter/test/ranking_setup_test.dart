@@ -98,6 +98,9 @@ void main() {
         expect(controller.state.requireValue.statusCode, 'unavailable');
         expect(controller.state.requireValue.entries, isEmpty);
       }
+      cloud.failure = 'unavailable';
+      await controller.load();
+      expect(controller.state.requireValue.entries, isEmpty);
       cloud.failure = null;
       await controller.load();
       expect(controller.state.requireValue.entries.length, 30);
@@ -106,7 +109,7 @@ void main() {
     }
   });
 
-  testWidgets('expanded ranking refreshes across the original page boundary', (tester) async {
+  testWidgets('expanded ranking ignores live changes and refreshes hourly', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final cloud = LiveRankingCloud();
     final controller = CampusController(
@@ -120,8 +123,13 @@ void main() {
       expect(controller.state.requireValue.entries.first.uid, 'learner40');
       expect(controller.state.requireValue.entries.length, 60);
       cloud.learners.removeAt(0);
+      final before = cloud.requests.length;
       cloud.changes.add({});
-      await tester.pump();
+      await tester.pump(const Duration(minutes: 59, seconds: 59));
+      expect(cloud.requests.length, before);
+      expect(cloud.changes.hasListener, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(cloud.requests.length, before + 1);
       expect(cloud.requests.last, 60);
       expect(controller.state.requireValue.entries.last.uid, 'learner60');
       expect(controller.state.requireValue.entries.last.rank, 60);

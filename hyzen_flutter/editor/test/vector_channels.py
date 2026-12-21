@@ -6,6 +6,7 @@ with sync_playwright() as pw:
     p = start(browser, "slides", size=(360, 750), reduce=True)
     p.set_default_timeout(6000)
     click(p, "Create with Code")
+    click(p, "Advanced")
     svg = ('<svg viewBox="0 0 400 200">'
            '<rect x="0" y="0" width="200" height="200" fill="#115522" stroke="#881133" stroke-width="5"/>'
            '<circle cx="300" cy="100" r="90" fill="#881133"/></svg>')
@@ -13,6 +14,7 @@ with sync_playwright() as pw:
     project = dict(format="notepanda", version="1.0", type="presentation", title="Vector",
                    aspectRatio="16:9", slides=[dict(title="Shapes", elements=[item])])
     p.locator(".code-import textarea").fill(json.dumps(project))
+    click(p, "Preview")
     click(p, "Make Slides")
     until(p, "host.saved?.data")
     p.locator(".scene .object.shape").first.click()

@@ -5,6 +5,10 @@ import '../../../core/widgets/common.dart';
 import '../data/admin_repository.dart';
 import 'admin_management.dart' show adminAction;
 
+final _recordsProvider = Provider.autoDispose(
+  (ref) => ref.watch(adminRepositoryProvider).professionalMemberships(),
+);
+
 class ProfessionalVerificationScreen extends ConsumerStatefulWidget {
   const ProfessionalVerificationScreen({super.key});
   @override
@@ -13,11 +17,14 @@ class ProfessionalVerificationScreen extends ConsumerStatefulWidget {
 }
 
 class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
+  final campus = TextEditingController();
+  String? selectedUid;
   final uid = TextEditingController();
   int year = 1;
   bool verified = true, busy = false;
   @override
   void dispose() {
+    campus.dispose();
     uid.dispose();
     super.dispose();
   }
@@ -29,7 +36,15 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
       ref,
       () => ref
           .read(adminRepositoryProvider)
-          .setProfessionalVerification(uid.text.trim(), year, verified),
+          .setProfessionalVerification(
+            uid.text.trim(),
+            year,
+            verified,
+            campusId:
+                campus.text.trim().isEmpty && selectedUid != uid.text.trim()
+                ? null
+                : campus.text.trim(),
+          ),
       message: 'Professional verification saved',
     );
     if (mounted) setState(() => busy = false);
@@ -37,6 +52,11 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(isAdminProvider)) {
+      return const Scaffold(
+        body: Center(child: Text('Administrator access required')),
+      );
+    }
     if (!ref.watch(firebaseReadyProvider)) {
       return const Scaffold(
         appBar: HTopBar(title: 'Professional verification'),
@@ -45,7 +65,7 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
         ),
       );
     }
-    final repo = ref.watch(adminRepositoryProvider);
+    final records = ref.watch(_recordsProvider);
     return Scaffold(
       appBar: const HTopBar(title: 'Professional verification'),
       body: ListView(
@@ -58,9 +78,25 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: uid,
+            onChanged: (_) {
+              if (selectedUid != null) {
+                campus.clear();
+                selectedUid = null;
+              }
+            },
             decoration: const InputDecoration(
               labelText: 'Student account ID',
               helperText: 'Copy the exact UID from the student’s account.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: campus,
+            decoration: const InputDecoration(
+              labelText: 'College ID (optional)',
+              helperText:
+                  'Use the same code for everyone in a college, e.g. pharm-lahore. Clear a selected record’s code to remove it.',
+              helperMaxLines: 4,
             ),
           ),
           const SizedBox(height: 12),
@@ -89,7 +125,7 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
           ),
           const SizedBox(height: 20),
           StreamBuilder<List<Map<String, dynamic>>>(
-            stream: repo.professionalMemberships(),
+            stream: records,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return const Text(
@@ -117,6 +153,8 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
                       isThreeLine: true,
                       onTap: () => setState(() {
                         uid.text = '${m['uid']}';
+                        selectedUid = uid.text;
+                        campus.text = '${m['campusId'] ?? ''}';
                         year =
                             (m['requestedYear'] as num? ??
                                     m['academicYear'] as num?)

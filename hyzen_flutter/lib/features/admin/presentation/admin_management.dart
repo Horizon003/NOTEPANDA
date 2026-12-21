@@ -91,7 +91,6 @@ const creditFields = [
   AdminField('photo', 'Profile photo', type: 'image'),
   AdminField('featured', 'Featured creator', type: 'bool'),
   AdminField('accent', 'Accent colour (#RRGGBB)'),
-  AdminField('glow', 'Website highlight colour (#RRGGBB)'),
 ];
 const socialFields = [
   AdminField(
@@ -220,25 +219,10 @@ List<AdminField> documentFields(String section) => switch (section) {
     AdminField('vision', 'Vision', type: 'html'),
   ],
   'settings' => const [
-    AdminField('websiteName', 'Platform name', fallback: 'NotePanda'),
-    AdminField('heroTitle', 'Home headline'),
-    AdminField('heroSubtitle', 'Home subtitle'),
     AdminField('email', 'Contact email'),
-    AdminField('contactNumber', 'Contact phone'),
     AdminField('whatsapp', 'WhatsApp'),
-    AdminField('footerText', 'Footer'),
     AdminField('currency', 'Currency', fallback: 'PKR'),
     AdminField('logoUrl', 'Logo', type: 'image'),
-    AdminField('brandPlateUrl', 'Brand image', type: 'image'),
-    AdminField('faviconUrl', 'Website favicon', type: 'image'),
-    AdminField('seoTitle', 'Website SEO title'),
-    AdminField('seoDescription', 'Website SEO description', type: 'multiline'),
-    AdminField(
-      'notifications',
-      'Enable notifications',
-      type: 'bool',
-      fallback: true,
-    ),
     AdminField('shopComingSoon', 'Shop coming soon', type: 'bool'),
     AdminField(
       'androidLatestVersionCode',
@@ -299,7 +283,7 @@ String sectionTitle(String section) => switch (section) {
   'blogs' => 'Blog posts',
   'connection' => 'Connection',
   'data' => 'Data Manager',
-  'theme' => 'Theme studio',
+  'theme' => 'Theme logos',
   _ =>
     section.isEmpty
         ? 'Admin'
@@ -1006,39 +990,6 @@ class _AdminListState extends ConsumerState<AdminListScreen> {
                   ),
                 ),
               ),
-              if (widget.section == 'credits')
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: DropdownButtonFormField<String>(
-                      initialValue: '${asMap(v)['layout'] ?? 'stack'}',
-                      decoration: const InputDecoration(
-                        labelText: 'Website team layout',
-                      ),
-                      items:
-                          [
-                                ...{
-                                  'stack',
-                                  'grid2',
-                                  'grid3',
-                                  '${asMap(v)['layout'] ?? 'stack'}',
-                                },
-                              ]
-                              .map(
-                                (s) =>
-                                    DropdownMenuItem(value: s, child: Text(s)),
-                              )
-                              .toList(),
-                      onChanged: (value) => adminAction(
-                        context,
-                        ref,
-                        () => ref.read(adminRepositoryProvider).patch(key, {
-                          'layout': value,
-                        }),
-                      ),
-                    ),
-                  ),
-                ),
               if (list.isEmpty)
                 const SliverToBoxAdapter(
                   child: EmptyState(
@@ -1536,12 +1487,8 @@ class AdminStatsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orders = asMapList(
-          ref.watch(adminValueProvider('pw_orders')).valueOrNull,
-        ),
-        stats = asMap(ref.watch(adminValueProvider('pw_stats')).valueOrNull),
-        users = asMapList(
-          ref.watch(adminValueProvider('pw_users')).valueOrNull,
-        );
+      ref.watch(adminValueProvider('pw_orders')).valueOrNull,
+    );
     final revenue = orders
         .where(
           (o) => !['Cancelled', 'Rejected', 'Refunded'].contains(o['status']),
@@ -1575,9 +1522,6 @@ class AdminStatsScreen extends ConsumerWidget {
           const Gap(20),
           for (final pair in [
             ('Orders', '${orders.length}'),
-            ('Website students', '${users.length}'),
-            ('Website visits', '${stats['visits'] ?? 0}'),
-            ('PDF downloads', '${stats['downloads'] ?? 0}'),
             (
               'Best seller',
               best.isEmpty
@@ -1872,7 +1816,7 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
   Widget build(BuildContext context) {
     final a = ref.watch(adminValueProvider('pw_settings'));
     return Scaffold(
-      appBar: const HTopBar(title: 'Theme studio'),
+      appBar: const HTopBar(title: 'Theme logos'),
       body: a.when(
         loading: () => const SkeletonList(),
         error: (e, _) => ErrorState(
@@ -1881,17 +1825,8 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
         ),
         data: (v) {
           final settings = asMap(v);
-          final appearance = asMap(
-            asMap(settings['themeAppearance'])[selected],
-          );
           final logo = asMap(settings['themeLogos'])[selected];
-          final initial = {
-            'logo': logo == '__default' ? '' : logo ?? '',
-            'ring': appearance['ring'] ?? '#dff4e8',
-            'glow': appearance['glow'] ?? '#087747',
-            'glitter': appearance['glitter'] ?? '#087747',
-            'defaultTheme': settings['appTheme'] ?? 'green',
-          };
+          final initial = {'logo': logo == '__default' ? '' : logo ?? ''};
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
@@ -1934,31 +1869,7 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
               const Gap(20),
               AdminForm(
                 key: ValueKey(selected),
-                fields: [
-                  const AdminField('logo', 'Theme logo', type: 'image'),
-                  const AdminField(
-                    'ring',
-                    'Website ring colour',
-                    type: 'color',
-                  ),
-                  const AdminField(
-                    'glow',
-                    'Website highlight colour',
-                    type: 'color',
-                  ),
-                  const AdminField(
-                    'glitter',
-                    'Website star colour',
-                    type: 'color',
-                  ),
-                  AdminField(
-                    'defaultTheme',
-                    'Default app palette',
-                    type: 'choice',
-                    options: brandPalettes.keys.toList(),
-                    fallback: 'green',
-                  ),
-                ],
+                fields: [const AdminField('logo', 'Theme logo', type: 'image')],
                 initial: initial,
                 onSave: (m) => adminAction(
                   context,
@@ -1967,10 +1878,6 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
                     'themeLogos.$selected': '${m['logo']}'.isEmpty
                         ? '__default'
                         : m['logo'],
-                    'themeAppearance.$selected.ring': m['ring'],
-                    'themeAppearance.$selected.glow': m['glow'],
-                    'themeAppearance.$selected.glitter': m['glitter'],
-                    'appTheme': m['defaultTheme'],
                   }),
                 ),
               ),

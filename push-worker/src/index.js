@@ -44,6 +44,9 @@ export default {
     if(request.method==='OPTIONS')return reply({});
     try {
       const user=await identity(request,env),path=new URL(request.url).pathname;
+      const limit=path==='/send'?env.SEND_LIMIT:env.READ_LIMIT;
+      if(limit && !(await limit.limit({key:user.uid})).success)
+        return reply({error:'Too many requests. Try again in one minute.'},429);
       if(['/syncStudy','/studyPulse','/readCampusBoard','/setRankPrivacy'].includes(path)&&request.method==='POST') {
         const text=await request.text();if(text.length>32768)return reply({error:'Payload too large'},413);
         const data=JSON.parse(text).data||{};
@@ -74,7 +77,7 @@ export default {
       }
       if(path==='/send' && request.method==='POST') {
         if(Number(request.headers.get('content-length')||0)>8192)return reply({error:'Payload too large'},413);
-        const text=await request.text();if(text.length>8192)return reply({error:'Payload too large'},413);
+        const text=await request.text();if(new TextEncoder().encode(text).length>8192)return reply({error:'Payload too large'},413);
         const message=validateMessage(JSON.parse(text));
         const fingerprint=JSON.stringify(message);
         let row=await env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(message.id).first();
@@ -82,7 +85,7 @@ export default {
         if(row?.provider_id)return reply({id:row.provider_id,state:row.state,reused:true});
         if(row&&Date.now()-row.created_at>86400000)return reply({error:'This unsent draft has expired. Create a new notification after reviewing provider history.'},410);
         if(!row) {
-          const audience=selectRecipients(await profiles(user.token,env),message);
+          const audience=message.target==='self'?[user.uid]:selectRecipients(await profiles(user.token,env),message);
           if(!audience.length)return reply({error:'No eligible verified recipients'},422);
           await env.DB.prepare('INSERT OR IGNORE INTO messages(id,fingerprint,title,body,route,category,audience,state,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(message.id,fingerprint,message.title,message.body,message.route,message.category,JSON.stringify(audience),'pending',Date.now()).run();
           row=await env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(message.id).first();
@@ -91,7 +94,7 @@ export default {
         // Repair an interrupted recipient write before retrying the same send.
         await materializeRecipients(env.DB,row,fingerprint);
         try {
-          const result=await provider(env,'notifications','POST',{app_id:env.ONESIGNAL_APP_ID,target_channel:'push',include_aliases:{external_id:JSON.parse(row.audience)},headings:{en:message.title},contents:{en:message.body},data:{route:message.route,messageId:message.id,category:message.category},idempotency_key:message.id});
+          const result=await provider(env,'notifications','POST',{app_id:env.ONESIGNAL_APP_ID,target_channel:'push',existing_android_channel_id:'notepanda_updates',priority:10,ttl:86400,include_aliases:{external_id:JSON.parse(row.audience)},headings:{en:message.title},contents:{en:message.body},data:{route:message.route,messageId:message.id,category:message.category},idempotency_key:message.id});
           if(!result.id)throw Error('OneSignal found no subscribed recipients.');
           await env.DB.prepare("UPDATE messages SET provider_id=?,state='accepted',error=NULL WHERE id=?").bind(result.id,message.id).run();
           return reply({id:result.id,state:'accepted',recipients:result.recipients});
