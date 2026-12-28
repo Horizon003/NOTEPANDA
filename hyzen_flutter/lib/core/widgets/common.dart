@@ -148,7 +148,7 @@ class HButton extends StatelessWidget {
                   Icon(icon, size: 16),
                   const SizedBox(width: 8),
                 ],
-                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(label, textAlign: TextAlign.center)),
               ],
             ),
     );
@@ -268,7 +268,11 @@ class EmptyState extends StatelessWidget {
                 color: t.colorScheme.primaryContainer,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 32, color: t.colorScheme.primary),
+              child: Icon(
+                icon,
+                size: 32,
+                color: t.colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(height: HSpace.md),
             Text(

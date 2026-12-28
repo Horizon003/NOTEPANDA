@@ -296,8 +296,9 @@ class _DownloadRow extends ConsumerWidget {
                 ? 'Paused · tap to resume'
                 : 'Interrupted · tap to retry',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: r.isReady
-                  ? HColors.success
+                  ? adaptiveAccent(context, HColors.success)
                   : Theme.of(context).colorScheme.primary,
             ),
           ),

@@ -47,7 +47,7 @@ Future<ValueNotifier<String>> _pumpDock(
         ).overrideWith((ref) => ref.watch(_shopVisible)),
       ],
       child: MaterialApp(
-        theme: dark ? ThemeData.dark(useMaterial3: true) : AppTheme.light(),
+        theme: dark ? AppTheme.dark() : AppTheme.light(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(scale),
@@ -141,7 +141,17 @@ void main() {
     }
     await fonts.load();
   });
-  for (final width in [320.0, 360.0, 390.0, 430.0, 768.0, 1024.0]) {
+  for (final width in [
+    320.0,
+    360.0,
+    375.0,
+    390.0,
+    412.0,
+    430.0,
+    600.0,
+    768.0,
+    1024.0,
+  ]) {
     for (final scale in [1.0, 2.0, 3.0]) {
       testWidgets('expands at $width logical px and ${scale}x text', (
         tester,

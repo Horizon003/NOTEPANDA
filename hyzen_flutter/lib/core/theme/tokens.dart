@@ -8,41 +8,42 @@ class HColors {
   HColors._();
   static const focusInk = Color(0xFF282444);
   // Brand
-  static const primary = Color(0xFF18181B);
-  static const primaryDeep = Color(0xFF121216);
-  static const primarySoft = Color(0xFFFFE8C3);
+  static const notebookYellow = Color(0xFFFFDA53);
+  static const primary = Color(0xFF242421);
+  static const primaryDeep = Color(0xFF20201E);
+  static const primarySoft = Color(0xFFFFE68A);
   static const slate = Color(0xFF25252B);
   static const slateDeep = Color(0xFF17171C);
   static const teal = Color(0xFF66717B);
-  static const mint = Color(0xFFBEE8D4);
+  static const mint = Color(0xFFDFEDE7);
   static const onPrimary = Colors.white;
 
   // Ink
-  static const ink = Color(0xFF121216);
-  static const ink2 = Color(0xFF68686F);
-  static const ink3 = Color(0xFF76767C);
+  static const ink = Color(0xFF20201E);
+  static const ink2 = Color(0xFF696963);
+  static const ink3 = Color(0xFF6B6B66);
 
   // Surfaces (light)
-  static const background = Color(0xFFFAF7F2);
+  static const background = Color(0xFFFAF9F6);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceAlt = Color(0xFFF5EEE5);
-  static const outline = Color(0xFFE7E7EB);
+  static const outline = Color(0xFFEAE8E2);
   static const outlineStrong = Color(0xFFC5C5CC);
 
   // Warm nude accents: confined to content surfaces, never text on pale ink.
-  static const nudePeach = Color(0xFFFFCD89);
+  static const nudePeach = Color(0xFFF6E5D9);
   static const nudeSand = Color(0xFFFFE4CC);
   static const darkPeach = Color(0xFF49382D);
 
-  static const lavender = Color(0xFFB99BFA);
-  static const blue = Color(0xFFA8CAFA);
+  static const lavender = Color(0xFFEAE5F6);
+  static const blue = Color(0xFFE3ECFA);
   static const pink = Color(0xFFF2B3F2);
   static const apricot = Color(0xFFFFC568);
   static const sage = Color(0xFFB8DFCD);
 
   // Status
-  static const success = Color(0xFF15885A);
-  static const warning = Color(0xFFB7791F);
+  static const success = Color(0xFF146442);
+  static const warning = Color(0xFF815108);
   static const error = Color(0xFFC0392B);
   static const info = Color(0xFF64646F);
 
@@ -70,7 +71,7 @@ class HSpace {
   static const sm = 12.0;
   static const md = 16.0;
   static const lg = 20.0;
-  static const xl = 20.0;
+  static const xl = 24.0;
   static const xxl = 32.0;
   static const xxxl = 48.0;
   static const screen = 16.0;
@@ -86,11 +87,22 @@ class HRadius {
   static BorderRadius all(double r) => BorderRadius.circular(r);
 }
 
+/// Geometry shared by the app shell and Material controls (logical pixels).
+class HLayout {
+  HLayout._();
+  static const touchTarget = 48.0;
+  static const icon = 20.0;
+  static const narrowPhone = 350.0;
+  static const dockMaxWidth = 470.0;
+  static const pageMaxWidth = 1080.0;
+  static const dockBottomGap = 10.0;
+}
+
 class HMotion {
   HMotion._();
   static const fast = Duration(milliseconds: 160);
   static const medium = Duration(milliseconds: 240);
-  static const slow = Duration(milliseconds: 360);
+  static const slow = Duration(milliseconds: 320);
   static const curve = Cubic(0.22, 1, 0.36, 1);
   static Duration duration(BuildContext context, [Duration value = fast]) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : value;
@@ -127,23 +139,18 @@ Color adaptiveAccent(BuildContext context, Color color) {
   }
   if (color == HColors.primarySoft) return theme.colorScheme.primaryContainer;
   if (theme.brightness != Brightness.dark) return color;
+  if (color == HColors.error) return theme.colorScheme.error;
+  if (color == HColors.success) return const Color(0xFF8BD8B4);
+  if (color == HColors.warning) return const Color(0xFFFFD58B);
+  if (color == HColors.info) return theme.colorScheme.onSurfaceVariant;
   final hsl = HSLColor.fromColor(color);
   return hsl
       .withLightness(hsl.lightness < 0.68 ? 0.68 : hsl.lightness)
       .toColor();
 }
 
-/// Static canvas, matching the supplied white/peach reference background.
-const hPageGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFFFF6EA), Color(0xFFFAF7F2), Color(0xFFF4EEE6)],
-  stops: [0, .48, 1],
-);
 BoxDecoration pageDecoration(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest)
-    : const BoxDecoration(gradient: hPageGradient);
+    BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest);
 
 const hStudyGradient = LinearGradient(
   begin: Alignment.centerLeft,

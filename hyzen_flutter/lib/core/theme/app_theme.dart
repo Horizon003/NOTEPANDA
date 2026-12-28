@@ -21,16 +21,19 @@ class AppTheme {
       height: height,
     );
     return TextTheme(
+      displayLarge: type(44, FontWeight.w700, height: 1.1),
+      displayMedium: type(36, FontWeight.w600, height: 1.15),
       displaySmall: type(30, FontWeight.w600, height: 1.18),
+      headlineLarge: type(28, FontWeight.w600, height: 1.2),
       headlineMedium: type(24, FontWeight.w600, height: 1.22),
       headlineSmall: type(20, FontWeight.w600, height: 1.3),
-      titleLarge: type(16, FontWeight.w600),
+      titleLarge: type(18, FontWeight.w600),
       titleMedium: type(14, FontWeight.w600),
       titleSmall: type(13, FontWeight.w500),
-      bodyLarge: type(14, FontWeight.w500),
-      bodyMedium: type(13, FontWeight.w500, height: 1.5),
+      bodyLarge: type(16, FontWeight.w500),
+      bodyMedium: type(14, FontWeight.w500, height: 1.5),
       bodySmall: type(12, FontWeight.w500, color: muted),
-      labelLarge: type(12, FontWeight.w500),
+      labelLarge: type(14, FontWeight.w600),
       labelMedium: type(11, FontWeight.w500, color: muted),
       labelSmall: type(10, FontWeight.w400, color: muted),
     );
@@ -43,6 +46,8 @@ class AppTheme {
       primary: HColors.primary,
       onPrimary: Colors.white,
       primaryContainer: HColors.primarySoft,
+      primaryFixed: HColors.notebookYellow,
+      onPrimaryFixed: HColors.primary,
       onPrimaryContainer: ink,
       secondary: HColors.ink2,
       onSecondary: Colors.white,
@@ -58,8 +63,8 @@ class AppTheme {
       surfaceContainerLowest: HColors.background,
       surfaceContainerLow: HColors.surface,
       surfaceContainer: HColors.surfaceAlt,
-      surfaceContainerHigh: Color(0xFFECECF0),
-      surfaceContainerHighest: Color(0xFFE4E4EA),
+      surfaceContainerHigh: Color(0xFFEFECE5),
+      surfaceContainerHighest: Color(0xFFE6E2DA),
       surfaceTint: Colors.transparent,
       outline: HColors.outlineStrong,
       outlineVariant: HColors.outline,
@@ -69,11 +74,11 @@ class AppTheme {
       onInverseSurface: Colors.white,
     );
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(HRadius.md),
       borderSide: const BorderSide(color: HColors.outline),
     );
     ButtonStyle button({bool outlined = false}) => FilledButton.styleFrom(
-      minimumSize: const Size(0, 36),
+      minimumSize: const Size(0, HLayout.touchTarget),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       tapTargetSize: MaterialTapTargetSize.padded,
       foregroundColor: outlined ? ink : Colors.white,
@@ -90,7 +95,7 @@ class AppTheme {
       textTheme: text,
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: HColors.background,
-      iconTheme: const IconThemeData(size: 20, color: ink),
+      iconTheme: const IconThemeData(size: HLayout.icon, color: ink),
       splashFactory: InkRipple.splashFactory,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -160,7 +165,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: ink,
-          minimumSize: const Size(0, 36),
+          minimumSize: const Size(0, HLayout.touchTarget),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: text.labelLarge,
@@ -169,7 +174,7 @@ class AppTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(34, 34),
+          minimumSize: const Size.square(HLayout.touchTarget),
           iconSize: 18,
           padding: const EdgeInsets.all(8),
           tapTargetSize: MaterialTapTargetSize.padded,
@@ -247,7 +252,9 @@ class AppTheme {
 
   static ThemeData dark([Color seed = HColors.primary]) {
     const scheme = ColorScheme.dark(
-      primary: Color(0xFFFFDA71),
+      primary: HColors.darkPrimary,
+      primaryFixed: HColors.notebookYellow,
+      onPrimaryFixed: HColors.primary,
       onPrimary: Color(0xFF31240C),
       primaryContainer: Color(0xFF533D22),
       onPrimaryContainer: Color(0xFFFFF1D6),
@@ -255,12 +262,12 @@ class AppTheme {
       onSecondary: Color(0xFF142B20),
       secondaryContainer: Color(0xFF332F29),
       onSecondaryContainer: Color(0xFFF5EEE5),
-      surface: Color(0xFF23211F),
-      onSurface: Color(0xFFFFF9EF),
-      onSurfaceVariant: Color(0xFFD5CCC1),
-      surfaceContainerLowest: Color(0xFF151412),
+      surface: HColors.darkSurface,
+      onSurface: HColors.darkInk,
+      onSurfaceVariant: HColors.darkInk2,
+      surfaceContainerLowest: HColors.darkBackground,
       surfaceContainerLow: Color(0xFF1C1A18),
-      surfaceContainer: Color(0xFF34302B),
+      surfaceContainer: HColors.darkSurfaceAlt,
       surfaceContainerHigh: Color(0xFF403A33),
       surfaceContainerHighest: Color(0xFF494239),
       surfaceTint: Colors.transparent,
@@ -272,7 +279,7 @@ class AppTheme {
     final base = light(seed);
     final text = _text(scheme.onSurface, scheme.onSurfaceVariant);
     final input = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(HRadius.md),
       borderSide: BorderSide(color: scheme.outlineVariant),
     );
     return ThemeData(
@@ -285,7 +292,7 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: scheme.surfaceContainerLowest,
       canvasColor: scheme.surfaceContainerLowest,
-      iconTheme: IconThemeData(color: scheme.onSurface, size: 20),
+      iconTheme: IconThemeData(color: scheme.onSurface, size: HLayout.icon),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
@@ -316,7 +323,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 40),
+          minimumSize: const Size(0, HLayout.touchTarget),
           textStyle: text.labelLarge,
           shape: const StadiumBorder(),
           backgroundColor: scheme.inverseSurface,

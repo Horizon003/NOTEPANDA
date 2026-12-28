@@ -33,6 +33,11 @@ void main() {
           greaterThanOrEqualTo(4.5),
         );
       }
+      expect(scheme.primaryFixed, const Color(0xFFFFDA53));
+      expect(
+        contrast(scheme.onPrimaryFixed, scheme.primaryFixed),
+        greaterThanOrEqualTo(4.5),
+      );
       expect(
         contrast(scheme.primary, scheme.onPrimary),
         greaterThanOrEqualTo(4.5),

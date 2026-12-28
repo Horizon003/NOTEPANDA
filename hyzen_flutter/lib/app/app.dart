@@ -61,7 +61,9 @@ class HyzenApp extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1080),
+                  constraints: const BoxConstraints(
+                    maxWidth: HLayout.pageMaxWidth,
+                  ),
                   child: Listener(
                     onPointerDown: (_) =>
                         ref.read(studyTrackerProvider).interaction(),

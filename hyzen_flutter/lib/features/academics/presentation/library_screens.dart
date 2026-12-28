@@ -83,9 +83,7 @@ class StudyHubScreen extends ConsumerWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x5549cda4), blurRadius: 15),
-                      ],
+                      boxShadow: HShadow.soft,
                     ),
                     child: ResourceTile(
                       icon: kindIcon(LibraryKind.special),
@@ -162,7 +160,7 @@ class StudyHubScreen extends ConsumerWidget {
                             color:
                                 Theme.of(context).brightness == Brightness.dark
                                 ? Theme.of(context).colorScheme.surface
-                                : const Color(0xffcbebda),
+                                : HColors.mint,
                             onTap: () => context.push('/lectures'),
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
@@ -216,10 +214,10 @@ class _LibraryCard extends ConsumerWidget {
     final n = lib.valueOrNull?.data.fileCount;
     final t = Theme.of(context);
     final tint = switch (kind) {
-      LibraryKind.notes => const Color(0xffded5ff),
-      LibraryKind.mcqs => const Color(0xffcce4ff),
-      LibraryKind.special => const Color(0xffc3eddd),
-      LibraryKind.papers => const Color(0xffffdfc2),
+      LibraryKind.notes => HColors.lavender,
+      LibraryKind.mcqs => HColors.blue,
+      LibraryKind.special => HColors.mint,
+      LibraryKind.papers => HColors.nudePeach,
     };
     final glyph = switch (kind) {
       LibraryKind.notes => WorkspaceGlyph.notes,
@@ -233,12 +231,7 @@ class _LibraryCard extends ConsumerWidget {
         return HCard(
           radius: 24,
           padding: EdgeInsets.all(compact ? 10 : 16),
-          color: t.brightness == Brightness.dark
-              ? Color.alphaBlend(
-                  tint.withValues(alpha: .12),
-                  t.colorScheme.surface,
-                )
-              : tint,
+          color: studyTint(context, tint),
           onTap: () => context.push('/study/${kind.name}'),
           child: ConstrainedBox(
             constraints: BoxConstraints(

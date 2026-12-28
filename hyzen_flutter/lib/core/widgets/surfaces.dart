@@ -79,13 +79,7 @@ class HCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: br,
         boxShadow: shadow && t.brightness == Brightness.light
-            ? const [
-                BoxShadow(
-                  color: Color(0x10291C52),
-                  blurRadius: 17,
-                  offset: Offset(0, 6),
-                ),
-              ]
+            ? HShadow.soft
             : null,
       ),
       child: HPressFeedback(enabled: onTap != null, child: card),
