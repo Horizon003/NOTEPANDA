@@ -1,6 +1,6 @@
 # Note Panda motion and icon audit
 
-[Review the screens](Note-Panda-Glass.pdf) · [Watch Workspace transitions](Note-Panda-Glass-Motion.mp4) · [Inspect individual captures](../../hyzen_flutter/qa/glass-review)
+[Watch Workspace transitions](Note-Panda-Glass-Motion.mp4).
 
 The dashboard reference uses a cool gray canvas, high contrast navigation, white surfaces, a violet hero and smaller pastel accents. The mobile layout keeps the Outfit type family, adapts the rail to the floating dock, and uses darker tones at night. The supplied editor images informed the tinted header, selection and bottom tools. Document colors are independent of the surrounding UI.
 

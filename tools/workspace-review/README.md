@@ -6,4 +6,4 @@ From the repository root, run the command below with Python, Playwright, Chromiu
 python tools/workspace-review/render.py /tmp/note-panda-review
 ```
 
-The [review PDF](../../docs/design-review/Note-Panda-Review.pdf) and [motion recording](../../docs/design-review/Note-Panda-Motion.mp4) are available directly in the repository.
+The [motion recording](../../docs/design-review/Note-Panda-Motion.mp4) accompanies this historical review.

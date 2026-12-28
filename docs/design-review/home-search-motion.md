@@ -18,7 +18,7 @@ The owner requested an inline search below the calendar, a compact header with s
 
 Analyzer clean; all 175 Flutter tests passed after the final keyboard-submit scope and scroll-padding changes. Coverage includes six widths (320/360/390/430/768/844dp), 2x text, session/data retention, category isolation, offline filtering, Home-to-search query and category transfer (including keyboard submit), notification read-all/unread, removed sliders with OS scaling, modal previews, and hero motion settling/static fallback.
 
-Actual Flutter fixture screenshots: `hyzen_flutter/qa/reference/after/light_home.png`, `light_notifications.png`, `hold-study.png`, `hold-office.png`, plus the other refreshed representative screens. Browser fixture captures under `hyzen_flutter/qa/polish-browser/` include Home search, stats, inbox and a motion video. `rings-trial.gif` is a demonstration recorded from the real Flutter web app, not a production animated asset. Browser recordings use software rendering and do not establish Android 60 FPS. The review entrypoint contains sample data and never changes production records.
+This review used Flutter fixtures and software-rendered browser recordings. Native motion requires device verification.
 
 No new signed APK is published for this source revision. Physical Android camera, personal profile photo, liquid-glass rendering and GPU frame-time verification remain pending on a device.
 

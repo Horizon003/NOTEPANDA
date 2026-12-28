@@ -1,6 +1,6 @@
 # Note Panda Workspace
 
-[Open the 25-page design review](Note-Panda-Review.pdf) or [watch the navigation and panels in motion](Note-Panda-Motion.mp4). The review starts with the six images available in the earlier commit. Its updated screen captures use sample files. The [native scanner captures](../../hyzen_flutter/qa/workspace/camera) show Android controls over a local page image. Device camera quality still needs a field test.
+[Watch the recorded Workspace interactions](Note-Panda-Motion.mp4). Device camera quality still needs a field test.
 
 | Area | Changes |
 | --- | --- |

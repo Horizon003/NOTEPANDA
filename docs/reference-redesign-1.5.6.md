@@ -31,28 +31,6 @@ with its SIL Open Font License; Unslop/Magic UI notices remain under
 [third-party](third-party/README.md). The owner's explicit gradient/illustration
 requirements take precedence over Unslop's default visual restrictions.
 
-## Review actual Flutter captures
-
-[Previous 1.5.5 screens](../hyzen_flutter/qa/monochrome/after/) ·
-[Current captures](../hyzen_flutter/qa/reference/after/)
-
-| Screen | Current capture |
-| --- | --- |
-| Home | [Home](../hyzen_flutter/qa/reference/after/light_home.png) |
-| Onboarding | [Welcome](../hyzen_flutter/qa/reference/after/light_welcome.png) |
-| Study | [Study](../hyzen_flutter/qa/reference/after/light_study.png) |
-| Office | [Office](../hyzen_flutter/qa/reference/after/light_pdf-studio.png) |
-| Downloads | [Downloads](../hyzen_flutter/qa/reference/after/light_downloads.png) |
-| Profile | [Account](../hyzen_flutter/qa/reference/after/light_profile.png) |
-| Settings | [Settings](../hyzen_flutter/qa/reference/after/light_settings.png) |
-| Goals | [Goals](../hyzen_flutter/qa/reference/after/light_study-goals.png) |
-| Admin | [Admin](../hyzen_flutter/qa/reference/after/light_admin.png) |
-
-These captures render the actual app with isolated fixtures. Production data,
-Firebase settings, authorization and routes are not replaced by fixture data.
-The separate 1.5.5 Sites preview remains an older build; it is not the current
-reference redesign. GitHub live-preview work was paused at the owner's request.
-
 ## Preserved and removed
 
 Preserved: study sessions and persistence; daily/weekly/custom goals; tasks,

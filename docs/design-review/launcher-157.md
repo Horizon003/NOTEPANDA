@@ -2,7 +2,7 @@
 
 The owner asked for a newly generated APK and a larger logo inside the app icon. Both adaptive icon definitions now point to a shared drawable with -12dp layer insets. The existing approved panda pixels remain unchanged; its original 64dp artwork on the 108dp layer now occupies approximately 78.2dp (22.2% larger) before the launcher applies its mask. Legacy icon artwork already fills its asset and is retained.
 
-`hyzen_flutter/qa/launcher/larger-icon-masks.png` compares circle and rounded-square masks by rendering the old and new layer geometry in Chromium. It is a layout simulation, not a capture from an Android launcher. The native launcher still needs checking for OEM masks, animations and clipping.
+The review compared circle and rounded-square masks in Chromium. Native launcher behavior requires an Android device.
 
 The next build uses 1.5.7+16 so it can update the published 1.5.6+15. The registered signed-release workflow has matching filenames, checksums, metadata assertions, artifact names and a new release tag. Its update test now installs 1.5.6 as the baseline. The production package ID, certificate verification and backend settings remain unchanged. No replacement signing key or debug signing fallback is introduced.
 

@@ -16,8 +16,7 @@ The unread badge sits outside the clipped glass surface, within its 48dp target.
 
 Implementation by requested GPT-6.2 Sol: commits 2bb5b97 and 07665f7. Analyzer clean. The full pre-badge suite passed 184 cases; the added maximum-size route regression and badge regressions passed separately. The release CI runs the complete final suite again.
 
-- Native Flutter widget captures: hyzen_flutter/qa/reference/after/home-note8-large.png, light_login_form.png, light_welcome.png, light_study-progress.png, reader-glass.png and editor-dock-large-text.png.
-- Scan/crop captures: hyzen_flutter/qa/compact-office/.
+- The Flutter widget checks exercised large text, sign-in, first-run, study progress, reader and editor.
 - Signed build, native profile and update validation: https://github.com/Horizon003/pharm-d-with-hyzen/actions/runs/44196563697
 - Pages deployment: https://github.com/Horizon003/pharm-d-with-hyzen/actions/runs/44196569274
 

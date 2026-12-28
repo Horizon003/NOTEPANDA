@@ -17,7 +17,7 @@ A Flutter-powered study companion for Pharm D students, with a practical **Offic
 [![Platform](https://img.shields.io/badge/Android-App-181818?style=for-the-badge&logo=android&logoColor=white)](hyzen_flutter/)
 [![License: MIT](https://img.shields.io/badge/Code-MIT-087F76?style=for-the-badge)](LICENSE)
 
-[**Explore Office Workspace**](#-office-workspace--your-pdf-toolkit) · [**Explore Study**](#-a-study-space-built-for-students) · [**Screenshots**](#-a-peek-inside) · [**Get started**](#-get-started) · [**Contribute**](CONTRIBUTING.md)
+[**Explore Office Workspace**](#-office-workspace--your-pdf-toolkit) · [**Explore Study**](#-a-study-space-built-for-students) · [**Get started**](#-get-started) · [**Contribute**](CONTRIBUTING.md)
 
 </div>
 
@@ -85,29 +85,6 @@ The Office Workspace is a major focus of this repository. Its Flutter and Androi
 - **Focused UI** — light and dark layouts with accessibility and small-screen improvements.
 
 Educational content availability may depend on account access, backend setup, and source permissions.
-
-## 📱 A peek inside
-
-<p align="center"><i>Selected development screenshots from the repository — designs are evolving.</i></p>
-
-<table>
-<tr>
-<th align="center">🏠 Home</th>
-<th align="center">📚 Study</th>
-</tr>
-<tr>
-<td align="center"><img src="hyzen_flutter/qa/light_home.png" alt="Hyzen light home screen" width="340"></td>
-<td align="center"><img src="hyzen_flutter/qa/dark_study.png" alt="Hyzen dark study screen" width="340"></td>
-</tr>
-<tr>
-<th align="center">📄 PDF Workspace</th>
-<th align="center">🌙 Dark Workspace</th>
-</tr>
-<tr>
-<td align="center"><img src="hyzen_flutter/qa/light_pdf-studio.png" alt="Office Workspace in light theme" width="340"></td>
-<td align="center"><img src="hyzen_flutter/qa/dark_pdf-studio.png" alt="Office Workspace in dark theme" width="340"></td>
-</tr>
-</table>
 
 ## 🧭 How the project fits together
 

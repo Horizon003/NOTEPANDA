@@ -1,15 +1,5 @@
 # NotePanda mobile refresh
 
-These 390 × 844 screenshots show the Flutter review build with sample data. The review build uses the same screens as the app. The sample files and download progress are for layout review.
-
-| Home | Study | Office |
-| :--- | :--- | :--- |
-| ![Daily study goal, streak, week and workspaces](home.png) | ![Recent reading and study libraries](study.png) | ![Scanning, PDF tools and searchable files](office.png) |
-
-| Search | Downloads | Shop |
-| :--- | :--- | :--- |
-| ![Search and recent files](search.png) | ![Offline files and download progress](downloads.png) | ![Shop availability and link to Study](shop.png) |
-
 ## Try the main flows
 
 - Open the daily goal to see progress. Study time starts automatically when a document opens.

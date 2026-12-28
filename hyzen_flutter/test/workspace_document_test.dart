@@ -522,7 +522,7 @@ void main() {
             model('after'),
           );
           final png = await File(
-            'qa/workspace/workspace-light.png',
+            'test/fixtures/scan-page.png',
           ).readAsBytes();
           await repository.setProjectPreview(updated.id, png);
           final duplicate = await repository.duplicate(updated.id);
