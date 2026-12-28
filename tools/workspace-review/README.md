@@ -1,9 +1,11 @@
-# Rebuild the visual review
+# Rebuild the historical Workspace review
 
-From the repository root, run the command below with Python, Playwright, Chromium and PyMuPDF installed. The script reads committed screen captures and Outfit fonts, writes a standalone HTML file, checks the layout in Chromium and prints a PDF. Use an output directory outside the source tree.
+This review uses screenshots that were archived in revision `a40a74c`. To reproduce the original PDF, run the renderer in a separate checkout of that revision with Python, Playwright, Chromium and PyMuPDF installed.
 
 ```sh
-python tools/workspace-review/render.py /tmp/note-panda-review
+git worktree add --detach ../notepanda-historical-review a40a74c
+cd ../notepanda-historical-review
+python tools/workspace-review/render.py ../notepanda-review-output
 ```
 
 The [motion recording](../../docs/design-review/Note-Panda-Motion.mp4) accompanies this historical review.
