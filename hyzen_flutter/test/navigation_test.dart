@@ -1249,6 +1249,49 @@ void main() {
   );
 
   testWidgets(
+    'Downloads separates paused and failed files and resets filters',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final status in [DownloadStatus.paused, DownloadStatus.failed]) {
+        final record = DownloadRecord(
+          key: status.name,
+          kind: LibraryKind.notes,
+          title: status == DownloadStatus.paused
+              ? 'Clinical pharmacy'
+              : 'Biochemistry',
+          sourceUrl: 'https://example.org/${status.name}.pdf',
+          status: status,
+          sizeBytes: status == DownloadStatus.paused ? 3145728 : 0,
+          totalBytes: 8388608,
+        );
+        await tester.runAsync(
+          () => JsonBox(Boxes.downloads).put(record.key, record.toMap()),
+        );
+      }
+      await open(tester, '/downloads');
+      expect(find.text('Paused · 37%'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
+      await tester.tap(find.text('Failed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clinical pharmacy'), findsNothing);
+      expect(find.text('Biochemistry'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Delete all local copies'), findsNothing);
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+      expect(find.text('No saved downloads yet'), findsOneWidget);
+      await tester.ensureVisible(find.text('Reset search and filters'));
+      await tester.tap(find.text('Reset search and filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resume'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'NAV-06 Study child stack and Downloads filters survive tab switches',
     (tester) async {
       const child = '/study/notes/id-0/id-1/id-2/id-3/id-4';
