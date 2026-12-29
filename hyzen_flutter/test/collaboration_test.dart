@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hyzen_pharmd/core/theme/app_theme.dart';
@@ -139,7 +139,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap('Create or scan Drive');
+      expect(find.byType(TextField), findsNothing);
+      await tap('Enter manually');
       for (final (idx, s) in [
         'Partner',
         'Subject',
@@ -149,24 +150,24 @@ void main() {
       ].indexed) {
         await tester.enterText(find.byType(TextField).at(idx), s);
       }
-      await tap('Use in JSON editor');
+      await tap('Review chapters');
+      expect(find.text('Save draft'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await tap('Advanced options');
       final editor = find.byType(TextField).last;
       final text = tester.widget<TextField>(editor).controller!.text;
       expect(readManifest(text)['collaboration']['name'], 'Partner');
-      await tap('Validate and preview');
       expect(operations, ['preview']);
+      await tap('Validate and preview');
+      expect(operations, ['preview', 'preview']);
       expect(find.text('Missing file'), findsOneWidget);
+      await tap('Advanced options');
       await tester.enterText(editor, '{}');
       await tester.pumpAndSettle();
       expect(find.text('Missing file'), findsNothing);
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Save draft'),
-            )
-            .onPressed,
-        isNull,
-      );
+      await tap('Close editor');
+      expect(find.text('Save draft'), findsNothing);
+      expect(find.text('Validate and preview'), findsOneWidget);
     },
   );
 
@@ -179,6 +180,29 @@ void main() {
       ProviderScope(
         overrides: [
           collaborationRequestProvider.overrideWithValue((body) async {
+            if (body['operation'] == 'preview') {
+              final books = jsonDecode(
+                jsonEncode(body['document']['collaboration']['books']),
+              );
+              for (final c in books.first['chapters']) {
+                c['hasFile'] = c.remove('driveFileId') != null;
+              }
+              return {
+                'books': books,
+                'counts': {'books': 1, 'chapters': 1, 'years': 1},
+                'pending': [],
+              };
+            }
+            if (body['operation'] == 'draft') {
+              expect(body['id'], matches(RegExp(r'^book-[a-z0-9-]+$')));
+              expect(body['base'], 0);
+              final chapters =
+                  body['document']['collaboration']['books'][0]['chapters'];
+              expect(chapters[0]['title'], 'Revised chapter');
+              expect(chapters[1]['number'], 2);
+              expect(chapters[1]['title'], 'Another chapter');
+              return {'revision': 1, 'state': 'draft'};
+            }
             expect(body, {'operation': 'scan', 'folder': 'folderExample'});
             return {
               'files': [
@@ -207,27 +231,86 @@ void main() {
 
     await tap('Import with Prompt');
     expect(find.text('Review prompt'), findsOneWidget);
-    await tap('Auto-fetch from Google Drive');
+    await tap('Use a Drive folder');
+    await tester.enterText(find.byType(TextField), 'folderExample');
+    await tap('Scan folder');
+    await tap('Chapter 10.pdf');
+    expect(find.text('2 PDFs · 1 selected'), findsOneWidget);
     for (final (idx, s) in [
       'Example partner',
       'Example subject',
       'Example book',
       'Edition',
-      'folderExample',
     ].indexed) {
-      await tester.enterText(find.byType(TextField).at(idx), s);
+      await tester.enterText(find.byType(TextField).at(idx + 1), s);
     }
-    await tap('Scan folder');
-    await tap('Chapter 10.pdf');
-    expect(find.text('2 PDFs · 1 selected'), findsOneWidget);
-    await tap('Use in JSON editor');
+    await tap('Review chapters');
+    expect(find.text('Save draft'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tap('Advanced options');
     final text = tester
         .widget<TextField>(find.byType(TextField).last)
         .controller!
         .text;
     expect(text, contains('exampleFile10'));
     expect(text, isNot(contains('exampleFile2')));
+    await tap('Close editor');
+    await tap('1. Chapter 10');
+    await tester.enterText(find.byType(TextField).first, 'Revised chapter');
+    await tap('Done');
+    await tap('Add chapter');
+    await tester.enterText(find.byType(TextField).first, 'Another chapter');
+    await tap('Done');
+    await tap('Save draft');
+    expect(find.text('Check Drive metadata'), findsOneWidget);
   });
+  testWidgets(
+    'Paste a reply goes straight to the checked book without editing JSON',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? {'text': jsonEncode(doc)}
+            : null,
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final requests = <Manifest>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            collaborationRequestProvider.overrideWithValue((body) async {
+              requests.add(body);
+              return {
+                'books': doc['collaboration']['books'],
+                'counts': {'books': 1, 'years': 1, 'chapters': 1},
+                'pending': [],
+              };
+            }),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const ImportCenter(),
+          ),
+        ),
+      );
+      for (final label in ['Import with Prompt', 'Paste a reply']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(requests.single, {
+        'operation': 'preview',
+        'document': doc,
+        'year': 1,
+      });
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Save draft'), findsOneWidget);
+    },
+  );
   if (const bool.fromEnvironment('STUDY_WORKER_TEST')) {
     testWidgets(
       'Flutter saves and reopens an actual Worker collaboration draft',
@@ -257,6 +340,8 @@ void main() {
             ),
           ),
         );
+        await tester.tap(find.text('Advanced options'));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, 'test-partner');
         await tester.enterText(find.byType(TextField).last, jsonEncode(doc));
         for (final label in ['Validate and preview', 'Save draft']) {

@@ -4,12 +4,12 @@ This increment covers owner workflows only. Student libraries, public layouts, o
 
 ## Owner walkthrough
 
-1. Open Admin → Collaborations or Import Center. Use a stable ID of 3–64 lowercase letters, digits and hyphens starting with a letter or digit.
-2. Choose manual entry or scan a chapter folder. Select PDFs individually. The editor uses natural filename order and numbers the selection from 1. Correct the generated values before saving. Replacing editor text requires confirmation.
+1. Open Admin → Collaborations or Import Center. The app generates an ID automatically. Advanced options exposes the ID and raw JSON for custom imports.
+2. Choose From Google Drive, paste a chapter folder link and scan it. Select PDFs individually or use Select all. Enter the partner, year, subject and book title. For a single chapter, choose Enter manually instead. The editor uses natural filename order and numbers the selection from 1. Tap Review chapters. Tap a chapter to change the title or attach a PDF link. Add chapter appends the next number. Replacing a book requires confirmation.
 3. Alternatively choose a blank or example chapter template. JSON uses a single collaboration with a books array. CSV and XLSX group rows into books. Keep the template header and one partner per file. Use years 1–5 and increasing chapter numbers. Replace example values and provide actual Drive references. Empty file IDs are draft warnings.
-4. For Import with Prompt, review and redact authorized metadata. Only copy material approved for external use. Detection of sensitive text is incomplete. The app requests the schema from the Worker and copies a reviewed prompt to the clipboard on demand. It never submits it to an AI service. Paste the result into the JSON editor.
-5. Select a preview year and validate. Totals cover the whole draft. The book preview covers only the selected year. Save, reopen and check Drive metadata. Resolve warnings before checking. Changing content or restoring an earlier version requires fresh verification.
-6. Duplicate creates an unsaved configuration with shared references. Use a new ID. Archive retains version history. Restore appends a draft. On conflict, preserve unsaved edits locally in a secure location before reopening.
+4. For Import with Prompt, review and redact authorized metadata. Only copy material approved for external use. Detection of sensitive text is incomplete. The app requests the schema from the Worker and copies a reviewed prompt to the clipboard on demand. It never submits it to an AI service. Copy the result and tap Paste a reply.
+5. Review starts automatically. Switch preview years for multi-year books. Totals cover the whole draft. The book preview covers only the selected year. Save, reopen and check Drive metadata. Resolve warnings before checking. Changing content or restoring an earlier version requires fresh verification.
+6. Duplicate creates an unsaved configuration with shared references. A new ID is generated automatically. Archive retains version history. Restore appends a draft. On conflict, preserve unsaved edits locally in a secure location before reopening.
 
 ## Worker contract and limits
 

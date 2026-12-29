@@ -83,9 +83,9 @@ class _Sources extends StatefulWidget {
   const _Sources({
     required this.request,
     required this.year,
-    required this.promptMode,
+    required this.initialMode,
   });
-  final bool promptMode;
+  final int initialMode;
   final CollaborationRequest request;
   final int year;
   @override
@@ -96,7 +96,7 @@ class _SourcesState extends State<_Sources> {
   final fields = List.generate(9, (_) => TextEditingController());
   String value(int index) => fields[index].text.trim();
   late int year = widget.year;
-  late int mode = widget.promptMode ? 2 : 0;
+  late int mode = widget.initialMode;
   bool busy = false;
   String? error;
   List files = [], warnings = [];
@@ -196,7 +196,7 @@ class _SourcesState extends State<_Sources> {
     if (mounted) {
       showHSnack(
         context,
-        'Prompt copied. Return to Import Center to paste the JSON.',
+        'Prompt copied. Copy the reply, then tap Paste a reply.',
       );
     }
   }
@@ -246,7 +246,9 @@ class _SourcesState extends State<_Sources> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Chapter sources')),
+    appBar: AppBar(
+      title: Text(['Book details', 'Google Drive', 'Import with Prompt'][mode]),
+    ),
     body: SafeArea(
       child: Align(
         alignment: Alignment.topCenter,
@@ -257,58 +259,22 @@ class _SourcesState extends State<_Sources> {
             child: ListView(
               padding: const EdgeInsets.all(HSpace.md),
               children: [
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final (i, label) in [
-                      'Manual',
-                      'Auto-fetch from Google Drive',
-                      'Import with Prompt',
-                    ].indexed)
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: mode == i,
-                        onSelected: (_) => setState(() {
-                          mode = i;
-                          error = null;
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: HSpace.sm),
-                input(0, 'Partner name'),
-                DropdownButtonFormField<int>(
-                  isExpanded: true,
-                  initialValue: year,
-                  decoration: const InputDecoration(
-                    labelText: 'Professional year',
+                if (mode == 2)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, 'paste'),
+                    child: const Text('Paste a reply'),
                   ),
-                  items: [
-                    for (var i = 1; i <= 5; i++)
-                      DropdownMenuItem(value: i, child: Text('Year $i')),
-                  ],
-                  onChanged: (v) => setState(() => year = v!),
-                ),
-                input(1, 'Subject'),
-                if (mode != 2) ...[
-                  input(2, 'Book title'),
-                  input(8, 'Edition (optional)'),
-                ],
-                if (mode == 0) ...[
-                  input(3, 'Chapter title'),
-                  input(4, 'Drive file link or ID (optional)'),
-                ],
                 if (mode == 1) ...[
                   input(
                     5,
-                    'Chapter folder URL or ID',
+                    'Paste a folder link',
                     onChanged: (_) => setState(() {
                       files = [];
                       warnings = [];
                       selected.clear();
                     }),
                   ),
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     icon: const Icon(Icons.folder_open),
                     onPressed: () => act(scan),
                     label: const Text('Scan folder'),
@@ -334,7 +300,9 @@ class _SourcesState extends State<_Sources> {
                     CheckboxListTile(
                       value: selected.contains(f['id']),
                       title: Text(f['name']),
-                      subtitle: Text("${f['size']} bytes · v${f['version']}"),
+                      subtitle: Text(
+                        '${((f['size'] as num) / 1024).ceil()} KB',
+                      ),
                       onChanged: (yes) => setState(() {
                         if (yes == true) {
                           selected.add(f['id']);
@@ -343,43 +311,73 @@ class _SourcesState extends State<_Sources> {
                         }
                       }),
                     ),
-                  for (final warning in warnings) Text(warning),
-                ],
-                if (mode == 2) ...[
-                  input(6, 'Department (optional)'),
-                  const Text(
-                    'Only include authorized metadata. Remove personal details, private links, credentials and book contents. Review the prompt before sharing it with an external assistant.',
-                  ),
                   if (selected.isNotEmpty)
                     TextButton(
-                      onPressed: () {
-                        fields[7].text = [
-                          for (final f in files)
-                            if (selected.contains(f['id'])) f['name'],
-                        ].join('\n');
-                      },
-                      child: const Text('Use selected filenames for review'),
+                      onPressed: () => setState(() => mode = 2),
+                      child: const Text('Use filenames in a prompt'),
                     ),
-                  input(7, 'Reviewed source metadata', lines: 5),
-                  FilledButton(
-                    onPressed: () => act(prompt),
-                    child: const Text('Review prompt'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Return to JSON editor'),
-                  ),
-                ] else ...[
-                  const Text(
-                    'Chapter numbers start at 1 in the selected order. Check titles and numbering in the JSON editor before saving.',
-                  ),
-                  const SizedBox(height: HSpace.sm),
-                  FilledButton(
-                    onPressed: () => act(assemble),
-                    child: const Text('Use in JSON editor'),
-                  ),
+                  for (final warning in warnings) Text(warning),
                 ],
-                if (busy) const LinearProgressIndicator(),
+                if (mode != 1 || selected.isNotEmpty) ...[
+                  input(0, 'Partner name'),
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    initialValue: year,
+                    decoration: const InputDecoration(
+                      labelText: 'Professional year',
+                    ),
+                    items: [
+                      for (var i = 1; i <= 5; i++)
+                        DropdownMenuItem(value: i, child: Text('Year $i')),
+                    ],
+                    onChanged: (v) => setState(() => year = v!),
+                  ),
+                  input(1, 'Subject'),
+                  if (mode != 2) ...[
+                    input(2, 'Book title'),
+                    input(8, 'Edition (optional)'),
+                  ],
+                  if (mode == 0) ...[
+                    input(3, 'Chapter title'),
+                    input(4, 'Drive file link or ID (optional)'),
+                  ],
+                  if (mode == 2) ...[
+                    input(6, 'Department (optional)'),
+                    const Text(
+                      'Only include authorized metadata. Remove personal details, private links, credentials and book contents. Review the prompt before sharing it with an external assistant.',
+                    ),
+                    if (selected.isNotEmpty)
+                      TextButton(
+                        onPressed: () {
+                          fields[7].text = [
+                            for (final f in files)
+                              if (selected.contains(f['id'])) f['name'],
+                          ].join('\n');
+                        },
+                        child: const Text('Use selected filenames for review'),
+                      ),
+                    input(7, 'Reviewed source metadata', lines: 5),
+                    FilledButton(
+                      onPressed: () => act(prompt),
+                      child: const Text('Review prompt'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => mode = 1),
+                      child: const Text('Use a Drive folder'),
+                    ),
+                  ] else ...[
+                    const Text(
+                      'You can add more chapters or edit titles on the next screen.',
+                    ),
+                    const SizedBox(height: HSpace.sm),
+                    FilledButton(
+                      onPressed: () => act(assemble),
+                      child: const Text('Review chapters'),
+                    ),
+                  ],
+                ],
+                if (busy && ModalRoute.isCurrentOf(context) != false)
+                  const LinearProgressIndicator(),
                 if (error != null)
                   Semantics(
                     liveRegion: true,
@@ -396,5 +394,74 @@ class _SourcesState extends State<_Sources> {
         ),
       ),
     ),
+  );
+}
+
+class _ChapterForm extends StatefulWidget {
+  const _ChapterForm(this.chapter);
+  final Manifest chapter;
+  @override
+  State<_ChapterForm> createState() => _ChapterFormState();
+}
+
+class _ChapterFormState extends State<_ChapterForm> {
+  final form = GlobalKey<FormState>();
+  late String title = widget.chapter['title'];
+  late String file = widget.chapter['driveFileId'] ?? '';
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(widget.chapter['title'] == '' ? 'Add chapter' : 'Edit chapter'),
+    content: Form(
+      key: form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            initialValue: title,
+            maxLength: 160,
+            decoration: const InputDecoration(labelText: 'Chapter title'),
+            onChanged: (v) => title = v.trim(),
+            validator: (v) => v!.trim().isEmpty ? 'Enter a title' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            initialValue: file,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'Drive link or file ID',
+              errorMaxLines: 3,
+            ),
+            onChanged: (v) => file = v,
+            validator: (v) {
+              try {
+                chapterId(v!);
+                return null;
+              } on FormatException catch (e) {
+                return e.message;
+              }
+            },
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (form.currentState!.validate()) {
+            Navigator.pop(context, <String, dynamic>{
+              'title': title,
+              'driveFileId': chapterId(file),
+            });
+          }
+        },
+        child: const Text('Done'),
+      ),
+    ],
   );
 }
