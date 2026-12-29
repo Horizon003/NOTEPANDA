@@ -159,6 +159,64 @@ void main() {
     }
   });
 
+  testWidgets(
+    'designer respects disabled sections, moves a tile and adjusts its span',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final items = [
+        card,
+        card.change({'id': 'mcq', 'title': 'Quiz', 'action': 'mcqs'}),
+        card.change({'id': 'video', 'title': 'Clips', 'action': 'lectures'}),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            enabledActionsProvider.overrideWithValue({
+              StudyAction.notes,
+              StudyAction.mcqs,
+            }),
+            layoutRequestProvider.overrideWithValue(
+              (_, body) async => {
+                'revision': 1,
+                'schema': 1,
+                'blocks': items.map((b) => b.toJson()).toList(),
+                'history': [],
+                'permissions': ['view', 'draft'],
+              },
+            ),
+          ],
+          child: const MaterialApp(home: StudyDesigner()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Section disabled'), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-video')), findsNothing);
+      final a = find.byKey(const ValueKey('study-notes'));
+      final b = find.byKey(const ValueKey('study-mcq'));
+      final before = tester.getSize(a).width;
+      final gesture = await tester.startGesture(tester.getCenter(a));
+      await tester.pump(const Duration(milliseconds: 700));
+      await gesture.moveTo(tester.getCenter(b));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(a).dx, greaterThan(tester.getCenter(b).dx));
+      await tester.drag(
+        find.byTooltip('Expand to full width'),
+        const Offset(90, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(a).width, greaterThan(before));
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clips'), findsNothing);
+      expect(find.text('Publish'), findsNothing);
+    },
+  );
+
   testWidgets('role changes require lookup and explicit confirmation', (
     tester,
   ) async {
@@ -166,6 +224,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          enabledActionsProvider.overrideWithValue({StudyAction.notes}),
           layoutRequestProvider.overrideWithValue((path, body) async {
             if (body == null) {
               return {
@@ -218,6 +277,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            enabledActionsProvider.overrideWithValue({StudyAction.notes}),
             layoutRequestProvider.overrideWithValue((path, body) async {
               expect(path, '/v1/admin/study');
               if (body == null) {

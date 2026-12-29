@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../notifications/push_api.dart';
+import '../content/data/content_providers.dart';
 import 'layout.dart';
 
 typedef JsonMap = Map<String, dynamic>;
@@ -129,3 +130,13 @@ StudyPage? watchStudyPage(WidgetRef ref) {
   final audience = (uid: user.uid, year: ref.watch(professionalYearProvider));
   return ref.watch(publishedStudyProvider(audience)).valueOrNull;
 }
+
+final enabledActionsProvider = Provider<Set<StudyAction>>(
+  (ref) => {
+    for (final action in StudyAction.values)
+      if (action == StudyAction.search ||
+          action == StudyAction.downloads ||
+          ref.watch(sectionEnabledProvider(action.name)))
+        action,
+  },
+);

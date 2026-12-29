@@ -48,18 +48,13 @@ class StudyHubScreen extends ConsumerWidget {
     final page = watchStudyPage(ref);
     final year = ref.watch(professionalYearProvider);
     final now = DateTime.now().millisecondsSinceEpoch;
-    final enabled = {
-      ...kinds.map((k) => k.name),
-      if (lectures) 'lectures',
-      'downloads',
-      'search',
-    };
+    final enabled = ref.watch(enabledActionsProvider);
     final custom =
         page?.blocks
             .where(
               (b) =>
                   b.active(year, now) &&
-                  (b.action == null || enabled.contains(b.action!.name)),
+                  (b.action == null || enabled.contains(b.action)),
             )
             .toList() ??
         const <StudyBlock>[];

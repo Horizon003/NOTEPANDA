@@ -38,10 +38,14 @@ class StudyLayoutView extends StatelessWidget {
     required this.blocks,
     this.onSelect,
     this.selected,
+    this.onMove,
+    this.onResize,
   });
   final List<StudyBlock> blocks;
   final ValueChanged<StudyBlock>? onSelect;
   final String? selected;
+  final void Function(StudyBlock, StudyBlock)? onMove;
+  final ValueChanged<StudyBlock>? onResize;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -56,12 +60,70 @@ class StudyLayoutView extends StatelessWidget {
             SizedBox(
               key: ValueKey('study-${block.id}'),
               width: block.span == 1 && allowHalf ? half : box.maxWidth,
-              child: _tile(context, block),
+              child: _placement(context, block, allowHalf),
             ),
         ],
       );
     },
   );
+
+  Widget _placement(BuildContext context, StudyBlock block, bool canSplit) {
+    final tile = _tile(context, block);
+    if (onMove == null) return tile;
+    final active = selected == block.id;
+    return DragTarget<StudyBlock>(
+      onWillAcceptWithDetails: (d) =>
+          d.data != block && blocks.contains(d.data),
+      onAcceptWithDetails: (d) => onMove!(d.data, block),
+      builder: (ctx, candidates, _) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: HRadius.all(HRadius.md),
+          border: candidates.isEmpty
+              ? null
+              : Border.all(color: HColors.notebookYellow, width: 3),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LongPressDraggable<StudyBlock>(
+              data: block,
+              feedback: Material(
+                elevation: 3,
+                borderRadius: HRadius.all(HRadius.sm),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 200),
+                  child: Padding(
+                    padding: const EdgeInsets.all(HSpace.sm),
+                    child: Text(
+                      block.title.isEmpty ? block.type.name : block.title,
+                    ),
+                  ),
+                ),
+              ),
+              childWhenDragging: Opacity(opacity: .35, child: tile),
+              child: tile,
+            ),
+            if (active && canSplit && onResize != null)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _WidthHandle(
+                  expand: block.span == 1,
+                  onResize: () => onResize!(block),
+                  child: IconButton(
+                    tooltip: block.span == 1
+                        ? 'Expand to full width'
+                        : 'Reduce to half width',
+                    onPressed: () => onResize!(block),
+                    icon: const Icon(Icons.open_in_full),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _tile(BuildContext context, StudyBlock b) {
     final t = Theme.of(context);
@@ -134,4 +196,32 @@ class StudyLayoutView extends StatelessWidget {
       ),
     );
   }
+}
+
+class _WidthHandle extends StatefulWidget {
+  const _WidthHandle({
+    required this.expand,
+    required this.onResize,
+    required this.child,
+  });
+  final bool expand;
+  final VoidCallback onResize;
+  final Widget child;
+  @override
+  State<_WidthHandle> createState() => _WidthHandleState();
+}
+
+class _WidthHandleState extends State<_WidthHandle> {
+  double delta = 0;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onHorizontalDragStart: (_) => delta = 0,
+    onHorizontalDragUpdate: (d) => delta += d.delta.dx,
+    onHorizontalDragEnd: (_) {
+      final distance =
+          delta * (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
+      if (widget.expand ? distance >= 20 : distance <= -20) widget.onResize();
+    },
+    child: widget.child,
+  );
 }

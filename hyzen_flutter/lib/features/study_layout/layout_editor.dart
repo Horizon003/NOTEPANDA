@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/tokens.dart';
 import 'block_form.dart';
 import 'access_dialog.dart';
+import '../academics/domain/models.dart';
 import 'layout.dart';
 import 'layout_store.dart';
 import 'layout_view.dart';
@@ -20,12 +21,19 @@ class StudyDesigner extends ConsumerWidget {
         ),
       );
     }
-    return _Editor(key: ObjectKey(request), request: request);
+    return ScaffoldMessenger(
+      child: _Editor(
+        key: ObjectKey(request),
+        request: request,
+        enabled: ref.watch(enabledActionsProvider),
+      ),
+    );
   }
 }
 
 class _Editor extends ConsumerStatefulWidget {
-  const _Editor({super.key, required this.request});
+  const _Editor({super.key, required this.request, required this.enabled});
+  final Set<StudyAction> enabled;
   final LayoutRequest request;
   @override
   ConsumerState<_Editor> createState() => _EditorState();
@@ -119,6 +127,13 @@ class _EditorState extends ConsumerState<_Editor> {
         !blocks.any((b) => b.visible && b.action != null)) {
       setState(
         () => error = 'Add at least one visible destination before publishing.',
+      );
+      return;
+    }
+    if (operation == 'publish' &&
+        !blocks.any((b) => b.visible && widget.enabled.contains(b.action))) {
+      setState(
+        () => error = 'Choose a destination enabled in Section visibility.',
       );
       return;
     }
@@ -325,6 +340,8 @@ class _EditorState extends ConsumerState<_Editor> {
           [
             b.type.name,
             if (!b.visible) 'Hidden',
+            if (b.action != null && !widget.enabled.contains(b.action))
+              'Section disabled',
             if (b.year != 0) 'Year ${b.year}',
             if (b.start != null || b.end != null) 'Scheduled',
           ].join(' · '),
@@ -370,9 +387,49 @@ class _EditorState extends ConsumerState<_Editor> {
 
   Widget canvas() {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final shown = blocks.where((b) => b.active(audience, now)).toList();
+    final shown = blocks
+        .where(
+          (b) =>
+              b.active(audience, now) &&
+              (b.action == null || widget.enabled.contains(b.action)),
+        )
+        .toList();
     return Column(
       children: [
+        if (blocks.isEmpty &&
+            editable &&
+            widget.enabled.any((a) => LibraryKindX.parse(a.name) != null))
+          OutlinedButton.icon(
+            icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+            label: const Text('Start with enabled libraries'),
+            onPressed: () => update([
+              for (final a in widget.enabled)
+                if (LibraryKindX.parse(a.name) case final k?)
+                  StudyBlock(
+                    id: 'library_${a.name}',
+                    type: StudyType.card,
+                    title: k.title,
+                    subtitle: k.blurb,
+                    action: a,
+                    span: a == StudyAction.special ? 2 : 1,
+                    tone: switch (k) {
+                      LibraryKind.notes => StudyTone.mint,
+                      LibraryKind.papers => StudyTone.blue,
+                      LibraryKind.mcqs => StudyTone.lavender,
+                      LibraryKind.special => StudyTone.yellow,
+                    },
+                  ),
+              if (widget.enabled.contains(StudyAction.lectures))
+                const StudyBlock(
+                  id: 'library_lectures',
+                  type: StudyType.card,
+                  title: 'Lectures',
+                  action: StudyAction.lectures,
+                  tone: StudyTone.peach,
+                  span: 1,
+                ),
+            ]),
+          ),
         Wrap(
           spacing: 16,
           children: [
@@ -403,16 +460,33 @@ class _EditorState extends ConsumerState<_Editor> {
           ),
           child: IgnorePointer(
             ignoring: !editable,
-            child: shown.isEmpty
+            child: preview && !shown.any((b) => b.action != null)
+                ? const Text(
+                    'Students will see the default library because no destinations are available.',
+                  )
+                : shown.isEmpty
                 ? Text(
                     blocks.isEmpty
                         ? 'Add a component to start.'
-                        : 'No components for this year and time.',
+                        : 'No enabled components for this year and time.',
                   )
                 : StudyLayoutView(
                     blocks: shown,
                     selected: preview ? null : selected,
                     onSelect: editable ? edit : null,
+                    onMove: editable
+                        ? (from, to) =>
+                              move(blocks.indexOf(from), blocks.indexOf(to))
+                        : null,
+                    onResize: editable
+                        ? (b) {
+                            final next = [...blocks];
+                            next[next.indexOf(b)] = b.change({
+                              'span': 3 - b.span,
+                            });
+                            update(next, focus: b.id);
+                          }
+                        : null,
                   ),
           ),
         ),
