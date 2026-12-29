@@ -342,7 +342,7 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
                     child: Material(
                       elevation: 3,
                       shadowColor: scheme.shadow.withValues(alpha: .32),
-                      color: scheme.inverseSurface,
+                      color: scheme.primaryFixed,
                       shape: const CircleBorder(),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -356,7 +356,7 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
                           child: PandaIcon(
                             PandaMark.plus,
                             size: diameter * .48,
-                            color: scheme.onInverseSurface,
+                            color: scheme.onPrimaryFixed,
                           ),
                         ),
                       ),

@@ -137,7 +137,7 @@ class HButton extends StatelessWidget {
                 strokeWidth: 2.4,
                 color: outlined
                     ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.onPrimary,
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             )
           : Row(

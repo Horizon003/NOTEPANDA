@@ -314,7 +314,8 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                   onPressed: () =>
                       context.push('/study-calendar?date=${calendarDay(now)}'),
                   style: TextButton.styleFrom(
-                    backgroundColor: theme.colorScheme.surface,
+                    backgroundColor: theme.colorScheme.primaryFixed,
+                    foregroundColor: theme.colorScheme.onPrimaryFixed,
                     shape: const StadiumBorder(),
                   ),
                   iconAlignment: IconAlignment.end,
@@ -416,7 +417,7 @@ class StudyWeekRibbon extends StatelessWidget {
                     final color = dayEvents.isNotEmpty
                         ? Color(dayEvents.first.color)
                         : today
-                        ? scheme.onSurface
+                        ? scheme.primaryFixed
                         : scheme.brightness == Brightness.dark
                         ? scheme.surface
                         : Colors.white.withValues(alpha: .6);

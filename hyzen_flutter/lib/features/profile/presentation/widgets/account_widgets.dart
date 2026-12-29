@@ -446,13 +446,6 @@ class RoundedPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton(
     style: FilledButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      backgroundColor: AccountStyle.isDark(context)
-          ? Colors.white
-          : HColors.ink,
-      foregroundColor: AccountStyle.isDark(context)
-          ? Colors.black
-          : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       textStyle: Theme.of(context).textTheme.labelLarge,
     ),

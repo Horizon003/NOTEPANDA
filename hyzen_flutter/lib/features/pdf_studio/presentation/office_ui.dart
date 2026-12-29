@@ -163,11 +163,6 @@ class OfficeBrandHeader extends ConsumerWidget {
 }
 
 ButtonStyle officePrimaryStyle() => FilledButton.styleFrom(
-  backgroundColor: OfficeColors.blue,
-  foregroundColor: Colors.white,
-  disabledBackgroundColor: OfficeColors.blue.withValues(alpha: .35),
-  disabledForegroundColor: Colors.white70,
-  minimumSize: const Size(0, 36),
   shape: const StadiumBorder(),
   textStyle: const TextStyle(
     fontFamily: 'Outfit',

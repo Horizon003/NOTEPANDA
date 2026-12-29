@@ -209,11 +209,11 @@ class ChoiceRow<T> extends StatelessWidget {
                 ),
                 selected: value == o.value,
                 showCheckmark: false,
-                selectedColor: t.colorScheme.primary.withValues(alpha: 0.14),
+                selectedColor: t.colorScheme.primaryFixed,
                 labelStyle: t.textTheme.labelLarge?.copyWith(
                   fontSize: 14,
                   color: value == o.value
-                      ? t.colorScheme.primary
+                      ? t.colorScheme.onPrimaryFixed
                       : t.colorScheme.onSurface,
                 ),
                 side: BorderSide(

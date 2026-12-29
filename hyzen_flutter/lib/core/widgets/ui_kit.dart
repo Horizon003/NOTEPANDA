@@ -522,7 +522,10 @@ Future<bool> confirmDialog(
         ),
         FilledButton(
           style: destructive
-              ? FilledButton.styleFrom(backgroundColor: HColors.error)
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(c).colorScheme.error,
+                  foregroundColor: Theme.of(c).colorScheme.onError,
+                )
               : null,
           onPressed: () => Navigator.pop(c, true),
           child: Text(confirm),

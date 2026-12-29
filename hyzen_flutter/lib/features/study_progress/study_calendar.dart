@@ -540,7 +540,7 @@ class _PlannerMonth extends StatelessWidget {
       final active = day.day == index;
       final today = DateUtils.isSameDay(date, DateTime.now());
       final events = count(date);
-      final ink = active ? palette.onPrimary : palette.onSurface;
+      final ink = active ? palette.onPrimaryFixed : palette.onSurface;
       return Semantics(
         selected: active,
         button: true,
@@ -556,7 +556,7 @@ class _PlannerMonth extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               color: active
-                  ? palette.primary
+                  ? palette.primaryFixed
                   : events > 0
                   ? palette.secondaryContainer.withValues(alpha: .48)
                   : null,

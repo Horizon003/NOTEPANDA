@@ -282,10 +282,12 @@ class _NoticeCard extends StatelessWidget {
                 const SizedBox(height: 20),
                 if (n.primaryText.isNotEmpty && n.primaryUrl.isNotEmpty)
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: buttonInk,
-                    ),
+                    style: custom
+                        ? FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: buttonInk,
+                          )
+                        : null,
                     onPressed: () {
                       onClose();
                       openLink(context, n.primaryUrl);

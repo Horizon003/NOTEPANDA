@@ -9,13 +9,13 @@ The active Flutter entry point installs `AppTheme.light()` and `AppTheme.dark()`
 | Page canvas | `surfaceContainerLowest` | Warm cream #FAF9F6 | #151412 |
 | Card or sheet | `surface`, `onSurface` | White paper and #20201E text | #23211F paper and #FFF9EF text |
 | Supporting text | `onSurfaceVariant` | #696963 | #D5CCC1 |
-| Dock selection | `primaryFixed`, `onPrimaryFixed` | Yellow #FFDA53 and charcoal #242421 | Same brand pair |
+| Primary buttons, floating actions, selected chips and dock | `primaryFixed`, `onPrimaryFixed` | Yellow #FFDA53 and charcoal #242421 | Same brand pair |
 | Quiet emphasis | `primaryContainer`, `onPrimaryContainer` | Secondary yellow and ink | Warm brown and cream |
 | Boundary | `outlineVariant` | #EAE8E2 | #4B433B |
 | Study category surface | `studyTint(context, tint)` | Lavender for Notes, blue for MCQs, mint for Special and peach for Past Papers | Category hue blended onto the dark surface |
 | Status | `adaptiveAccent(context, color)` | Dark green for success, ochre for warning | Light green or yellow on dark paper |
 
-Use the Material color pairs together. Yellow provides the selected dock background. Inline actions use the theme foreground so they stay legible on paper. Download rows pair their status color with a text description and show progress from the download record.
+Use the Material color pairs together. Keep the notebook yellow fill and charcoal foreground in both themes for primary actions, including new editor and collaboration flows. Use the shared FilledButton or ElevatedButton theme and reserve the error pair for destructive confirmations. Disabled controls use neutral surfaces. Keep explicit admin-defined announcement colors and personal calendar event colors. Inline actions use the theme foreground so they stay legible on paper. Download rows pair their status color with a text description and show progress from the download record.
 
 ## Type, layout and motion
 
