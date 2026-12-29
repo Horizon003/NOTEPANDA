@@ -1,4 +1,4 @@
-import '../../../core/widgets/rhythm.dart';
+import '../../content/domain/site_models.dart';
 import 'privacy_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -49,7 +49,10 @@ class SplashScreen extends StatelessWidget {
 }
 
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.partner, this.onFinish});
+  static const completionKey = 'welcome_completed_v1';
+  final WelcomePartner? partner;
+  final Future<void> Function()? onFinish;
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
@@ -69,16 +72,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  void next() {
-    if (current == 3) {
-      context.push('/login');
-      return;
+  int get lastPage => widget.partner == null ? 3 : 4;
+  bool leaving = false;
+
+  void moveTo(int index) {
+    pages.jumpToPage(index);
+    setState(() => current = index);
+  }
+
+  Future<void> finish() async {
+    if (leaving) return;
+    leaving = true;
+    if (widget.onFinish case final callback?) {
+      await callback();
+    } else {
+      context.go('/login');
     }
-    if (MediaQuery.disableAnimationsOf(context)) {
-      pages.jumpToPage(current + 1);
-      return;
-    }
-    pages.nextPage(duration: HMotion.slow, curve: HMotion.curve);
   }
 
   // Use page position rather than a separate timer so reversing a swipe
@@ -275,33 +284,58 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ? 0.036
                     : .024),
           ),
-          if (i == 3)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                  minimumSize: Size(0, (height * .07).clamp(52, 65)),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: next,
-                child: Text(
-                  'Continue',
-                  style: TextStyle(
-                    fontSize: width * .053,
-                    fontFamily: 'Outfit',
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 
   Widget _page(BuildContext context, int i) {
+    final partner = widget.partner;
+    if (i == 4 && partner != null) {
+      final theme = Theme.of(context);
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: HMotion.duration(context),
+                builder: (_, value, child) => Opacity(
+                  opacity: value,
+                  child: Transform.translate(
+                    offset: Offset(0, 12 * (1 - value)),
+                    child: child,
+                  ),
+                ),
+                child: _PartnerMarks(partner: partner),
+              ),
+              const SizedBox(height: HSpace.xl),
+              Text(
+                'NotePanda × ${partner.name}',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: HSpace.md),
+              Text(
+                partner.heading,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineLarge,
+              ),
+              if (partner.description.isNotEmpty) ...[
+                const SizedBox(height: HSpace.md),
+                Text(
+                  partner.description,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
     final safe = MediaQuery.paddingOf(context);
     return LayoutBuilder(
       builder: (context, b) {
@@ -404,36 +438,62 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.dark,
     child: Scaffold(
-      backgroundColor: const Color(0xffffeadb),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HSpace.md,
+            vertical: HSpace.xs,
+          ),
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowSpacing: HSpace.xs,
+            children: [
+              if (current > 0)
+                IconButton(
+                  tooltip: 'Previous page',
+                  onPressed: () => moveTo(current - 1),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              if (current < lastPage)
+                TextButton(
+                  onPressed: () =>
+                      widget.partner == null ? finish() : moveTo(lastPage),
+                  child: const Text('Skip'),
+                ),
+              if (current < lastPage)
+                Tooltip(
+                  message: 'Next page',
+                  child: FilledButton.icon(
+                    onPressed: () => moveTo(current + 1),
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('Next'),
+                  ),
+                )
+              else
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primaryFixed,
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onPrimaryFixed,
+                  ),
+                  onPressed: finish,
+                  child: Text(widget.partner?.button ?? 'Continue'),
+                ),
+            ],
+          ),
+        ),
+      ),
       body: Stack(
         children: [
           PageView.builder(
             controller: pages,
-            itemCount: 4,
+            itemCount: lastPage + 1,
             onPageChanged: (v) => setState(() => current = v),
             itemBuilder: _page,
           ),
-          if (current < 3)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Rhythm(
-                    child: IconButton.filled(
-                      tooltip: 'Next page',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black87,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.square(48),
-                      ),
-                      onPressed: next,
-                      icon: const Icon(Iconsax.arrow_right_3_copy),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           IgnorePointer(
             child: Align(
               alignment: Alignment.topCenter,
@@ -449,10 +509,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                     ),
                     child: Semantics(
-                      label: 'Page ${current + 1} of 4',
+                      label: 'Page ${current + 1} of ${lastPage + 1}',
                       child: Row(
                         children: [
-                          for (int i = 0; i < 4; i++)
+                          for (int i = 0; i <= lastPage; i++)
                             Expanded(
                               child: AnimatedContainer(
                                 duration: HMotion.duration(context),
@@ -462,8 +522,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 height: current == i ? 5 : 4,
                                 decoration: BoxDecoration(
                                   color: current == i
-                                      ? Colors.black
-                                      : Colors.black26,
+                                      ? (current == 4
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface
+                                            : HColors.ink)
+                                      : HColors.outlineStrong,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
@@ -480,4 +544,49 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
     ),
   );
+}
+
+class _PartnerMarks extends StatelessWidget {
+  const _PartnerMarks({required this.partner});
+  final WelcomePartner partner;
+
+  @override
+  Widget build(BuildContext context) {
+    const mark = ClipOval(child: HyzenBrandIcon(size: 76));
+    final logo = partner.logo;
+    if (logo == null) {
+      return const Column(
+        children: [
+          mark,
+          SizedBox(height: HSpace.md),
+          Text(
+            'Development preview · partner logo pending',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      );
+    }
+    // Keep branding available offline without showing a broken logo or a lone ×.
+    return Image.network(
+      logo.toString(),
+      width: 76,
+      height: 76,
+      fit: BoxFit.contain,
+      semanticLabel: partner.name,
+      frameBuilder: (context, child, frame, synchronous) {
+        if (frame == null) return mark;
+        return Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: HSpace.sm,
+          children: [
+            mark,
+            Text('×', style: Theme.of(context).textTheme.headlineMedium),
+            ClipOval(child: child),
+          ],
+        );
+      },
+      errorBuilder: (_, __, ___) => mark,
+    );
+  }
 }

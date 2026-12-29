@@ -655,10 +655,10 @@ class AuthCanvas extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context), dark = t.brightness == Brightness.dark;
-    final ink = dark ? Colors.white : Colors.black;
+    final t = Theme.of(context);
+    final ink = t.colorScheme.onSurface;
     final edge = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(32),
+      borderRadius: BorderRadius.circular(HRadius.md),
       borderSide: BorderSide(color: ink.withValues(alpha: .3)),
     );
     return Theme(
@@ -675,8 +675,8 @@ class AuthCanvas extends StatelessWidget {
           style: FilledButton.styleFrom(
             shape: const StadiumBorder(),
             minimumSize: const Size(0, 54),
-            backgroundColor: ink,
-            foregroundColor: dark ? Colors.black : Colors.white,
+            backgroundColor: t.colorScheme.primaryFixed,
+            foregroundColor: t.colorScheme.onPrimaryFixed,
             textStyle: const TextStyle(
               fontFamily: 'Outfit',
               fontSize: 18,
@@ -698,17 +698,7 @@ class AuthCanvas extends StatelessWidget {
           ),
         ),
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            radius: .88,
-            colors: dark
-                ? const [Color(0xff30291f), Color(0xff121215)]
-                : const [Color(0xfffff3d5), Colors.white],
-          ),
-        ),
-        child: child,
-      ),
+      child: DecoratedBox(decoration: pageDecoration(context), child: child),
     );
   }
 }

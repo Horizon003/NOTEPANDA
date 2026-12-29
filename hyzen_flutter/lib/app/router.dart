@@ -40,6 +40,7 @@ import '../features/shop/presentation/shop_screens.dart';
 import '../features/viewer/viewer_screen.dart';
 import '../features/viewer/external_files.dart';
 import 'providers.dart';
+import '../features/content/data/content_providers.dart';
 
 const _publicPrefixes = [
   '/welcome',
@@ -105,7 +106,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isPublic = _publicPrefixes.any(
         (p) => loc == p || loc.startsWith('$p/'),
       );
-      if (!signedIn) return isPublic ? null : '/welcome';
+      if (!signedIn) {
+        if (isPublic && loc != '/welcome') return null;
+        final completed =
+            ref
+                .read(sharedPrefsProvider)
+                .getBool(WelcomeScreen.completionKey) ==
+            true;
+        if (completed) return '/login';
+        return loc == '/welcome' ? null : '/welcome';
+      }
       if (loc == '/register/success' || loc.startsWith('/legal/')) return null;
       if (registrationInFlight && loc.startsWith('/register/')) return null;
       if (loc.startsWith('/register/') &&
@@ -121,7 +131,23 @@ final routerProvider = Provider<GoRouter>((ref) {
     errorBuilder: (_, __) => const _RouteError(),
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
-      GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
+      GoRoute(
+        path: '/welcome',
+        builder: (_, __) => Consumer(
+          builder: (context, ref, _) => WelcomeScreen(
+            partner: ref.watch(welcomePartnerProvider),
+            onFinish: () async {
+              final prefs = ref.read(sharedPrefsProvider);
+              try {
+                await prefs.setBool(WelcomeScreen.completionKey, true);
+              } catch (_) {
+                // A local preference write must not block account access.
+              }
+              if (context.mounted) context.go('/login');
+            },
+          ),
+        ),
+      ),
       GoRoute(
         path: '/login/form',
         builder: (_, __) => const LoginScreen(form: true),

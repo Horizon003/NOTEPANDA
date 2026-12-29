@@ -744,6 +744,8 @@ void main() {
         );
       });
       await open(tester, '/home');
+      expect(find.text('Continue reading'), findsOneWidget);
+      expect(find.text('Recent revision'), findsOneWidget);
       final clear = find.text('Clear');
       await tester.scrollUntilVisible(
         clear,
@@ -2018,6 +2020,71 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('onboarding skip visits the configured partner before login', (
+    tester,
+  ) async {
+    final guest = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+        profileProvider.overrideWith((ref) => Stream.value(null)),
+        contentProvider.overrideWith(
+          (ref, key) => Stream.value(
+            ContentSnapshot(
+              value: key == 'pw_settings'
+                  ? {
+                      'welcomePartnerEnabled': true,
+                      'welcomePartnerName': 'Mr. Medico Program',
+                      'welcomePartnerLogo': 'https://example.org/official.png',
+                    }
+                  : {},
+              fromCache: true,
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(guest.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: guest, child: const HyzenApp()),
+    );
+    await pumpAuth(tester);
+    expect(
+      guest.read(welcomePartnerProvider)?.name,
+      'Mr. Medico Program',
+      reason: guest.read(siteSettingsProvider).raw.toString(),
+    );
+    expect(
+      tester.widget<WelcomeScreen>(find.byType(WelcomeScreen)).partner?.name,
+      'Mr. Medico Program',
+    );
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('NotePanda × Mr. Medico Program'), findsOneWidget);
+    final logo = find.byWidgetPredicate(
+      (widget) =>
+          widget is Image && widget.width == 76 && widget.image is AssetImage,
+    );
+    expect(logo, findsOneWidget);
+    final fades = tester.widgetList<Opacity>(
+      find.ancestor(of: logo, matching: find.byType(Opacity)),
+    );
+    expect(fades.map((fade) => fade.opacity), everyElement(1.0));
+    await tester.tap(find.byTooltip('Previous page'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read privacy policy'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next page'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Get Started'));
+    await pumpAuth(tester);
+    expect(prefs.getBool(WelcomeScreen.completionKey), isTrue);
+    final router = guest.read(routerProvider);
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+    router.go('/welcome');
+    await pumpAuth(tester);
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+  });
+
   testWidgets(
     'Login remains usable at 320px with large text, both themes and keyboard',
     (tester) async {

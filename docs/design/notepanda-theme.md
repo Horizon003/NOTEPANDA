@@ -36,3 +36,11 @@ Use `HMotion.duration(context, value)` for timed transitions. It resolves to zer
 | Mr. Medico Program logo | Official partner artwork still required for production publication. |
 
 The baseline and redesigned Study previews are rendered from the sample-data review entry point. Attach captures to the review with the source revision, route, viewport and theme. The repository's historical screenshots have been retired.
+
+## First-run collaboration slide
+
+In Admin → Settings, enter the official partner name and public HTTPS logo, set the heading, description and button label, and enable “Show collaboration before sign-in”. These public branding fields use the existing admin-controlled settings document. Use promotional artwork only. The welcome flow reads the settings through the existing cached content provider.
+
+The enabled slide appears after the privacy page. Skip takes a first-time visitor to the collaboration when configured. Get Started opens account access. Finishing or skipping saves completion on the device, and subsequent signed-out starts open login. Signed-in students continue to Home.
+
+For a development preview of NotePanda × Mr. Medico Program, run the existing web review entry point and open `?scenario=partner#/welcome`. That fixture identifies the missing official logo on screen. The production slide requires an official logo URL before it becomes eligible to display.

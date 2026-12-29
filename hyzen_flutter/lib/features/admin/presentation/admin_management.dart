@@ -247,6 +247,20 @@ List<AdminField> documentFields(String section) => switch (section) {
       'Require latest Android update',
       type: 'bool',
     ),
+    AdminField(
+      'welcomePartnerEnabled',
+      'Show collaboration before sign-in',
+      type: 'bool',
+    ),
+    AdminField('welcomePartnerName', 'Official partner name'),
+    AdminField('welcomePartnerLogo', 'Official partner logo', type: 'image'),
+    AdminField('welcomePartnerHeading', 'Collaboration heading'),
+    AdminField(
+      'welcomePartnerDescription',
+      'Collaboration description',
+      type: 'multiline',
+    ),
+    AdminField('welcomePartnerButton', 'Collaboration button label'),
     AdminField('accountAd1Enabled', 'Account ad 1 visible', type: 'bool'),
     AdminField(
       'accountAd1Image',

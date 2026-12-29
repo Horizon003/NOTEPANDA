@@ -86,6 +86,19 @@ class HomeScreen extends ConsumerWidget {
               const HEntrance(child: HomeDashboardTop()),
               const SizedBox(height: 16),
               const HomeSearch(),
+              if (recent.isNotEmpty) ...[
+                const SizedBox(height: HSpace.md),
+                Text(
+                  'Continue reading',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: HSpace.xs),
+                FileTile(
+                  file: recent.first.file,
+                  color: kindColor(recent.first.file.kind),
+                  compact: true,
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -133,7 +146,9 @@ class HomeScreen extends ConsumerWidget {
               ],
               if (recent.isNotEmpty) ...[
                 SectionHeader(
-                  title: 'Recently opened',
+                  title: recent.length > 1
+                      ? 'Recently opened'
+                      : 'Reading history',
                   action: 'Clear',
                   onAction: () async {
                     if (await confirmDialog(
@@ -147,10 +162,10 @@ class HomeScreen extends ConsumerWidget {
                     }
                   },
                 ),
-                for (final item in recent.take(3))
+                for (final item in recent.skip(1).take(2))
                   FileTile(
                     file: item.file,
-                    color: HColors.notes,
+                    color: kindColor(item.file.kind),
                     compact: true,
                   ),
               ],
@@ -361,7 +376,7 @@ class _StudyStats extends ConsumerWidget {
                 width: (c.maxWidth - (columns - 1) * 8) / columns,
                 child: HCard(
                   radius: 22,
-                  outlineColor: const Color(0xFFD2CADF),
+                  outlineColor: Theme.of(context).colorScheme.outlineVariant,
                   shadow: false,
                   onTap: () => context.push(e.$3),
                   padding: const EdgeInsets.all(12),
