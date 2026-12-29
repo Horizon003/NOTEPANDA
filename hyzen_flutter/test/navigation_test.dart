@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:hyzen_pharmd/features/study_layout/layout_store.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'support/workspace_motion.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_calendar.dart';
@@ -75,6 +77,7 @@ void main() {
   late ProviderContainer container;
   late List<Map<String, dynamic>> fixtureTree;
   String? accountPhoto;
+  LayoutRequest? layoutRequest;
   bool shopEnabled = true;
   final catalog = <Map<String, dynamic>>[];
   var qaClock = DateTime(2026, 1, 1, 18);
@@ -95,6 +98,7 @@ void main() {
   });
   setUp(() async {
     accountPhoto = null;
+    layoutRequest = null;
     shopEnabled = true;
     catalog.clear();
     qaClock = DateTime(2026, 1, 1, 18);
@@ -127,6 +131,7 @@ void main() {
     await prefs.setBool('pref_ambient_motion', false);
     container = ProviderContainer(
       overrides: [
+        layoutRequestProvider.overrideWith((_) => layoutRequest),
         homeClockProvider.overrideWithValue(() => qaClock),
         sharedPrefsProvider.overrideWithValue(prefs),
         // Widget navigation verifies planner state; OS alarm delivery is a
@@ -210,6 +215,94 @@ void main() {
     await tester.pumpAndSettle();
     container.read(routerProvider).go(path);
     await tester.pumpAndSettle();
+  }
+
+  if (const bool.fromEnvironment('STUDY_WORKER_TEST')) {
+    testWidgets(
+      'publish from Flutter through Worker and reopen Notes from Study offline',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var offline = false;
+        var actor = 'owner';
+        layoutRequest = (path, body) async {
+          if (offline) throw StateError('Network offline');
+          final result = Process.runSync('node', [
+            '../push-worker/test/layout-bridge.js',
+            '${temp.path}/layout.sqlite',
+            actor,
+            path,
+            jsonEncode(body),
+          ]);
+          expect(
+            result.exitCode,
+            0,
+            reason: '${result.stderr} ${result.stdout}',
+          );
+          return jsonDecode(result.stdout as String) as JsonMap;
+        };
+        await open(tester, '/admin/study-designer');
+        // The fixture student has no general admin access.
+        expect(find.text('Visual page builder'), findsNothing);
+        container.read(routerProvider).go('/study-designer');
+        await tester.pumpAndSettle();
+        Future<void> tap(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(find.byTooltip('Add component'));
+        await tap(find.text('card'));
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Read my notes',
+        );
+        await tap(find.text('Apply'));
+        await tap(find.text('Save draft'));
+        await tap(find.text('Publish'));
+        await tap(find.text('Confirm'));
+        expect(find.text('Study · v2'), findsOneWidget);
+        actor = 'student';
+        container.read(routerProvider).go('/study');
+        await tester.pumpAndSettle();
+        expect(find.text('Read my notes'), findsOneWidget);
+        offline = true;
+        container.invalidate(publishedStudyProvider);
+        await tester.pumpAndSettle();
+        await tap(find.text('Read my notes'));
+        // Imperative pushes keep the shell's URL. Inspect the active child.
+        final screen = find.byType(LibraryLevelScreen);
+        expect(
+          tester.widget<LibraryLevelScreen>(screen).kind,
+          LibraryKind.notes,
+        );
+        expect(
+          GoRouterState.of(tester.element(screen)).uri.path,
+          '/study/notes',
+        );
+        container.read(routerProvider).pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Read my notes'), findsOneWidget);
+        // Keep Riverpod's frame scheduler alive while Study unmounts.
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          container.exists(
+            publishedStudyProvider((uid: 'student-test', year: 2)),
+          ),
+          isFalse,
+        );
+      },
+    );
   }
 
   testWidgets('Hidden Shop keeps Downloads selected at its original route', (

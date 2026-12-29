@@ -14,6 +14,7 @@ import 'data/admin_repository.dart';
 const adminGroups = <String, List<(String, IconData, String)>>{
   'Overview': [('Statistics', Iconsax.chart_2_copy, 'stats')],
   'Content': [
+    ('Visual page builder', Iconsax.element_3_copy, 'study-designer'),
     ('Notes', Iconsax.book_1_copy, 'content/notes'),
     ('Special Books & Notes', Iconsax.book_1_copy, 'content/special'),
     ('Lectures', Iconsax.play_circle_copy, 'manage/lectures'),

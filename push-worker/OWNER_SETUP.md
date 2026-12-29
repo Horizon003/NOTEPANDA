@@ -1,5 +1,5 @@
 > **Since 1.5.10:** study history, rewards, planner and professional ranking use
-> direct Firebase/Firestore. `PUSH_API_BASE` is for OneSignal notifications only.
+> direct Firebase/Firestore. The development branch also uses the existing Worker for [Study layout v1](../docs/phase-00/STUDY-V1.md).
 > The study endpoints described below are compatibility support for older APKs.
 > Use [the Firebase rollout guide](../backend/README.md) for current study sync.
 

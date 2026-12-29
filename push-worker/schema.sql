@@ -18,3 +18,29 @@ CREATE TRIGGER IF NOT EXISTS rank_privacy_update AFTER UPDATE ON rank_privacy BE
 CREATE TABLE IF NOT EXISTS rank_boards(academic_year INTEGER NOT NULL, period TEXT NOT NULL, generation TEXT NOT NULL, updated_at INTEGER NOT NULL, revision INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY(academic_year,period));
 CREATE TABLE IF NOT EXISTS rank_entries(generation TEXT NOT NULL, uid TEXT NOT NULL, alias TEXT NOT NULL, academicYear INTEGER NOT NULL, verifiedMinutes INTEGER NOT NULL, sessions INTEGER NOT NULL, score INTEGER NOT NULL, rank INTEGER NOT NULL, PRIMARY KEY(generation,uid));
 CREATE INDEX IF NOT EXISTS board_page ON rank_entries(generation,rank);
+
+-- Study v1. Each append is also the audit event. Drafts never move the live head.
+CREATE TABLE IF NOT EXISTS study_layout_versions (
+  revision INTEGER PRIMARY KEY CHECK (revision > 0),
+  operation TEXT NOT NULL CHECK (operation IN ('draft','publish','restore')),
+  source_revision INTEGER REFERENCES study_layout_versions(revision),
+  document TEXT NOT NULL CHECK (json_valid(document)),
+  actor TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  request_id TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS study_layout_live ON study_layout_versions(revision DESC)
+  WHERE operation IN ('publish','restore');
+CREATE TABLE IF NOT EXISTS study_layout_grants (
+  uid TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version > 0),
+  role TEXT NOT NULL CHECK (role IN ('reviewer','designer','publisher','revoked')),
+  actor TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  request_id TEXT NOT NULL UNIQUE,
+  PRIMARY KEY(uid,version)
+);
+CREATE VIEW IF NOT EXISTS study_layout_roles AS
+  SELECT g.uid,g.role,g.version FROM study_layout_grants g
+  WHERE g.version=(SELECT MAX(version) FROM study_layout_grants WHERE uid=g.uid)
+    AND g.role!='revoked';

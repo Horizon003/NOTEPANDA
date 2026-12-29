@@ -5,7 +5,7 @@ import 'firebase_study_store.dart';
 import 'study_session.dart';
 
 /// Study, rewards, calendar and ranking use the app's existing Firebase project.
-/// PUSH_API_BASE belongs only to the independent OneSignal sender.
+/// PUSH_API_BASE serves notifications and Study layout metadata. Personal study history stays on Firestore.
 const studyApiBase = 'firestore://pharmawhisper-debd2';
 
 const studySyncInterval = Duration(hours: 1);

@@ -1,3 +1,6 @@
+import '../../study_layout/layout.dart';
+import '../../study_layout/layout_store.dart';
+import '../../study_layout/layout_view.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +45,25 @@ class StudyHubScreen extends ConsumerWidget {
         .where((k) => ref.watch(sectionEnabledProvider(k.sectionId)))
         .toList();
     final lectures = ref.watch(sectionEnabledProvider('lectures'));
+    final page = watchStudyPage(ref);
+    final year = ref.watch(professionalYearProvider);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final enabled = {
+      ...kinds.map((k) => k.name),
+      if (lectures) 'lectures',
+      'downloads',
+      'search',
+    };
+    final custom =
+        page?.blocks
+            .where(
+              (b) =>
+                  b.active(year, now) &&
+                  (b.action == null || enabled.contains(b.action!.name)),
+            )
+            .toList() ??
+        const <StudyBlock>[];
+    final useCustom = custom.any((b) => b.action != null);
     final recent = ref
         .watch(recentProvider)
         .where((item) => kinds.contains(item.file.kind))
@@ -50,11 +72,14 @@ class StudyHubScreen extends ConsumerWidget {
     return TabPage(
       title: 'Study library',
       subtitle: ReferenceData.yearLabel(ref.watch(professionalYearProvider)),
-      onRefresh: () => refreshContent(ref, [
-        'pw_settings',
-        ...LibraryKind.values.map((k) => k.storageKey),
-        'pw_lectures_tree',
-      ]),
+      onRefresh: () {
+        ref.invalidate(publishedStudyProvider);
+        return refreshContent(ref, [
+          'pw_settings',
+          ...LibraryKind.values.map((k) => k.storageKey),
+          'pw_lectures_tree',
+        ]);
+      },
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
@@ -77,7 +102,13 @@ class StudyHubScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (kinds.contains(LibraryKind.special))
+              if (page?.canReview == true)
+                TextButton.icon(
+                  onPressed: () => context.push('/study-designer'),
+                  icon: const Icon(Iconsax.element_3_copy),
+                  label: const Text('Visual page builder'),
+                ),
+              if (!useCustom && kinds.contains(LibraryKind.special))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: DecoratedBox(
@@ -123,75 +154,85 @@ class StudyHubScreen extends ConsumerWidget {
                   ),
                 ),
               const Gap(10),
-              LayoutBuilder(
-                builder: (context, c) {
-                  final columns =
-                      (c.maxWidth / MediaQuery.textScalerOf(context).scale(145))
-                          .floor()
-                          .clamp(
-                            c.maxWidth >= 275 &&
-                                    MediaQuery.textScalerOf(context).scale(14) <
-                                        20
-                                ? 2
-                                : 1,
-                            4,
-                          );
-                  final width = (c.maxWidth - 12 * (columns - 1)) / columns;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final (index, k)
-                          in kinds
-                              .where((k) => k != LibraryKind.special)
-                              .indexed)
-                        SizedBox(
-                          width: width,
-                          child: HEntrance(
-                            order: index,
-                            child: _LibraryCard(kind: k),
+              if (useCustom)
+                StudyLayoutView(blocks: custom)
+              else
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final columns =
+                        (c.maxWidth /
+                                MediaQuery.textScalerOf(context).scale(145))
+                            .floor()
+                            .clamp(
+                              c.maxWidth >= 275 &&
+                                      MediaQuery.textScalerOf(
+                                            context,
+                                          ).scale(14) <
+                                          20
+                                  ? 2
+                                  : 1,
+                              4,
+                            );
+                    final width = (c.maxWidth - 12 * (columns - 1)) / columns;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final (index, k)
+                            in kinds
+                                .where((k) => k != LibraryKind.special)
+                                .indexed)
+                          SizedBox(
+                            width: width,
+                            child: HEntrance(
+                              order: index,
+                              child: _LibraryCard(kind: k),
+                            ),
                           ),
-                        ),
-                      if (lectures)
-                        SizedBox(
-                          width: width,
-                          child: HCard(
-                            radius: 24,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? Theme.of(context).colorScheme.surface
-                                : HColors.mint,
-                            onTap: () => context.push('/lectures'),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: (width * 1.25 - 32).clamp(146, 220),
-                              ),
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(
-                                    Iconsax.play_circle_copy,
-                                    size: 45,
+                        if (lectures)
+                          SizedBox(
+                            width: width,
+                            child: HCard(
+                              radius: 24,
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Theme.of(context).colorScheme.surface
+                                  : HColors.mint,
+                              onTap: () => context.push('/lectures'),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: (width * 1.25 - 32).clamp(
+                                    146,
+                                    220,
                                   ),
-                                  Text(
-                                    'Lectures',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  const Text('Video lectures'),
-                                ],
+                                ),
+                                child: Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Iconsax.play_circle_copy,
+                                      size: 45,
+                                    ),
+                                    Text(
+                                      'Lectures',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                    const Text('Video lectures'),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              if (kinds.isEmpty && !lectures)
+                      ],
+                    );
+                  },
+                ),
+              if (!useCustom && kinds.isEmpty && !lectures)
                 const EmptyState(
                   icon: Iconsax.lock_circle_copy,
                   title: 'Libraries are closed',

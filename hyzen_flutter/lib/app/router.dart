@@ -1,3 +1,4 @@
+import '../features/study_layout/layout_editor.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../features/academics/presentation/lecture_player_screen.dart';
 import '../features/admin/presentation/professional_verification_screen.dart';
@@ -379,9 +380,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/about', builder: (_, __) => const AboutScreen()),
       GoRoute(path: '/contact', builder: (_, __) => const ContactScreen()),
       GoRoute(
+        path: '/study-designer',
+        builder: (_, __) => const StudyDesigner(),
+      ),
+      GoRoute(
         path: '/admin',
         builder: (_, __) => const AdminScreen(),
         routes: [
+          GoRoute(
+            path: 'study-designer',
+            builder: (_, __) => const StudyDesigner(),
+          ),
           GoRoute(path: 'push', builder: (_, __) => const PushCenter()),
           GoRoute(
             path: 'sections',

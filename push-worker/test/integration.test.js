@@ -1,3 +1,4 @@
+import {layoutFlow} from './layout-flow.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
@@ -18,6 +19,8 @@ test('authenticated HTTP flow verifies tokens, roles, canonical membership and r
   globalThis.fetch=async (input,options)=>{
     const url=String(input);
     if(url.startsWith('https://www.googleapis.com/'))return Response.json({keys:[jwk]});
+    if(url.includes('/documents/students/missing?'))return new Response(null,{status:404});
+    if(['student','artist','reader'].some(uid=>url.includes('/documents/students/'+uid+'?')))return Response.json({fields:{professionalYear:{integerValue:'1'}}});
     if(url.includes('/documents/campusMemberships?'))return Response.json({documents:[doc()]});
     if(url.endsWith('/documents/campusMemberships/student'))return Response.json(doc());
     if(url==='https://api.onesignal.com/notifications'){
@@ -40,6 +43,7 @@ test('authenticated HTTP flow verifies tokens, roles, canonical membership and r
     const jwt=override||await token(uid);
     return worker.fetch(new Request(`https://sender.invalid${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${jwt}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),env);
   }
+  await t.test('Study roles, publication, year projection, concurrency, migration and restore',()=>layoutFlow(call,sql));
   await t.test('student cannot send; wrong-audience and expired JWTs fail before provider access',async()=>{
     assert.equal((await call('/send','student',{})).status,403);
     assert.equal((await call('/history','admin',null,await token('admin','other-project'))).status,401);
