@@ -1,3 +1,4 @@
+import {collaborations} from './collaborations.js';
 import {studyLayout} from './study-layout.js';
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 import {validateMessage,selectRecipients} from './policy.js';
@@ -48,6 +49,7 @@ export default {
       const limit=path==='/send'?env.SEND_LIMIT:env.READ_LIMIT;
       if(limit && !(await limit.limit({key:user.uid})).success)
         return reply({error:'Too many requests. Try again in one minute.'},429);
+      if(path==='/v1/admin/collaborations')return collaborations(request,env,user,reply);
       if(path==='/v1/study'||path==='/v1/admin/study')return studyLayout(request,env,user,reply);
       if(['/syncStudy','/studyPulse','/readCampusBoard','/setRankPrivacy'].includes(path)&&request.method==='POST') {
         const text=await request.text();if(text.length>32768)return reply({error:'Payload too large'},413);

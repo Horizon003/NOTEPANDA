@@ -43,6 +43,11 @@ test('authenticated HTTP flow verifies tokens, roles, canonical membership and r
     const jwt=override||await token(uid);
     return worker.fetch(new Request(`https://sender.invalid${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${jwt}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),env);
   }
+  await t.test('layout permissions cannot grant collaboration access',async()=>{
+    const path='/v1/admin/collaborations';
+    assert.equal((await call(path,'student',{operation:'list'})).status,403);
+    assert.equal((await call(path,'admin',{operation:'schema'})).status,200);
+  });
   await t.test('Study roles, publication, year projection, concurrency, migration and restore',()=>layoutFlow(call,sql));
   await t.test('student cannot send; wrong-audience and expired JWTs fail before provider access',async()=>{
     assert.equal((await call('/send','student',{})).status,403);

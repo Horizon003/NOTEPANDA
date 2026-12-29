@@ -1,3 +1,4 @@
+import '../features/collaborations/center.dart';
 import '../features/study_layout/layout_editor.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../features/academics/presentation/lecture_player_screen.dart';
@@ -390,6 +391,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'study-designer',
             builder: (_, __) => const StudyDesigner(),
+          ),
+          GoRoute(
+            path: 'collaborations',
+            builder: (_, __) => const CollaborationCenter(),
+          ),
+          GoRoute(
+            path: 'import-center',
+            builder: (_, s) => ImportCenter(id: s.uri.queryParameters['id']),
           ),
           GoRoute(path: 'push', builder: (_, __) => const PushCenter()),
           GoRoute(

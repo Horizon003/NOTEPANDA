@@ -8,7 +8,7 @@ Uri pushEndpoint(String base, String path) {
   const origin = 'https://hyzen-onesignal-sender.harisaslam003.workers.dev';
   if ((base != origin && base != '$origin/') ||
       !RegExp(
-        r'^/(v1/(?:admin/)?study|send|audiences|history|inbox|(?:inbox|status)/[a-zA-Z0-9_-]{1,128})$',
+        r'^/(v1/(?:admin/)?study|v1/admin/collaborations|send|audiences|history|inbox|(?:inbox|status)/[a-zA-Z0-9_-]{1,128})$',
       ).hasMatch(path)) {
     throw StateError('Untrusted push server or destination.');
   }

@@ -15,6 +15,8 @@ const adminGroups = <String, List<(String, IconData, String)>>{
   'Overview': [('Statistics', Iconsax.chart_2_copy, 'stats')],
   'Content': [
     ('Visual page builder', Iconsax.element_3_copy, 'study-designer'),
+    ('Collaborations', Iconsax.people_copy, 'collaborations'),
+    ('Import Center', Iconsax.document_upload_copy, 'import-center'),
     ('Notes', Iconsax.book_1_copy, 'content/notes'),
     ('Special Books & Notes', Iconsax.book_1_copy, 'content/special'),
     ('Lectures', Iconsax.play_circle_copy, 'manage/lectures'),

@@ -44,3 +44,18 @@ CREATE VIEW IF NOT EXISTS study_layout_roles AS
   SELECT g.uid,g.role,g.version FROM study_layout_grants g
   WHERE g.version=(SELECT MAX(version) FROM study_layout_grants WHERE uid=g.uid)
     AND g.role!='revoked';
+
+-- Owner-only collaboration staging. No student publication pointer or file bytes.
+CREATE TABLE IF NOT EXISTS collaboration_revisions (
+  id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  state TEXT NOT NULL CHECK (state IN ('draft','checked','archived')),
+  name TEXT NOT NULL,
+  manifest TEXT NOT NULL CHECK (json_valid(manifest)),
+  verified_metadata TEXT NOT NULL CHECK (json_valid(verified_metadata)),
+  actor TEXT NOT NULL,
+  request_id TEXT UNIQUE NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (id,revision)
+);
+CREATE INDEX IF NOT EXISTS collaboration_activity ON collaboration_revisions(created_at DESC,id);
