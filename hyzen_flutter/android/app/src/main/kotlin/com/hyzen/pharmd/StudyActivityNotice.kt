@@ -1,7 +1,6 @@
 package com.hyzen.pharmd
 
 import android.app.Activity
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,6 +8,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import io.flutter.FlutterInjector
@@ -88,12 +88,13 @@ internal class StudyActivityNotice(private val activity: Activity) {
             .setShowWhen(true).setUsesChronometer(true)
             .setTimeoutAfter(if (countdown) (timestamp-System.currentTimeMillis()).coerceAtLeast(1L) else 75000L)
         avatar?.let { notice.setLargeIcon(it) }
-        val basic = notice.build()
-        val promoted = if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
-            Notification.Builder.recoverBuilder(activity, basic).setRequestPromotedOngoing(true).build()
-        } else basic
+        // AndroidX uses this extra for promotion. SDK 36's platform Builder
+        // does not expose the corresponding compat setter.
         return try {
-            manager.notify(key, promoted)
+            if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
+                notice.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            }
+            manager.notify(key, notice.build())
             true
         } catch (_: SecurityException) {
             false
