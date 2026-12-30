@@ -1918,6 +1918,37 @@ void main() {
       }
     },
   );
+  testWidgets(
+    'Empty calendar keeps a single centered action and only today filled',
+    (tester) async {
+      await open(tester, '/study-calendar');
+      expect(find.textContaining('Nothing planned'), findsNothing);
+      final add = find.ancestor(
+        of: find.text('Add event'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      expect(add, findsOneWidget);
+      expect(
+        tester.getCenter(add).dx,
+        closeTo(tester.getCenter(find.byType(StudyCalendarScreen)).dx, 1),
+      );
+      final today = find
+          .ancestor(
+            of: find.text('${DateTime.now().day}'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      expect(
+        (tester.widget<AnimatedContainer>(today).decoration as BoxDecoration)
+            .color,
+        HColors.notebookYellow,
+      );
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.text('Next'), findsOneWidget);
+    },
+  );
+
   testWidgets('calendar opens selected Home date and colors its event pill', (
     tester,
   ) async {
@@ -1993,6 +2024,13 @@ void main() {
     final today = find.byKey(
       ValueKey('streak-day-${container.read(rewardProvider).today}'),
     );
+    final labels = [
+      'Day streak',
+      'My Points',
+      'My Rank',
+    ].map((label) => tester.getTopLeft(find.text(label)).dy);
+    expect(labels.toSet(), hasLength(1));
+    expect(find.bySemanticsLabel('Day streak'), findsOneWidget);
     expect(tester.widget<StreakDay>(today).claimed, isFalse);
     final claim = find.byKey(const ValueKey('claim-daily-points'));
     await tester.ensureVisible(claim);
@@ -2006,6 +2044,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<StreakDay>(today).claimed, isTrue);
     expect(cloud.claimed, hasLength(1));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 720));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.bySemanticsLabel('Day streak')).value, '1');
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('My Points')).value,
+      '100',
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     container.dispose();

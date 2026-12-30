@@ -1,3 +1,4 @@
+import '../../core/widgets/notebook.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/streak_art.dart';
 import '../../core/widgets/coach_pose.dart';
@@ -128,11 +129,7 @@ class StudyStreakScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(26),
-                ),
+              Notebook(
                 padding: const EdgeInsets.all(16),
                 child: LayoutBuilder(
                   builder: (context, c) => Row(
@@ -172,23 +169,34 @@ class StudyStreakScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Chip(
-                    avatar: const StreakFlame(size: 20),
-                    label: Text('${r.streak} day streak'),
+                  Expanded(
+                    child: _PandaBadge(
+                      label: 'Day streak',
+                      value: '${r.streak}',
+                      icon: Icons.local_fire_department_rounded,
+                      pose: 0,
+                    ),
                   ),
-                  Chip(
-                    avatar: const Icon(Iconsax.coin_1_copy),
-                    label: Text('My Points · ${r.points}'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PandaBadge(
+                      label: 'My Points',
+                      value: '${r.points}',
+                      icon: Iconsax.coin_1_copy,
+                      pose: 4,
+                    ),
                   ),
-                  ActionChip(
-                    avatar: const Icon(Iconsax.cup_copy),
-                    onPressed: () => context.push('/campus-rank'),
-                    label: Text(
-                      'My Rank · ${rank == null ? 'View' : '#${rank.rank}'}',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PandaBadge(
+                      label: 'My Rank',
+                      value: rank == null ? '—' : '#${rank.rank}',
+                      icon: Iconsax.cup_copy,
+                      pose: 3,
+                      onTap: () => context.push('/campus-rank'),
                     ),
                   ),
                 ],
@@ -467,4 +475,116 @@ class _Celebration extends CustomPainter {
 
   @override
   bool shouldRepaint(_Celebration old) => old.value != value;
+}
+
+class _PandaBadge extends StatelessWidget {
+  const _PandaBadge({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.pose,
+    this.onTap,
+  });
+  final String label, value;
+  final IconData icon;
+  final int pose;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    value: value == '—' ? 'Unavailable' : value,
+    button: onTap != null,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: Column(
+        children: [
+          LayoutBuilder(
+            builder: (context, c) {
+              final d = math.min(c.maxWidth, 128.0);
+              return SizedBox.square(
+                dimension: d,
+                child: ClipOval(
+                  child: Notebook(
+                    radius: 0,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          top: d * .04,
+                          child: CoachPose(pose, size: d * .84),
+                        ),
+                        Positioned(
+                          top: d * .59,
+                          child: Container(
+                            width: d * .77,
+                            height: d * .28,
+                            padding: EdgeInsets.symmetric(horizontal: d * .065),
+                            decoration: BoxDecoration(
+                              color: HColors.background,
+                              borderRadius: BorderRadius.circular(d * .085),
+                              border: Border.all(
+                                color: HColors.ink,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(icon, size: d * .19, color: HColors.ink),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      value,
+                                      style: TextStyle(
+                                        fontSize: d * .205,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        for (final side in [-1, 1])
+                          Align(
+                            alignment: Alignment(side * .84, .42),
+                            child: Transform.rotate(
+                              angle: side * .48,
+                              child: Container(
+                                width: d * .135,
+                                height: d * .18,
+                                decoration: BoxDecoration(
+                                  color: HColors.ink,
+                                  borderRadius: BorderRadius.circular(d),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: HType.body,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

@@ -1,3 +1,5 @@
+import '../../../core/widgets/notebook.dart';
+
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'workspace_picker.dart';
 import 'package:flutter/material.dart';
@@ -146,7 +148,7 @@ class _RichDocumentScreenState extends ConsumerState<RichDocumentScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Document writer')),
+    appBar: notebookBar(context, title: const Text('Document writer')),
     body: ReorderableListView(
       padding: const EdgeInsets.all(20),
       header: Column(

@@ -4,7 +4,7 @@ import '../../study_layout/layout_view.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
-import '../../../core/widgets/workspace_icons.dart';
+import '../../../core/widgets/notebook.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -106,18 +106,34 @@ class StudyHubScreen extends ConsumerWidget {
               if (!useCustom && kinds.contains(LibraryKind.special))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: HShadow.soft,
-                    ),
-                    child: ResourceTile(
-                      icon: kindIcon(LibraryKind.special),
-                      color: HColors.special,
-                      eyebrow: 'Featured',
-                      title: LibraryKind.special.title,
-                      subtitle: 'Explore the collection',
-                      onTap: () => context.push('/study/special'),
+                  child: Notebook(
+                    padding: const EdgeInsets.all(16),
+                    onTap: () => context.push('/study/special'),
+                    child: Row(
+                      children: [
+                        const NotebookMark(Iconsax.book_saved_copy),
+                        const Gap(16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Featured',
+                                style: TextStyle(fontSize: HType.caption),
+                              ),
+                              Text(
+                                LibraryKind.special.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: HType.body,
+                                ),
+                              ),
+                              const Text('Explore the collection'),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.north_east_rounded, size: 20),
+                      ],
                     ),
                   ),
                 ),
@@ -187,40 +203,11 @@ class StudyHubScreen extends ConsumerWidget {
                         if (lectures)
                           SizedBox(
                             width: width,
-                            child: HCard(
-                              radius: 24,
-                              color:
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? Theme.of(context).colorScheme.surface
-                                  : HColors.mint,
-                              onTap: () => context.push('/lectures'),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: (width * 1.25 - 32).clamp(
-                                    146,
-                                    220,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      Iconsax.play_circle_copy,
-                                      size: 45,
-                                    ),
-                                    Text(
-                                      'Lectures',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                    const Text('Video lectures'),
-                                  ],
-                                ),
-                              ),
+                            child: _StudyCard(
+                              title: 'Lectures',
+                              description: 'Video lectures',
+                              icon: Iconsax.play_circle_copy,
+                              route: '/lectures',
                             ),
                           ),
                       ],
@@ -248,72 +235,61 @@ class _LibraryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lib = ref.watch(libraryProvider(kind));
     final n = lib.valueOrNull?.data.fileCount;
-    final t = Theme.of(context);
-    final tint = switch (kind) {
-      LibraryKind.notes => HColors.lavender,
-      LibraryKind.mcqs => HColors.blue,
-      LibraryKind.special => HColors.mint,
-      LibraryKind.papers => HColors.nudePeach,
-    };
-    final glyph = switch (kind) {
-      LibraryKind.notes => WorkspaceGlyph.notes,
-      LibraryKind.mcqs => WorkspaceGlyph.mcqs,
-      LibraryKind.special => WorkspaceGlyph.books,
-      LibraryKind.papers => WorkspaceGlyph.papers,
-    };
-    return LayoutBuilder(
-      builder: (context, c) {
-        final compact = c.maxWidth < 145;
-        return HCard(
-          radius: 24,
-          padding: EdgeInsets.all(compact ? 10 : 16),
-          color: studyTint(context, tint),
-          onTap: () => context.push('/study/${kind.name}'),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (c.maxWidth * 1.25 - 32).clamp(146, 220),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: WorkspaceIcon(glyph, size: compact ? 54 : 72),
-                      ),
-                    ),
-                    const Icon(Iconsax.arrow_right_3_copy, size: 18),
-                  ],
-                ),
-                const Gap(12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(kind.title, style: t.textTheme.titleLarge),
-                    const Gap(4),
-                    Text(
-                      n == null
-                          ? (lib.isLoading ? 'Loading…' : 'Library')
-                          : n == 1
-                          ? '1 file'
-                          : '$n files',
-                      style: t.textTheme.bodySmall?.copyWith(
-                        color: t.colorScheme.onSurface.withValues(alpha: .77),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
+    return _StudyCard(
+      title: kind.title,
+      icon: switch (kind) {
+        LibraryKind.notes => Iconsax.note_2_copy,
+        LibraryKind.mcqs => Iconsax.task_square_copy,
+        LibraryKind.papers => Iconsax.document_text_copy,
+        LibraryKind.special => Iconsax.book_saved_copy,
       },
+      route: '/study/${kind.name}',
+      description: n == null
+          ? (lib.isLoading ? 'Loading…' : 'Library')
+          : n == 1
+          ? '1 file'
+          : '$n files',
     );
   }
+}
+
+class _StudyCard extends StatelessWidget {
+  const _StudyCard({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.route,
+  });
+  final String title, description, route;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Notebook(
+    padding: const EdgeInsets.all(16),
+    onTap: () => context.push(route),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            NotebookMark(icon),
+            const Icon(Icons.north_east_rounded, size: 20),
+          ],
+        ),
+        const Gap(24),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: HType.heading,
+            fontWeight: FontWeight.w700,
+            height: 1.16,
+          ),
+        ),
+        const Gap(4),
+        Text(description),
+      ],
+    ),
+  );
 }
 
 /// One reusable drill-down screen for every level of every library.

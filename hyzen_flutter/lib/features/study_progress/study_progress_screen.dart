@@ -1,7 +1,7 @@
 // ignore_for_file: prefer_interpolation_to_compose_strings
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
-import '../../core/widgets/workspace_icons.dart';
+import '../../core/widgets/notebook.dart';
 import '../../core/widgets/surfaces.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +11,6 @@ import '../../core/theme/tokens.dart';
 import 'study_forms.dart';
 import 'reward_controller.dart';
 import 'campus_rank_screen.dart';
-import '../../core/widgets/reward_art.dart';
 
 class HomeStudyTracker extends ConsumerWidget {
   const HomeStudyTracker({super.key});
@@ -98,42 +97,40 @@ class StudyProgressScreen extends ConsumerWidget {
     final rank = board?.mine;
     Widget bar(int seconds, int minutes) => LinearProgressIndicator(
       value: (seconds / (minutes * 60)).clamp(0.0, 1.0),
-      minHeight: 4,
+      minHeight: 7,
+      color: HColors.ink,
+      backgroundColor: Colors.black12,
       borderRadius: BorderRadius.circular(4),
     );
-    Widget section(
-      String title,
-      String summary,
-      ControlGlyph icon,
-      Widget body,
-      Color color,
-    ) => Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: studyTint(context, color),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: ExpansionTile(
-        key: PageStorageKey(title),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-        leading: ControlIcon(icon, size: 28),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: HType.body,
-            fontWeight: FontWeight.w700,
+    Widget section(String title, String summary, IconData icon, Widget body) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Notebook(
+            child: ExpansionTile(
+              key: PageStorageKey(title),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 2,
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              leading: NotebookMark(icon, size: 40),
+              title: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: HType.body,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                summary,
+                style: const TextStyle(fontSize: HType.caption),
+              ),
+              children: [body],
+            ),
           ),
-        ),
-        subtitle: Text(
-          summary,
-          style: const TextStyle(fontSize: HType.caption),
-        ),
-        children: [body],
-      ),
-    );
+        );
     return HBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -150,18 +147,14 @@ class StudyProgressScreen extends ConsumerWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
           children: [
-            Container(
+            Notebook(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(24),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const ControlIcon(ControlGlyph.timer, size: 32),
+                      const NotebookMark(Iconsax.timer_1_copy),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -206,19 +199,17 @@ class StudyProgressScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     p.cloudStatus,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: const TextStyle(fontSize: HType.caption),
                   ),
                   if (p.saveError != null) Text(p.saveError!),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              color: studyTint(context, const Color(0xffffedcf)),
+            Notebook(
               child: ListTile(
                 onTap: () => context.push('/campus-rank'),
-                leading: const RewardArt(11, size: 40),
+                leading: const NotebookMark(Iconsax.cup_copy, size: 40),
                 title: const Text(
                   'Professional Rank',
                   style: TextStyle(fontWeight: FontWeight.w700),
@@ -231,10 +222,11 @@ class StudyProgressScreen extends ConsumerWidget {
                 trailing: const Icon(Iconsax.arrow_right_3_copy, size: 18),
               ),
             ),
+            const SizedBox(height: 12),
             section(
               'Daily & weekly goals',
               '${p.todaySeconds ~/ 60}/${p.dailyGoal} min today',
-              ControlGlyph.goal,
+              Iconsax.flag_copy,
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -261,12 +253,11 @@ class StudyProgressScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const Color(0xffffe6d2),
             ),
             section(
               'Study progress',
               '${reward.streak} claimed days · ${p.weekSeconds ~/ 60} min this week',
-              ControlGlyph.streak,
+              Iconsax.chart_copy,
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -291,12 +282,11 @@ class StudyProgressScreen extends ConsumerWidget {
                     ...p.recentBreaks.map((s) => Text(s)),
                 ],
               ),
-              const Color(0xffdfede2),
             ),
             section(
               'Tasks & reminders',
               '${p.pendingCount} tasks pending · ${p.reminders.length} reminders',
-              ControlGlyph.reminder,
+              Iconsax.calendar_tick_copy,
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -362,7 +352,6 @@ class StudyProgressScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              Theme.of(context).colorScheme.surface,
             ),
           ],
         ),

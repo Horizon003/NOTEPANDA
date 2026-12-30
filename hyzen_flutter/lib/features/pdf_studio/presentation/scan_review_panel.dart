@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'scan_pdf_screen.dart';
@@ -97,7 +98,7 @@ class ScanReviewPanel extends StatelessWidget {
                     borderRadius: BorderRadius.circular(7),
                     border: Border.all(
                       color: index == selected
-                          ? theme.colorScheme.primary
+                          ? HColors.notebookYellow
                           : theme.colorScheme.outlineVariant,
                       width: index == selected ? 2 : 1,
                     ),

@@ -46,11 +46,13 @@
   box-sizing: border-box;
 }
 :root {
+  --notebook: #ffda53;
+  --charcoal: #20201e;
   --scale: 1;
   --s: calc(var(--scale) * 1px);
-  --bg: #f8f3ed;
+  --bg: #faf9f6;
   --paper: white;
-  --tint: #ffebc8;
+  --tint: #ffe68a;
   --ink: #191820;
   --muted: #625e70;
   --line: #e2dfe9;
@@ -64,16 +66,16 @@
 }
 :root.dark {
   color-scheme: dark;
-  --bg: #181614;
-  --paper: #262320;
+  --bg: #000;
+  --paper: #25252b;
   --tint: #574127;
   --ink: #f7f5fa;
   --muted: #c7c4d4;
   --line: #44404f;
-  --workspace: #151412;
+  --workspace: #000;
   --active: #f3effb;
   --reverse: #1b1922;
-  --link: #ffda86;
+  --link: #ffda53;
   --danger: #ffa3b4;
   --focus: #ffcc67;
   --shadow: 0 6px 24px #0003;
@@ -178,14 +180,6 @@ button[aria-pressed='true'] {
   color: var(--danger);
 }
 .top {
-  background: var(--paper);
-  background: linear-gradient(
-    110deg,
-    color-mix(in srgb, var(--paper) 78%, #7ee1e7),
-    var(--paper) 45%,
-    color-mix(in srgb, var(--paper) 75%, #af89ff)
-  );
-  box-shadow: 0 3px 16px #211d390a;
   display: flex;
   align-items: center;
   min-height: 56px;
@@ -1516,7 +1510,17 @@ dialog.playback[open] {
 }
 
 .top {
-  background: color-mix(in srgb, var(--workspace) 65%, transparent);
+  --ink: var(--charcoal);
+  --muted: #53451e;
+  --link: var(--charcoal);
+  --paper: #faf9f6;
+  --focus: var(--charcoal);
+  color: var(--ink);
+  background-color: var(--notebook);
+  background-image:
+    linear-gradient(to right, #20201e13 1px, transparent 1px),
+    linear-gradient(to bottom, #20201e13 1px, transparent 1px);
+  background-size: 16px 16px;
   border: 0;
   padding: 6px 9px;
   box-shadow: none;
@@ -1822,10 +1826,8 @@ dialog:has(.canvas-crop) .sheet-head { background: var(--paper); }
 .word-flow p, .object.text p { unicode-bidi: plaintext; }
 
 /* Presentation workspace and touch inspectors. */
- .studio { --workspace:#f0f2f7; background:var(--workspace) }
-.dark .studio { --workspace:#191715 }
-.studio .top {background:linear-gradient(112deg,#007eaa,#2063d9 52%,#5443c7);color:white}
-.dark .studio .top {background:linear-gradient(112deg,#075d80,#214aa5 54%,#4534a0);color:white}
+ .studio { --workspace:#eeeae1; background:var(--workspace) }
+.dark .studio { --workspace:#000 }
 .studio .top .action-pill,.studio .top>button:first-child,.studio .top .editor-title,
 .studio .top .save-state,.studio .top .action-pill button {background:transparent;border:0;box-shadow:none;color:inherit}
 .studio .category svg,.studio .tool svg {width:23px;height:23px}
@@ -1948,9 +1950,6 @@ input.spectrum {appearance:none;background:linear-gradient(90deg,red,#ff0,lime,c
 .quick-fonts .font-chip {padding:0 13px;white-space:nowrap;background:var(--bg);font-size:calc(14 * var(--s))}
 .surface-area.inspecting .handles,.studio:has(.inspecting) .object-actions {visibility:hidden}
 
-/* Presentation controls use the blue selection color throughout the workspace. */
-.studio, .color-sheet {--link:#3154cc;--focus:#5652ed;--tint:#e9edff}
-.dark .studio,.dark .color-sheet {--link:#bacbff;--focus:#acbaff;--tint:#343b61}
 .studio .top svg {width:21px;height:21px}
 .studio .top button:disabled {opacity:.5}
 .studio .primary-boundary {outline:1.5px solid var(--focus);box-shadow:none}
@@ -2010,19 +2009,19 @@ body:has(.compact-colors[open]) .studio .tool:is([aria-label=Color],[aria-label=
 .mixing .studio-grid {margin-top:8px}
 
 /* Keep the presentation import palette local to this route. */
-.top.import-head {background:linear-gradient(108deg,#00bebb,#257bdb 47%,#7735e8 90%);color:white;border:0;box-shadow:none;padding-right:16px}
+.top.import-head {padding-right:16px}
 .import-head h1 {font-size:calc(17 * var(--s))}
-.step-number {margin-left:auto;white-space:nowrap;font-size:calc(13 * var(--s));font-weight:600;padding:5px 12px;border-radius:20px;background:#191a6638}
+.step-number {margin-left:auto;white-space:nowrap;font-size:calc(13 * var(--s));font-weight:600;padding:5px 12px;border-radius:20px;background:#20201e14}
 #app:has(>.code-import) {background:var(--paper)}
-.gallery.code-import {--brand:#733be6;--soft:#f3efff;--accent:#6024c9;--focus:#7045e5;max-width:510px;padding:clamp(16px,4vh,40px) 22px calc(25px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
-.dark .code-import {--soft:#383148;--accent:#d3bbff;--focus:#d3bbff}
+.gallery.code-import {--brand:var(--notebook);--soft:#fff3c6;--accent:var(--charcoal);--focus:#755800;max-width:510px;padding:clamp(16px,4vh,40px) 22px calc(25px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.dark .code-import {--soft:#39352a;--accent:var(--notebook);--focus:var(--notebook)}
 .code-import .import-step {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .code-import .import-step>p {text-align:center;line-height:1.42;margin:0 auto 6px;max-width:30ch;color:var(--muted);font-size:calc(15 * var(--s))}
 .code-import .import-step>p:empty {display:none}
 .code-import .import-step>[role=alert] {color:var(--danger);max-width:100%;text-align:left}
 .code-import h2 {margin:0;text-align:center;line-height:1.16;font-size:calc(25 * var(--s));letter-spacing:-.5px}
 .code-import button,.code-import summary,.code-import .save-pptx {min-height:50px;font-weight:600;font-size:calc(16 * var(--s));gap:10px;border-radius:13px;white-space:normal;cursor:pointer}
-.code-import .primary {background:var(--brand);color:#fff;box-shadow:0 4px 10px #6326c41a}
+.code-import .primary {background:var(--brand);color:var(--charcoal)}
 .code-import .choice {justify-content:center;margin:0;background:var(--soft);color:var(--accent)}
 .code-import .forward {flex-direction:row-reverse}
 .code-import .advanced-link {font-size:calc(14 * var(--s));color:var(--muted)}
@@ -2045,14 +2044,13 @@ body:has(.compact-colors[open]) .studio .tool:is([aria-label=Color],[aria-label=
 .detected {text-align:center;background:var(--soft);color:var(--accent);font-size:calc(14 * var(--s));font-weight:600;border-radius:24px;justify-self:center;padding:7px 16px}
 .deck-art {position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(125px,23vh,204px);margin-bottom:8px;background:radial-gradient(ellipse at 32% 48%,#04cfc42b,transparent 54%),radial-gradient(ellipse at 65% 50%,#9052fa38,transparent 58%)}
 .deck-art i {position:absolute;height:58%;aspect-ratio:1.54;border-radius:10px;box-shadow:0 8px 22px #3f259d2b}
-.deck-art i:first-child {background:linear-gradient(135deg,#00e0ce,#098ecb);transform:translate(-27%,5%) rotate(-14deg)}
-.deck-art i:nth-child(2) {background:linear-gradient(135deg,#b379ff,#7323eb);transform:translate(27%,5%) rotate(14deg)}
-.deck-art i:last-child {background:linear-gradient(105deg,#20e7d8,#6558ed 80%);border:3px solid white;overflow:hidden;transform:translateY(-6%)}
-.deck-art i:last-child:before {content:'';position:absolute;inset:0;background:linear-gradient(145deg,#3879f6,#4417bc);clip-path:polygon(0 85%,35% 44%,54% 65%,78% 31%,100% 60%,100% 100%,0 100%)}
+.deck-art i:first-child {background:#ffe68a;transform:translate(-27%,5%) rotate(-14deg)}
+.deck-art i:nth-child(2) {background:#383833;transform:translate(27%,5%) rotate(14deg)}
+.deck-art i:last-child {background:var(--notebook);border:3px solid white;overflow:hidden;transform:translateY(-6%)}
+.deck-art i:last-child:before {content:'';position:absolute;inset:0;background:var(--charcoal);clip-path:polygon(0 85%,35% 44%,54% 65%,78% 31%,100% 60%,100% 100%,0 100%)}
 .deck-art i:last-child:after {content:'';position:absolute;left:13%;top:14%;height:19%;aspect-ratio:1;border-radius:50%;background:#ffe99b}
 .deck-art:before,.deck-art:after {content:'✦';position:absolute;color:#742cdb;left:12%;top:9%;font-size:24px}
 .deck-art:after {color:#00bbb8;left:auto;right:12%;top:68%;font-size:32px}
 @media(max-height:610px){.code-import .deck-art {display:none}}
-.top.import-head>button:first-child {background:transparent;box-shadow:none;border:none;color:white}
-.top.import-head {background:linear-gradient(108deg,#00afa9,#2569d5 47%,#7735e8 90%)}
+.top.import-head>button:first-child {background:transparent;box-shadow:none;border:none;color:var(--ink)}
 .code-import .primary svg {width:21px;height:21px}

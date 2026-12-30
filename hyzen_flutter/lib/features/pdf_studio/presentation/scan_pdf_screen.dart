@@ -1,3 +1,4 @@
+import '../../../core/widgets/notebook.dart';
 import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
@@ -10,7 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/media_upload.dart';
 import '../../../core/widgets/soft_pill_bar.dart';
 import '../../../core/widgets/panda_icon.dart';
-import '../../../core/widgets/workspace_icons.dart';
+import '../../../core/widgets/coach_pose.dart';
 import '../../viewer/document_bytes.dart';
 import '../../viewer/document_flow.dart';
 import '../data/pdf_studio_repository.dart';
@@ -627,12 +628,22 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
   }
 
   Widget _emptyState(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const WorkspaceIcon(WorkspaceGlyph.scan, size: 90),
+          const Notebook(
+            padding: EdgeInsets.fromLTRB(24, 12, 24, 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CoachPose(0, size: 96),
+                SizedBox(width: 12),
+                NotebookMark(Iconsax.scan_copy),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
           Text(
             'Add your first page',
@@ -717,9 +728,8 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
       },
       child: Scaffold(
         backgroundColor: OfficeColors.page(context),
-        appBar: AppBar(
-          backgroundColor: OfficeColors.sheet(context),
-          foregroundColor: OfficeColors.ink(context),
+        appBar: notebookBar(
+          context,
           title: Text(
             _crop ? 'Adjust corners' : 'Review scan',
             maxLines: 1,
@@ -746,10 +756,18 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
               ),
             ] else ...[
               TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: HColors.ink,
+                  disabledForegroundColor: Colors.black54,
+                ),
                 onPressed: _busy || _crop ? null : _gallery,
                 child: const Text('Add Images'),
               ),
               TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: HColors.ink,
+                  disabledForegroundColor: Colors.black54,
+                ),
                 key: const ValueKey('save-scan-pdf'),
                 onPressed: _busy || !has ? null : _finish,
                 child: const Text('Save PDF'),
@@ -845,60 +863,61 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
                   setState(() => _selectedPage = to);
                 },
               ),
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final labelScale =
-                          MediaQuery.textScalerOf(context).scale(9) / 9;
-                      final minSlot = (54 * labelScale).clamp(
-                        48.0,
-                        double.infinity,
-                      );
-                      final minWidth = 12 + minSlot * tools.length;
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: constraints.maxWidth.clamp(
-                            minWidth,
-                            double.infinity,
+            if (has)
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final labelScale =
+                            MediaQuery.textScalerOf(context).scale(9) / 9;
+                        final minSlot = (54 * labelScale).clamp(
+                          48.0,
+                          double.infinity,
+                        );
+                        final minWidth = 12 + minSlot * tools.length;
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: SizedBox(
+                            width: constraints.maxWidth.clamp(
+                              minWidth,
+                              double.infinity,
+                            ),
+                            child: SoftPillBar(
+                              items: tools,
+                              selectedIndex: _crop ? 0 : -1,
+                              showAllLabels: true,
+                            ),
                           ),
-                          child: SoftPillBar(
-                            items: tools,
-                            selectedIndex: _crop ? 0 : -1,
-                            showAllLabels: true,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  if (_crop) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() => _crop = false),
-                          child: const Text('Cancel crop'),
-                        ),
-                        FilledButton(
-                          onPressed: _busy ? null : _applyCrop,
-                          child: const Text('Apply crop'),
-                        ),
-                      ],
+                        );
+                      },
                     ),
+                    if (_crop) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => setState(() => _crop = false),
+                            child: const Text('Cancel crop'),
+                          ),
+                          FilledButton(
+                            onPressed: _busy ? null : _applyCrop,
+                            child: const Text('Apply crop'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
           ],
         ),
       ),

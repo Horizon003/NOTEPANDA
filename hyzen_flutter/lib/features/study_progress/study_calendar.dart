@@ -457,31 +457,23 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${selected.day}/${selected.month}/${selected.year}',
-                    style: const TextStyle(
-                      fontSize: HType.heading,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+            if (items.isNotEmpty)
+              Center(
+                child: Text(
+                  MaterialLocalizations.of(context).formatMediumDate(selected),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                FilledButton.icon(
+              ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: FilledButton.icon(
                   onPressed: () => edit(),
                   icon: const Icon(Iconsax.add_copy, size: 18),
                   label: const Text('Add event'),
                 ),
-              ],
-            ),
-            if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'Nothing planned yet. Add a test, exam or reminder.',
-                ),
               ),
+            ),
             for (final e in items)
               Card(
                 color: Color(e.color).withValues(alpha: .13),
@@ -560,7 +552,7 @@ class _PlannerMonth extends StatelessWidget {
       final active = day.day == index;
       final today = DateUtils.isSameDay(date, DateTime.now());
       final events = count(date);
-      final ink = active ? palette.onPrimaryFixed : palette.onSurface;
+      final ink = today ? HColors.ink : palette.onSurface;
       return Semantics(
         selected: active,
         button: true,
@@ -575,13 +567,13 @@ class _PlannerMonth extends StatelessWidget {
             duration: HMotion.duration(context),
             height: 48,
             decoration: BoxDecoration(
-              color: active
-                  ? palette.primaryFixed
+              color: today
+                  ? HColors.notebookYellow
                   : events > 0
                   ? palette.secondaryContainer.withValues(alpha: .48)
                   : null,
               borderRadius: BorderRadius.circular(16),
-              boxShadow: active
+              boxShadow: today
                   ? [
                       BoxShadow(
                         color: HColors.notebookYellow.withValues(alpha: .25),
@@ -590,8 +582,8 @@ class _PlannerMonth extends StatelessWidget {
                       ),
                     ]
                   : null,
-              border: today && !active
-                  ? Border.all(color: palette.primaryFixed, width: 1)
+              border: active && !today
+                  ? Border.all(color: palette.onSurface, width: 1.5)
                   : null,
             ),
             child: Stack(
@@ -620,7 +612,7 @@ class _PlannerMonth extends StatelessWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 1),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: active ? ink : palette.primary,
+                            color: today ? ink : palette.primary,
                           ),
                         ),
                       ),

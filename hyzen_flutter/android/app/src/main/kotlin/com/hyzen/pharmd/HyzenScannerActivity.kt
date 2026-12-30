@@ -612,13 +612,13 @@ class HyzenScannerActivity : ComponentActivity() {
                 if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
             }
             p.close()
-            val color = if (locked) TEAL_LIGHT else Color.WHITE
+            val color = if (locked) scannerYellow else Color.WHITE
             fill.color =
                 Color.argb(
                     if (locked) 70 else 40,
-                    Color.red(TEAL),
-                    Color.green(TEAL),
-                    Color.blue(TEAL),
+                    Color.red(scannerYellow),
+                    Color.green(scannerYellow),
+                    Color.blue(scannerYellow),
                 )
             canvas.drawPath(p, fill)
             stroke.color = color
@@ -637,8 +637,6 @@ class HyzenScannerActivity : ComponentActivity() {
     companion object {
         const val RESULT_DENIED = 2
         const val RESULT_UNAVAILABLE = 3
-        val TEAL = 0xFF087F76.toInt()
-        val TEAL_LIGHT = 0xFF5FD1C1.toInt()
     }
 }
 

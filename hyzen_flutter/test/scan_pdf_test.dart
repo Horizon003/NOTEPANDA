@@ -95,6 +95,7 @@ void main() {
       await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(find.text('Add your first page'), findsOneWidget);
+      expect(find.text('Crop'), findsNothing);
       expect(
         tester
             .widget<TextButton>(find.byKey(const ValueKey('save-scan-pdf')))

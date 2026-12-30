@@ -1,3 +1,4 @@
+import '../../core/widgets/notebook.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -183,6 +184,9 @@ class StudyLayoutView extends StatelessWidget {
 
   Widget _tile(BuildContext context, StudyBlock b) {
     final t = Theme.of(context);
+    final grid =
+        b.type == StudyType.card &&
+        (b.tone == StudyTone.surface || b.tone == StudyTone.yellow);
     final color = switch (b.tone) {
       StudyTone.mint => HColors.mint,
       StudyTone.lavender => HColors.lavender,
@@ -198,7 +202,10 @@ class StudyLayoutView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (b.action != null || b.type == StudyType.announcement) ...[
-          Icon(b.action?.icon ?? Iconsax.notification_copy, size: 26),
+          if (grid)
+            NotebookMark(b.action?.icon ?? Iconsax.notification_copy, size: 40)
+          else
+            Icon(b.action?.icon ?? Iconsax.notification_copy, size: 26),
           const SizedBox(height: HSpace.md),
         ],
         Text(
@@ -206,12 +213,24 @@ class StudyLayoutView extends StatelessWidget {
           style: switch (b.type) {
             StudyType.banner || StudyType.header => t.textTheme.headlineSmall,
             StudyType.text => t.textTheme.bodyLarge,
-            _ => t.textTheme.titleMedium,
+            _ =>
+              grid
+                  ? const TextStyle(
+                      color: HColors.ink,
+                      fontSize: HType.heading,
+                      fontWeight: FontWeight.w700,
+                    )
+                  : t.textTheme.titleMedium,
           },
         ),
         if (b.subtitle.isNotEmpty) ...[
           const SizedBox(height: HSpace.xs),
-          Text(b.subtitle, style: t.textTheme.bodyMedium),
+          Text(
+            b.subtitle,
+            style: grid
+                ? const TextStyle(color: HColors.ink)
+                : t.textTheme.bodyMedium,
+          ),
         ],
       ],
     );
@@ -224,6 +243,14 @@ class StudyLayoutView extends StatelessWidget {
         label: Text(b.title),
       ),
       StudyType.header || StudyType.text => content,
+      StudyType.card when grid => Notebook(
+        padding: const EdgeInsets.all(HSpace.md),
+        onTap: b.action == null ? null : () => b.action!.open(context),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: (b.minHeight ?? 96) - 32.0),
+          child: content,
+        ),
+      ),
       _ => HCard(
         color: bg,
         shadow: false,

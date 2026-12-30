@@ -1,3 +1,5 @@
+import '../../../core/widgets/notebook.dart';
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
@@ -109,10 +111,15 @@ class _ScanPageEditorState extends State<ScanPageEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: notebookBar(
+      context,
       title: const Text('Adjust page'),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: HColors.ink,
+            disabledForegroundColor: Colors.black54,
+          ),
           onPressed: () => Navigator.pop(
             context,
             ScanPageEdit(
