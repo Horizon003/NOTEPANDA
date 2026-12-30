@@ -2234,6 +2234,47 @@ void main() {
       expect(find.text('New resources'), findsNothing);
     });
   }
+  testWidgets('four original story illustrations lead directly to login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final guest = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+        profileProvider.overrideWith((ref) => Stream.value(null)),
+        contentProvider.overrideWith(
+          (ref, key) =>
+              Stream.value(const ContentSnapshot(value: {}, fromCache: true)),
+        ),
+      ],
+    );
+    addTearDown(guest.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: guest, child: const HyzenApp()),
+    );
+    await pumpAuth(tester);
+    for (var page = 0; page < 4; page++) {
+      expect(
+        find.image(AssetImage('assets/auth/story$page.webp')),
+        findsOneWidget,
+      );
+      expect(find.text('Continue'), page == 3 ? findsOneWidget : findsNothing);
+      await tester.tap(
+        page == 3 ? find.text('Continue') : find.byTooltip('Next page'),
+      );
+      await pumpAuth(tester);
+    }
+    expect(
+      guest.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/login',
+    );
+    expect(prefs.getBool(WelcomeScreen.completionKey), isTrue);
+  });
+
   testWidgets('legacy partner configuration cannot intercept login', (
     tester,
   ) async {

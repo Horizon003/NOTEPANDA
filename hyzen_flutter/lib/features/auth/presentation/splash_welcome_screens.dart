@@ -1,4 +1,3 @@
-import '../../../core/widgets/coach_pose.dart';
 import 'privacy_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -146,11 +145,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                Icon(
-                  item.$1,
-                  color: Theme.of(context).colorScheme.onSurface,
-                  size: 30,
-                ),
+                Icon(item.$1, color: Colors.black, size: 30),
                 const SizedBox(width: 21),
                 Expanded(child: Text(item.$2)),
               ],
@@ -167,15 +162,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         TextButton(
           style: TextButton.styleFrom(
             padding: EdgeInsets.zero,
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
+            foregroundColor: Colors.black,
           ),
           onPressed: () => showPrivacyPolicy(context),
-          child: Text(
+          child: const Text(
             'Read privacy policy',
             style: TextStyle(
               fontFamily: 'Outfit',
               decoration: TextDecoration.underline,
-              decorationColor: Theme.of(context).colorScheme.onSurface,
+              decorationColor: Colors.black,
               fontWeight: FontWeight.w400,
               fontSize: 17,
             ),
@@ -209,13 +204,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               vertical: i == 2 ? 10 : 16,
             ),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
+              color: Colors.white.withValues(alpha: i < 2 ? 0.94 : .99),
               borderRadius: BorderRadius.circular(width * .068),
               boxShadow: HShadow.soft,
             ),
             child: DefaultTextStyle(
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
+                color: Colors.black,
                 fontFamily: 'Outfit',
                 fontSize: width * (i < 2 ? 0.051 : .046),
                 height: 1.24,
@@ -226,11 +221,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           ),
           if (author) ...[
             SizedBox(height: height * .025),
-            Text(
+            const Text(
               'Connect with me',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
+                color: Colors.black,
                 fontFamily: 'Outfit',
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
@@ -303,6 +298,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         return Stack(
           fit: StackFit.expand,
           children: [
+            Image.asset(
+              'assets/auth/story$i.webp',
+              fit: b.maxWidth / b.maxHeight > .65 ? BoxFit.cover : BoxFit.fill,
+              alignment: const Alignment(0, -.25),
+              excludeFromSemantics: true,
+            ),
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
@@ -329,7 +330,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             child: Text(
                               titles[i],
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
+                                color: Colors.black,
                                 fontFamily: 'Outfit',
                                 fontWeight: FontWeight.w600,
                                 height: 1.04,
@@ -356,15 +357,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             ),
                           )
                         else
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Center(
-                              child: CoachPose(
-                                const [1, 0, 3, 2][i],
-                                size: (height * .30).clamp(160, width * .74),
-                              ),
-                            ),
-                          ),
+                          SizedBox(height: height * .25),
                         _panel(i, width, height),
                       ],
                     ),
@@ -380,9 +373,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: Theme.of(context).brightness == Brightness.dark
-        ? SystemUiOverlayStyle.light
-        : SystemUiOverlayStyle.dark,
+    value: SystemUiOverlayStyle.dark,
     child: Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       bottomNavigationBar: SafeArea(
