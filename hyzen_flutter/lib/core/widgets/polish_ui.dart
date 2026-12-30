@@ -1,3 +1,5 @@
+import 'brand_glyph.dart';
+import 'panda_icon.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'display_preferences.dart';
@@ -10,13 +12,30 @@ class HAssetIcon extends StatelessWidget {
   final String name;
   final double size;
   @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/reference/$name.png',
-    width: size * UiDensity.of(context),
-    height: size * UiDensity.of(context),
-    cacheWidth: (size * 3).ceil(),
-    excludeFromSemantics: true,
-  );
+  Widget build(BuildContext context) {
+    final d = size * UiDensity.of(context);
+    final icon = switch (name) {
+      'icon-rank' => Iconsax.cup_copy,
+      'icon-streak' => Iconsax.flash_copy,
+      'icon-time' => Iconsax.timer_1_copy,
+      'icon-bell' => Iconsax.notification_copy,
+      'icon-search' => Iconsax.search_normal_1_copy,
+      'icon-shop' => Iconsax.bag_2_copy,
+      'icon-home' => Iconsax.home_2_copy,
+      _ => null,
+    };
+    if (icon != null) {
+      return Icon(icon, size: d, color: Theme.of(context).colorScheme.primary);
+    }
+    return BrandGlyph(switch (name) {
+      'office-kit' => PandaMark.workspace,
+      'action-scan' => PandaMark.scan,
+      'action-downloads' => PandaMark.downloads,
+      'action-notes' => PandaMark.note,
+      'focus-shapes' => PandaMark.chart,
+      _ => PandaMark.study,
+    }, size: d);
+  }
 }
 
 /// Small clipped glass surface, supported by Flutter on Android and iOS.

@@ -147,9 +147,7 @@ class StudyProgressScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: Theme.of(context).brightness == Brightness.dark
-                    ? darkStudyGradient
-                    : hFocusGradient,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(

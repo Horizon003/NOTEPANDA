@@ -42,7 +42,6 @@ import '../features/shop/presentation/shop_screens.dart';
 import '../features/viewer/viewer_screen.dart';
 import '../features/viewer/external_files.dart';
 import 'providers.dart';
-import '../features/content/data/content_providers.dart';
 
 const _publicPrefixes = [
   '/welcome',
@@ -137,7 +136,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/welcome',
         builder: (_, __) => Consumer(
           builder: (context, ref, _) => WelcomeScreen(
-            partner: ref.watch(welcomePartnerProvider),
             onFinish: () async {
               final prefs = ref.read(sharedPrefsProvider);
               try {

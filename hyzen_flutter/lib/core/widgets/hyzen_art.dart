@@ -1,6 +1,6 @@
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
-import '../theme/tokens.dart';
+import 'polish_ui.dart';
 
 class HyzenArt extends StatelessWidget {
   const HyzenArt(this.name, {super.key, this.size = 160});
@@ -9,14 +9,7 @@ class HyzenArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (name == 'study-kit' || name == 'office-kit') {
-      return Image.asset(
-        'assets/reference/$name.png',
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        cacheWidth: (size * 3).round(),
-        excludeFromSemantics: true,
-      );
+      return HAssetIcon(name, size: size);
     }
     if (name == 'library' || name == 'downloads' || name == 'downloads-card') {
       final studying = name == 'library';
@@ -106,13 +99,7 @@ class HyzenBanner extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient:
-            gradient ??
-            (art == 'downloads' || art == 'downloads-card'
-                ? const LinearGradient(
-                    colors: [Color(0xFFC7DDFD), Color(0xFFAFCDFB)],
-                  )
-                : hStudyGradient),
+        color: t.colorScheme.surface,
       ),
       child: LayoutBuilder(
         builder: (context, c) {

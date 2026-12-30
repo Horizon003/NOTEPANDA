@@ -33,7 +33,7 @@ class HColors {
   // Warm nude accents: confined to content surfaces, never text on pale ink.
   static const nudePeach = Color(0xFFF6E5D9);
   static const nudeSand = Color(0xFFFFE4CC);
-  static const darkPeach = Color(0xFF49382D);
+  static const darkPeach = Color(0xFF39352A);
 
   static const lavender = Color(0xFFEAE5F6);
   static const blue = Color(0xFFE3ECFA);
@@ -48,12 +48,12 @@ class HColors {
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF151412);
-  static const darkSurface = Color(0xFF23211F);
-  static const darkSurfaceAlt = Color(0xFF34302B);
-  static const darkInk = Color(0xFFFFF9EF);
-  static const darkInk2 = Color(0xFFD5CCC1);
-  static const darkPrimary = Color(0xFFFFDA71);
+  static const darkBackground = Color(0xFF161619);
+  static const darkSurface = Color(0xFF242428);
+  static const darkSurfaceAlt = Color(0xFF303035);
+  static const darkInk = Color(0xFFF5F4EE);
+  static const darkInk2 = Color(0xFFC7C6C2);
+  static const darkPrimary = Color(0xFFFFDA53);
 
   /// Restrained module accents – used on small icon badges only.
   static const notes = Color(0xFF487866);
@@ -121,14 +121,6 @@ class HShadow {
   ];
 }
 
-/// Quiet graphite hero gradient for selected surfaces only.
-const hSlateGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF111111), Color(0xFF111111), Color(0xFF111111)],
-  stops: [0, .62, 1],
-);
-
 /// Keep module colours legible on both opaque surface themes.
 Color adaptiveAccent(BuildContext context, Color color) {
   final theme = Theme.of(context);
@@ -152,22 +144,6 @@ Color adaptiveAccent(BuildContext context, Color color) {
 BoxDecoration pageDecoration(BuildContext context) =>
     BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest);
 
-const hStudyGradient = LinearGradient(
-  begin: Alignment.centerLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFB8DFCD), Color(0xFFDFE3AA), Color(0xFFF1DEB3)],
-);
-const hFocusGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFC0A5FC), Color(0xFFA995F1)],
-);
-const hLessonGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFFCD9EA), Color(0xFFF8C5DF)],
-);
-
 /// Preserve the module hue without putting light text on a pastel background.
 Color studyTint(BuildContext context, Color tint) {
   final scheme = Theme.of(context).colorScheme;
@@ -175,9 +151,3 @@ Color studyTint(BuildContext context, Color tint) {
       ? tint
       : Color.alphaBlend(tint.withValues(alpha: .105), scheme.surface);
 }
-
-const darkStudyGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xff483226), Color(0xff302A25)],
-);

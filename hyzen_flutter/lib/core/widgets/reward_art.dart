@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 
-/// Generated, equal-cell illustrations share one cached texture.
+/// Vector marks for rewards.
 class RewardArt extends StatelessWidget {
   const RewardArt(
     this.index, {
@@ -18,15 +19,15 @@ class RewardArt extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          Positioned(
-            left: -(index % 4) * size,
-            top: -(index ~/ 4) * size,
-            width: size * 4,
-            height: size * 4,
-            child: Image.asset(
-              'assets/reference/reward-pandas.png',
-              fit: BoxFit.fill,
-              cacheWidth: 1256,
+          Center(
+            child: Icon(
+              index >= 10
+                  ? Iconsax.cup_copy
+                  : index == 3
+                  ? Iconsax.flash_copy
+                  : Iconsax.medal_star_copy,
+              size: size * .86,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           if (claimed)

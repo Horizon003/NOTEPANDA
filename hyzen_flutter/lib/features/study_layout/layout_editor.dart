@@ -272,7 +272,22 @@ class _EditorState extends ConsumerState<_Editor> {
             for (final type in StudyType.values)
               PopupMenuItem(value: type, child: Text(type.name)),
           ],
-          icon: const Icon(Icons.add_box_outlined),
+          child: const DecoratedBox(
+            decoration: ShapeDecoration(
+              color: HColors.notebookYellow,
+              shape: StadiumBorder(),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Text(
+                '+ Add card',
+                style: TextStyle(
+                  color: HColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
         ),
         IconButton(
           tooltip: 'Undo',
@@ -315,7 +330,20 @@ class _EditorState extends ConsumerState<_Editor> {
     ],
   );
 
-  Widget layers() => ReorderableListView.builder(
+  Widget layers() => Card(
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      initiallyExpanded: true,
+      leading: const Icon(Icons.layers_outlined),
+      title: Text('Layers (${blocks.length})'),
+      children: [const Divider(height: 1), layerList()],
+    ),
+  );
+  Widget layerList() => ReorderableListView.builder(
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     buildDefaultDragHandles: false,
@@ -453,9 +481,12 @@ class _EditorState extends ConsumerState<_Editor> {
         ),
         Container(
           width: width,
-          padding: const EdgeInsets.all(HSpace.screen),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerLow,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
             borderRadius: HRadius.all(HRadius.lg),
           ),
           child: IgnorePointer(
@@ -518,7 +549,11 @@ class _EditorState extends ConsumerState<_Editor> {
           if (permissions.contains('roles'))
             IconButton(
               tooltip: 'Manage layout access',
-              icon: const Icon(Icons.manage_accounts_outlined),
+              style: IconButton.styleFrom(
+                backgroundColor: HColors.notebookYellow,
+                foregroundColor: HColors.primary,
+              ),
+              icon: const Icon(Icons.shield_outlined),
               onPressed: busy
                   ? null
                   : () async {
@@ -557,7 +592,15 @@ class _EditorState extends ConsumerState<_Editor> {
                   'Study · v$revision${dirty ? ' · Unsaved' : ''}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+                const SizedBox(height: 10),
                 toolbar(),
+                if (editable && blocks.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Drag a card by its grip. Pull the corner to resize. Tap the title to edit.',
+                    ),
+                  ),
                 const Divider(),
                 LayoutBuilder(
                   builder: (ctx, c) {

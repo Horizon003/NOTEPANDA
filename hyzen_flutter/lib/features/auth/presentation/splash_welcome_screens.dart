@@ -1,4 +1,3 @@
-import '../../content/domain/site_models.dart';
 import 'privacy_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -13,12 +12,7 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          radius: 1,
-          colors: [Color(0xfffff9e6), Color(0xffffe5d7)],
-        ),
-      ),
+      decoration: const BoxDecoration(color: HColors.primarySoft),
       child: Center(
         child: TweenAnimationBuilder<double>(
           duration: HMotion.duration(context, HMotion.slow),
@@ -49,9 +43,9 @@ class SplashScreen extends StatelessWidget {
 }
 
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key, this.partner, this.onFinish});
+  const WelcomeScreen({super.key, this.onFinish});
   static const completionKey = 'welcome_completed_v1';
-  final WelcomePartner? partner;
+
   final Future<void> Function()? onFinish;
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -72,7 +66,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  int get lastPage => widget.partner == null ? 3 : 4;
+  int get lastPage => 3;
   bool leaving = false;
 
   void moveTo(int index) {
@@ -290,52 +284,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   Widget _page(BuildContext context, int i) {
-    final partner = widget.partner;
-    if (i == 4 && partner != null) {
-      final theme = Theme.of(context);
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: HMotion.duration(context),
-                builder: (_, value, child) => Opacity(
-                  opacity: value,
-                  child: Transform.translate(
-                    offset: Offset(0, 12 * (1 - value)),
-                    child: child,
-                  ),
-                ),
-                child: _PartnerMarks(partner: partner),
-              ),
-              const SizedBox(height: HSpace.xl),
-              Text(
-                'NotePanda × ${partner.name}',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: HSpace.md),
-              Text(
-                partner.heading,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineLarge,
-              ),
-              if (partner.description.isNotEmpty) ...[
-                const SizedBox(height: HSpace.md),
-                Text(
-                  partner.description,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge,
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
     final safe = MediaQuery.paddingOf(context);
     return LayoutBuilder(
       builder: (context, b) {
@@ -356,17 +304,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               alignment: const Alignment(0, -.25),
               excludeFromSemantics: true,
             ),
-            if (i == 1)
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00fff5ed), Color(0xfffcf0e6)],
-                    stops: [.45, .76],
-                  ),
-                ),
-              ),
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
@@ -458,8 +395,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
               if (current < lastPage)
                 TextButton(
-                  onPressed: () =>
-                      widget.partner == null ? finish() : moveTo(lastPage),
+                  onPressed: () => finish(),
                   child: const Text('Skip'),
                 ),
               if (current < lastPage)
@@ -480,7 +416,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ).colorScheme.onPrimaryFixed,
                   ),
                   onPressed: finish,
-                  child: Text(widget.partner?.button ?? 'Continue'),
+                  child: Text('Continue'),
                 ),
             ],
           ),
@@ -544,49 +480,4 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
     ),
   );
-}
-
-class _PartnerMarks extends StatelessWidget {
-  const _PartnerMarks({required this.partner});
-  final WelcomePartner partner;
-
-  @override
-  Widget build(BuildContext context) {
-    const mark = ClipOval(child: HyzenBrandIcon(size: 76));
-    final logo = partner.logo;
-    if (logo == null) {
-      return const Column(
-        children: [
-          mark,
-          SizedBox(height: HSpace.md),
-          Text(
-            'Development preview · partner logo pending',
-            textAlign: TextAlign.center,
-          ),
-        ],
-      );
-    }
-    // Keep branding available offline without showing a broken logo or a lone ×.
-    return Image.network(
-      logo.toString(),
-      width: 76,
-      height: 76,
-      fit: BoxFit.contain,
-      semanticLabel: partner.name,
-      frameBuilder: (context, child, frame, synchronous) {
-        if (frame == null) return mark;
-        return Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: HSpace.sm,
-          children: [
-            mark,
-            Text('×', style: Theme.of(context).textTheme.headlineMedium),
-            ClipOval(child: child),
-          ],
-        );
-      },
-      errorBuilder: (_, __, ___) => mark,
-    );
-  }
 }

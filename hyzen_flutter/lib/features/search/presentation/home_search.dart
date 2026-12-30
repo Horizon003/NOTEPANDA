@@ -135,21 +135,11 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
           padding: const EdgeInsets.all(1.5),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              colors: _focus.hasFocus
-                  ? const [
-                      Color(0xFFB4A3E4),
-                      Color(0xFFF1C8B1),
-                      Color(0xFFB3D7D9),
-                    ]
-                  : const [
-                      Color(0xFFDCD4EE),
-                      Color(0xFFEEE0D5),
-                      Color(0xFFCDDDE0),
-                    ],
-            ),
+            color: _focus.hasFocus
+                ? HColors.notebookYellow
+                : Theme.of(context).colorScheme.outlineVariant,
             boxShadow: _focus.hasFocus
-                ? const [BoxShadow(color: Color(0x16B49AD9), blurRadius: 10)]
+                ? const [BoxShadow(color: Color(0x20FFDA53), blurRadius: 10)]
                 : const [],
           ),
           child: TextField(

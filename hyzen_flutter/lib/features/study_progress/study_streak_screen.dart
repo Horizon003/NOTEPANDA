@@ -117,11 +117,7 @@ class StudyStreakScreen extends ConsumerWidget {
             children: [
               Container(
                 decoration: BoxDecoration(
-                  gradient: Theme.of(context).brightness == Brightness.dark
-                      ? darkStudyGradient
-                      : const LinearGradient(
-                          colors: [Color(0xffffe2d0), Color(0xfff3d9ea)],
-                        ),
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(26),
                 ),
                 padding: const EdgeInsets.all(16),

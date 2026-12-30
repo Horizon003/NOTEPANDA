@@ -267,6 +267,7 @@ class _ProductCard extends ConsumerWidget {
             Expanded(
               child: NetImage(
                 p.image,
+                fit: BoxFit.contain,
                 width: double.infinity,
                 radius: (radius - 4).clamp(0, 40).toDouble(),
                 icon: Iconsax.health_copy,
@@ -328,6 +329,13 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
   final _sel = <String, String>{};
   int _qty = 1;
   int _img = 0;
+  final pages = PageController();
+  @override
+  void dispose() {
+    pages.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -349,7 +357,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     final avail = p.availStock;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: HTopBar(title: p.name, actions: const [_CartButton()]),
+      appBar: HTopBar(title: 'Details', actions: const [_CartButton()]),
       body: HBackground(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -360,37 +368,77 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           ),
           children: [
             AspectRatio(
-              aspectRatio: 1,
-              child: NetImage(
-                p.images.isEmpty
-                    ? null
-                    : p.images[_img.clamp(0, p.images.length - 1)],
-                radius: HRadius.xl,
-              ),
-            ),
-            if (p.images.length > 1) ...[
-              const Gap(8),
-              SizedBox(
-                height: 60,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: p.images.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => GestureDetector(
-                    onTap: () => setState(() => _img = i),
-                    child: Opacity(
-                      opacity: i == _img ? 1 : 0.55,
-                      child: NetImage(
-                        p.images[i],
-                        width: 60,
-                        height: 60,
-                        radius: 12,
-                      ),
-                    ),
-                  ),
+              aspectRatio: p.images.isEmpty ? 2 : 1.12,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: ColoredBox(
+                  color: t.colorScheme.surfaceContainer,
+                  child: p.images.isEmpty
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Iconsax.box_copy,
+                              size: 54,
+                              color: t.colorScheme.primary,
+                            ),
+                            const Gap(10),
+                            Text(
+                              'No photo available',
+                              style: t.textTheme.bodyMedium,
+                            ),
+                          ],
+                        )
+                      : PageView.builder(
+                          controller: pages,
+                          itemCount: p.images.length,
+                          onPageChanged: (i) => setState(() => _img = i),
+                          itemBuilder: (_, i) =>
+                              NetImage(p.images[i], fit: BoxFit.contain),
+                        ),
                 ),
               ),
-            ],
+            ),
+            if (p.images.length > 1)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < p.images.length; i++)
+                      IconButton(
+                        tooltip: 'Image ${i + 1}',
+                        onPressed: () => pages.animateToPage(
+                          i,
+                          duration:
+                              HMotion.duration(context, HMotion.medium) ==
+                                  Duration.zero
+                              ? const Duration(milliseconds: 1)
+                              : HMotion.medium,
+                          curve: HMotion.curve,
+                        ),
+                        icon: AnimatedContainer(
+                          duration: HMotion.duration(context),
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              width: 2,
+                              color: _img == i
+                                  ? HColors.notebookYellow
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: NetImage(
+                            p.images[i],
+                            width: 44,
+                            height: 44,
+                            radius: 9,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             const Gap(HSpace.md),
             PanelBlock(
               child: Column(
@@ -405,7 +453,10 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                     ),
                   Text(p.name, style: t.textTheme.headlineSmall),
                   const Gap(6),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         money(p.price),
@@ -422,7 +473,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                           ),
                         ),
                       ],
-                      const Spacer(),
+
                       StatusPill(
                         label: avail <= 0
                             ? 'Out of stock'
@@ -457,25 +508,38 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                     ),
                   ],
                   const Gap(HSpace.md),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
                     children: [
-                      Text('Quantity', style: t.textTheme.titleSmall),
-                      const Spacer(),
-                      IconButton.filledTonal(
-                        onPressed: _qty > 1
-                            ? () => setState(() => _qty--)
-                            : null,
-                        icon: const Icon(Iconsax.minus_copy),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('$_qty', style: t.textTheme.titleMedium),
-                      ),
-                      IconButton.filledTonal(
-                        onPressed: _qty < avail
-                            ? () => setState(() => _qty++)
-                            : null,
-                        icon: const Icon(Iconsax.add_copy),
+                      Text('Quantity', style: t.textTheme.titleMedium),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton.filledTonal(
+                            onPressed: _qty > 1
+                                ? () => setState(() => _qty--)
+                                : null,
+                            icon: const Icon(Iconsax.minus_copy),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: AnimatedSwitcher(
+                              duration: HMotion.duration(context),
+                              child: Text(
+                                '$_qty',
+                                key: ValueKey(_qty),
+                                style: t.textTheme.titleMedium,
+                              ),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            onPressed: _qty < avail
+                                ? () => setState(() => _qty++)
+                                : null,
+                            icon: const Icon(Iconsax.add_copy),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -484,49 +548,83 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
             ),
             if (p.fullDescHtml.isNotEmpty) ...[
               const Gap(HSpace.md),
-              PanelBlock(child: HtmlText(p.fullDescHtml)),
+              ExpansionTile(
+                title: const Text('Description'),
+                initiallyExpanded: true,
+                children: [HtmlText(p.fullDescHtml)],
+              ),
             ],
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(HSpace.md),
-          child: HButton(
-            label: avail <= 0
-                ? 'Out of stock'
-                : 'Add to cart \u00b7 ${money(p.price * _qty)}',
-            icon: Iconsax.shopping_cart_copy,
-            onPressed: avail <= 0
-                ? null
-                : () {
-                    final missing = p.variants
-                        .where(
-                          (v) =>
-                              v.options.isNotEmpty && !_sel.containsKey(v.name),
-                        )
-                        .toList();
-                    if (missing.isNotEmpty) {
-                      showHSnack(
-                        context,
-                        'Choose ${missing.first.name}',
-                        error: true,
-                      );
-                      return;
-                    }
-                    final variant = p.variants
-                        .where((v) => _sel.containsKey(v.name))
-                        .map((v) => _sel[v.name])
-                        .join(' / ');
-                    final err = ref
-                        .read(cartProvider.notifier)
-                        .add(p, qty: _qty, variant: variant);
-                    showHSnack(
-                      context,
-                      err ?? 'Added to cart',
-                      error: err != null,
-                    );
-                  },
+      bottomNavigationBar: Material(
+        color: t.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          side: BorderSide(color: t.colorScheme.outlineVariant),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.center,
+              spacing: 14,
+              overflowSpacing: 10,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Total price', style: t.textTheme.bodySmall),
+                    AnimatedSwitcher(
+                      duration: HMotion.duration(context),
+                      child: Text(
+                        money(p.price * _qty),
+                        key: ValueKey(p.price * _qty),
+                        style: t.textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
+                HButton(
+                  label: avail <= 0 ? 'Out of stock' : 'Add to cart',
+                  icon: Iconsax.shopping_cart_copy,
+                  onPressed: avail <= 0
+                      ? null
+                      : () {
+                          final missing = p.variants
+                              .where(
+                                (v) =>
+                                    v.options.isNotEmpty &&
+                                    !_sel.containsKey(v.name),
+                              )
+                              .toList();
+                          if (missing.isNotEmpty) {
+                            showHSnack(
+                              context,
+                              'Choose ${missing.first.name}',
+                              error: true,
+                            );
+                            return;
+                          }
+                          final variant = p.variants
+                              .where((v) => _sel.containsKey(v.name))
+                              .map((v) => _sel[v.name])
+                              .join(' / ');
+                          final err = ref
+                              .read(cartProvider.notifier)
+                              .add(p, qty: _qty, variant: variant);
+                          showHSnack(
+                            context,
+                            err ?? 'Added to cart',
+                            error: err != null,
+                          );
+                        },
+                ),
+              ],
+            ),
           ),
         ),
       ),

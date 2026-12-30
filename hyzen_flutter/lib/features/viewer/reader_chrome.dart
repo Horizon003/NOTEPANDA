@@ -322,21 +322,8 @@ class _ReaderScaffoldState extends State<ReaderScaffold> {
                                   ),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          theme.colorScheme.surface.withValues(
-                                            alpha: .77,
-                                          ),
-                                          theme.colorScheme.surface.withValues(
-                                            alpha: .54,
-                                          ),
-                                          theme.colorScheme.surface.withValues(
-                                            alpha: .18,
-                                          ),
-                                        ],
-                                      ),
+                                      color: theme.colorScheme.surface
+                                          .withValues(alpha: .82),
                                     ),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,

@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/theme/tokens.dart';
-import '../../../core/widgets/polish_ui.dart';
+import 'study_coach.dart';
 import '../../../core/widgets/reward_art.dart';
 import '../../study_progress/study_tracker.dart';
 import '../../study_progress/reward_controller.dart';
@@ -62,10 +62,11 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
   void _schedule(DateTime now, PlannerEvent? event) {
     _refresh?.cancel();
     if (!_active || !TickerMode.of(context)) return;
-    final midnight = DateTime(now.year, now.month, now.day + 1);
-    final deadline = event != null && event.at.isBefore(midnight)
+    final boundary = [5, 12, 17, 21, 24].firstWhere((h) => h > now.hour);
+    final greetingChange = DateTime(now.year, now.month, now.day, boundary);
+    final deadline = event != null && event.at.isBefore(greetingChange)
         ? event.at.add(const Duration(minutes: 1))
-        : midnight;
+        : greetingChange;
     _refresh = Timer(deadline.difference(now), () {
       if (mounted) setState(() {});
     });
@@ -87,9 +88,16 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
     );
     _schedule(now, next);
     final local = MaterialLocalizations.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final accent = dark ? const Color(0xFFE4DCFF) : const Color(0xff473967);
-    final ink = dark ? Colors.white : HColors.focusInk;
+    const ink = HColors.primary;
+    final name =
+        ref.watch(profileProvider).valueOrNull?.firstName ??
+        ref
+            .watch(authStateProvider)
+            .valueOrNull
+            ?.displayName
+            ?.split(' ')
+            .first ??
+        '';
     final minutes = p.todaySeconds ~/ 60;
     final elapsed = p.todaySeconds > 0 && minutes == 0
         ? '${p.todaySeconds} sec'
@@ -102,146 +110,104 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
           key: const ValueKey('home-focus-card'),
           borderRadius: BorderRadius.circular(26),
           clipBehavior: Clip.antiAlias,
-          color: HColors.focusInk,
+          color: HColors.notebookYellow,
           child: Semantics(
             button: true,
             hint: 'View study progress',
             child: InkWell(
               onTap: () => context.push('/study-progress'),
               child: Ink(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: dark
-                        ? const [Color(0xff342922), Color(0xff564234)]
-                        : const [
-                            Color(0xffffdfae),
-                            Color(0xffffebcd),
-                            Color(0xfff8dbca),
-                          ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.bottomRight,
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    image: ResizeImage(
+                      AssetImage('assets/mascot/notebook.png'),
+                      width: 860,
+                    ),
+                    fit: BoxFit.cover,
+                    opacity: .38,
                   ),
                 ),
-                child: Stack(
-                  children: [
-                    if (!large)
-                      const Positioned(
-                        top: -30,
-                        right: -26,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0x22E8DAFF),
-                          ),
-                          child: SizedBox.square(dimension: 176),
-                        ),
-                      ),
-                    Positioned.fill(
-                      child: Align(
-                        alignment: const Alignment(.95, -.44),
-                        child: HSoftArt(
-                          key: const ValueKey('home-hero-art'),
-                          loop: true,
-                          enabled:
-                              !large &&
-                              ref.watch(
-                                boolPrefProvider('pref_ambient_motion'),
+                child: StudyCoach(
+                  name: name,
+                  progress: progress,
+                  now: now,
+                  animate: ref.watch(boolPrefProvider('pref_ambient_motion')),
+                  compact: large,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 17),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(right: large ? 0 : 104),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                complete
+                                    ? 'Daily goal reached'
+                                    : 'Daily study goal',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: ink,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                          child: large
-                              ? const SizedBox.shrink()
-                              : Rhythm(
-                                  effect: (t, child) => CustomPaint(
-                                    painter: _StudyBurst(t),
-                                    child: child,
-                                  ),
-                                  child: RewardArt(complete ? 2 : 0, size: 119),
+                              const SizedBox(height: 5),
+                              TweenAnimationBuilder<int>(
+                                tween: IntTween(
+                                  begin: 0,
+                                  end: minutes == 0 ? p.todaySeconds : minutes,
                                 ),
+                                duration: HMotion.duration(
+                                  context,
+                                  HMotion.slow,
+                                ),
+                                curve: HMotion.curve,
+                                builder: (context, value, _) => Text(
+                                  p.todaySeconds > 0 && minutes == 0
+                                      ? '$value sec'
+                                      : '$value min',
+                                  semanticsLabel: elapsed,
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        color: ink,
+                                        fontSize: 34,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -1,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'of ${p.dailyGoal} min  ·  ${(progress * 100).floor()}%',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 17),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.only(right: large ? 0 : 102),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  complete
-                                      ? 'Daily goal reached'
-                                      : 'Daily study goal',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: accent,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                TweenAnimationBuilder<int>(
-                                  tween: IntTween(
-                                    begin: 0,
-                                    end: minutes == 0
-                                        ? p.todaySeconds
-                                        : minutes,
-                                  ),
-                                  duration: HMotion.duration(
-                                    context,
-                                    HMotion.slow,
-                                  ),
-                                  curve: HMotion.curve,
-                                  builder: (context, value, _) => Text(
-                                    p.todaySeconds > 0 && minutes == 0
-                                        ? '$value sec'
-                                        : '$value min',
-                                    semanticsLabel: elapsed,
-                                    style: theme.textTheme.headlineMedium
-                                        ?.copyWith(
-                                          color: ink,
-                                          fontSize: 34,
-                                          height: 1.1,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: -1,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'of ${p.dailyGoal} min  ·  ${(progress * 100).floor()}%',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: ink,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        const SizedBox(height: 19),
+                        TweenAnimationBuilder<double>(
+                          duration: HMotion.duration(context, HMotion.slow),
+                          curve: HMotion.curve,
+                          tween: Tween(begin: 0, end: progress),
+                          builder: (_, fraction, _) => LinearProgressIndicator(
+                            value: fraction,
+                            minHeight: 7,
+                            borderRadius: BorderRadius.circular(8),
+                            backgroundColor: Colors.white70,
+                            color: ink,
+                            semanticsLabel: 'Daily goal',
                           ),
-                          const SizedBox(height: 19),
-                          TweenAnimationBuilder<double>(
-                            duration: HMotion.duration(context, HMotion.slow),
-                            curve: HMotion.curve,
-                            tween: Tween(begin: 0, end: progress),
-                            builder: (_, fraction, _) =>
-                                LinearProgressIndicator(
-                                  value: fraction,
-                                  minHeight: 7,
-                                  borderRadius: BorderRadius.circular(8),
-                                  backgroundColor: dark
-                                      ? Colors.white24
-                                      : Colors.white70,
-                                  color: dark
-                                      ? const Color(0xFFACF1CE)
-                                      : const Color(0xff59429c),
-                                  semanticsLabel: 'Daily goal',
-                                ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -249,9 +215,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
         ),
         const SizedBox(height: 10),
         Material(
-          color: theme.brightness == Brightness.dark
-              ? const Color(0xff3d2d29)
-              : const Color(0xFFFFEADA),
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -283,9 +247,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                         reward.claimedToday ? 'Claimed today' : 'Claim reward',
                         textAlign: TextAlign.end,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.brightness == Brightness.dark
-                              ? HColors.nudePeach
-                              : const Color(0xFF823D19),
+                          color: theme.colorScheme.primary,
                         ),
                       ),
                     ),
@@ -293,15 +255,14 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                   Icon(
                     Iconsax.arrow_right_3_copy,
                     size: 20,
-                    color: theme.brightness == Brightness.dark
-                        ? HColors.nudePeach
-                        : const Color(0xFF823D19),
+                    color: theme.colorScheme.primary,
                   ),
                 ],
               ),
             ),
           ),
         ),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
@@ -311,6 +272,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
+                  key: const ValueKey('home-add-event'),
                   onPressed: () =>
                       context.push('/study-calendar?date=${calendarDay(now)}'),
                   style: TextButton.styleFrom(
@@ -337,6 +299,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             ),
           ],
         ),
+        const SizedBox(height: 10),
         StudyWeekRibbon(
           now: now,
           days: p.days,
@@ -654,35 +617,4 @@ class _Water extends CustomPainter {
   @override
   bool shouldRepaint(_Water old) =>
       level != old.level || phase != old.phase || ink != old.ink;
-}
-
-class _StudyBurst extends CustomPainter {
-  _StudyBurst(this.t);
-  final double t;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (t == 0 || t == 1) return;
-    for (int i = 0; i < 17; i++) {
-      final a = i * 2 * math.pi / 17;
-      final d = size.shortestSide * (.24 + .42 * Curves.easeOut.transform(t));
-      final p =
-          size.center(Offset.zero) +
-          Offset(math.cos(a) * d, math.sin(a) * d + 14 * t * t);
-      canvas.drawLine(
-        p,
-        p + Offset(4 * math.sin(a), 5 * math.cos(a)),
-        Paint()
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round
-          ..color = const [
-            Color(0xff26927e),
-            Color(0xffec703f),
-            Color(0xffffbd24),
-          ][i % 3].withValues(alpha: math.sin(math.pi * t)),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StudyBurst old) => old.t != t;
 }

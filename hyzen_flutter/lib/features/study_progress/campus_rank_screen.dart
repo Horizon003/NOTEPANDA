@@ -1,3 +1,4 @@
+import '../../core/widgets/sliding_pills.dart';
 import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'reward_controller.dart';
@@ -518,11 +519,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
               HCard(
                 radius: 28,
                 shadow: false,
-                gradient: Theme.of(context).brightness == Brightness.dark
-                    ? darkStudyGradient
-                    : const LinearGradient(
-                        colors: [Color(0xffffdfb7), Color(0xfff2e7fc)],
-                      ),
+                color: Theme.of(context).colorScheme.surface,
                 padding: const EdgeInsets.all(18),
                 child: Row(
                   children: [
@@ -559,16 +556,15 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'day', label: Text('Day')),
-                  ButtonSegment(value: 'week', label: Text('Week')),
-                  ButtonSegment(value: 'month', label: Text('Month')),
-                  ButtonSegment(value: 'semester', label: Text('All time')),
-                ],
-                selected: {period},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => setState(() => period = v.first),
+              SlidingPills<String>(
+                value: period,
+                labels: const {
+                  'day': 'Day',
+                  'week': 'Week',
+                  'month': 'Month',
+                  'semester': 'All time',
+                },
+                onChanged: (next) => setState(() => period = next),
               ),
               const SizedBox(height: 16),
               if (state.isLoading)

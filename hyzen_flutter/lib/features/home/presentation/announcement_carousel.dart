@@ -31,11 +31,7 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: Theme.of(context).brightness == Brightness.dark
-                ? const [Color(0xff3e3026), Color(0xff292621)]
-                : const [Color(0xffffedcf), Color(0xfffff6ed)],
-          ),
+          color: scheme.surface,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: scheme.outlineVariant),
         ),

@@ -193,10 +193,17 @@ class _AdminState extends ConsumerState<AdminScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const StatusPill(
-                      label: 'Secure admin',
-                      icon: Iconsax.security_safe_copy,
-                      color: HColors.success,
+                    const Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 17,
+                          backgroundColor: HColors.notebookYellow,
+                          foregroundColor: HColors.primary,
+                          child: Icon(Icons.shield_outlined, size: 20),
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(child: Text('Secure admin')),
+                      ],
                     ),
                     const Gap(12),
                     Text(
@@ -227,6 +234,19 @@ class _AdminState extends ConsumerState<AdminScreen> {
                     ),
                   ],
                 ),
+              ),
+              const Gap(16),
+              HButton(
+                label: 'Import Center',
+                icon: Iconsax.document_upload_copy,
+                onPressed: () => context.push('/admin/import-center'),
+              ),
+              const Gap(10),
+              HButton(
+                label: 'Visual page builder',
+                icon: Iconsax.element_3_copy,
+                outlined: true,
+                onPressed: () => context.push('/admin/study-designer'),
               ),
               const Gap(20),
               Row(
@@ -339,12 +359,23 @@ class _AdminState extends ConsumerState<AdminScreen> {
               for (final group in adminGroups.entries)
                 Card(
                   margin: const EdgeInsets.only(bottom: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: ExpansionTile(
+                    expansionAnimationStyle: AnimationStyle(
+                      duration: HMotion.duration(context, HMotion.medium),
+                    ),
                     shape: const Border(),
                     collapsedShape: const Border(),
                     title: Text(group.key),
                     leading: Icon(group.value.first.$2),
                     children: [
+                      const Divider(height: 1),
                       for (final item in group.value)
                         ListTile(
                           title: Text(item.$1),

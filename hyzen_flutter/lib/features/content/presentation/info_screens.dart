@@ -222,14 +222,7 @@ class AboutScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        scheme.primaryContainer.withValues(alpha: .65),
-                        scheme.surface,
-                      ],
-                    ),
+                    color: scheme.surfaceContainer,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

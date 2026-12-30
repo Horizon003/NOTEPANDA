@@ -1,3 +1,4 @@
+import '../../../core/widgets/sliding_pills.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/tokens.dart';
 import '../domain/download_record.dart';
@@ -33,104 +34,11 @@ class DownloadFilters extends StatelessWidget {
   final ValueChanged<LibraryStatus> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.labelLarge!.copyWith(
-      fontWeight: FontWeight.w600,
-    );
-    const options = LibraryStatus.values;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final widths = <double>[];
-        for (final option in options) {
-          final measure = TextPainter(
-            text: TextSpan(text: option.label, style: labelStyle),
-            textScaler: MediaQuery.textScalerOf(context),
-            textDirection: Directionality.of(context),
-          )..layout();
-          widths.add(
-            (measure.width.ceilToDouble() + 14).clamp(48.0, double.infinity),
-          );
-          measure.dispose();
-        }
-        final room = box.maxWidth - 8;
-        final spare = room - widths.reduce((a, b) => a + b);
-        final stacked = spare < 0;
-        if (!stacked) {
-          for (var i = 0; i < widths.length; i++) {
-            widths[i] += spare / options.length;
-          }
-        }
-        Widget control(LibraryStatus option) {
-          final active = option == value;
-          return Semantics(
-            selected: active,
-            button: true,
-            child: Material(
-              animationDuration: Duration.zero,
-              color: active && stacked
-                  ? HColors.notebookYellow
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(24),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => onChanged(option),
-                child: Container(
-                  alignment: Alignment.center,
-                  constraints: const BoxConstraints(minHeight: 48),
-                  width: stacked ? room / 2 : widths[option.index],
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 6,
-                    horizontal: 4,
-                  ),
-                  child: Text(
-                    option.label,
-                    textAlign: TextAlign.center,
-                    style: labelStyle.copyWith(
-                      color: active
-                          ? HColors.primary
-                          : theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
-        return Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: stacked
-              ? Wrap(children: options.map(control).toList())
-              : Stack(
-                  children: [
-                    AnimatedPositionedDirectional(
-                      duration: HMotion.duration(context, HMotion.medium),
-                      curve: HMotion.curve,
-                      start: widths
-                          .take(value.index)
-                          .fold<double>(0, (a, b) => a + b),
-                      top: 0,
-                      bottom: 0,
-                      width: widths[value.index],
-                      child: const DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: HColors.notebookYellow,
-                          shape: StadiumBorder(),
-                        ),
-                      ),
-                    ),
-                    Row(children: options.map(control).toList()),
-                  ],
-                ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => SlidingPills<LibraryStatus>(
+    labels: {for (final status in LibraryStatus.values) status: status.label},
+    value: value,
+    onChanged: onChanged,
+  );
 }
 
 class TransferDetails extends StatelessWidget {

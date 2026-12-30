@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import 'study_tracker.dart';
 import 'study_forms.dart';
-import '../../core/theme/tokens.dart';
 
 /// The full Goals screen from the uploaded reference, using real local data.
 class StudyGoalsScreen extends ConsumerStatefulWidget {
@@ -150,7 +149,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             ),
             Text(
               'Set goals, track progress & stay consistent',
-              style: TextStyle(fontSize: 11, color: muted),
+              style: TextStyle(fontSize: 13, color: muted),
             ),
           ],
         ),
@@ -177,17 +176,12 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
           Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(26),
               border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(gradient: hStudyGradient),
-                  ),
-                ),
-
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -285,7 +279,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                           Text(
                             'Study Target',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: Theme.of(
                                 context,
                               ).colorScheme.onSurfaceVariant,
@@ -312,7 +306,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                           Text(
                             'Tasks Done',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: Theme.of(
                                 context,
                               ).colorScheme.onSurfaceVariant,
@@ -355,7 +349,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                   child: Text(
                     '$actualMinutes minutes recorded',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -368,12 +362,12 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             Column(
               children: [
                 sectionHeading(
-                  'Today’s Tasks',
+                  'Tasks & reminders',
                   Iconsax.tick_square_copy,
-                  action: '+ Add Task',
+                  action: '+ New task',
                   onTap: () => _addTask(progress),
                 ),
-                if (todayTasks.isEmpty)
+                if (progress.tasks.isEmpty)
                   Padding(
                     padding: EdgeInsets.all(12),
                     child: Text(
@@ -383,7 +377,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       ),
                     ),
                   ),
-                for (final task in todayTasks)
+                for (final task in progress.tasks)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Material(
@@ -410,9 +404,13 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          '${task.category} · ${task.estimatedMinutes}m · ${task.priority}',
+                          [
+                            if (task.due != null)
+                              '${MaterialLocalizations.of(context).formatShortDate(task.due!)} · ${TimeOfDay.fromDateTime(task.due!).format(context)}',
+                            '${task.category} · ${task.estimatedMinutes}m · ${task.priority}',
+                          ].join('\n'),
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 13,
                             color: Theme.of(
                               context,
                             ).colorScheme.onSurfaceVariant,
@@ -473,81 +471,68 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          panel(
-            Column(
-              children: [
-                sectionHeading(
-                  'Reminders',
-                  Iconsax.notification_copy,
-                  action: '+ Add Reminder',
-                  onTap: () => _addReminder(progress),
-                ),
-                const SizedBox(height: 6),
-                if (progress.reminders.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text(
-                      'No reminders scheduled yet.',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+          if (progress.reminders.isNotEmpty)
+            panel(
+              Column(
+                children: [
+                  sectionHeading(
+                    'Scheduled reminders',
+                    Iconsax.notification_copy,
                   ),
-                for (final reminder in progress.reminders)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    child: Material(
-                      color: theme.colorScheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(15),
-                      child: ListTile(
-                        leading: Icon(Iconsax.book_1_copy),
-                        title: Text(reminder.title),
-                        subtitle: Text(
-                          '${reminder.repeat} · ${reminder.due?.hour.toString().padLeft(2, '0') ?? '--'}:${reminder.due?.minute.toString().padLeft(2, '0') ?? '--'}',
-                          style: TextStyle(fontSize: 11),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Switch(
-                              value: reminder.enabled,
-                              onChanged: (_) =>
-                                  progress.toggleReminder(reminder.id),
-                            ),
-                            PopupMenuButton<String>(
-                              onSelected: (v) {
-                                if (v == 'edit') {
-                                  showStudyForm(
-                                    context,
-                                    progress,
-                                    reminder: true,
-                                    existing: reminder,
-                                  );
-                                }
-                                if (v == 'delete') {
-                                  progress.deleteTask(reminder.id);
-                                }
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Edit reminder'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('Delete reminder'),
-                                ),
-                              ],
-                            ),
-                          ],
+                  for (final reminder in progress.reminders)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: Material(
+                        color: theme.colorScheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(15),
+                        child: ListTile(
+                          leading: Icon(Iconsax.book_1_copy),
+                          title: Text(reminder.title),
+                          subtitle: Text(
+                            '${reminder.repeat} · ${reminder.due?.hour.toString().padLeft(2, '0') ?? '--'}:${reminder.due?.minute.toString().padLeft(2, '0') ?? '--'}',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Switch(
+                                value: reminder.enabled,
+                                onChanged: (_) =>
+                                    progress.toggleReminder(reminder.id),
+                              ),
+                              PopupMenuButton<String>(
+                                onSelected: (v) {
+                                  if (v == 'edit') {
+                                    showStudyForm(
+                                      context,
+                                      progress,
+                                      reminder: true,
+                                      existing: reminder,
+                                    );
+                                  }
+                                  if (v == 'delete') {
+                                    progress.deleteTask(reminder.id);
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text('Edit reminder'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Delete reminder'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 14),
           panel(
             Column(
@@ -560,7 +545,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
-                  height: 112 * scale,
+                  height: 138 * scale,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -576,7 +561,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                                   color: Theme.of(
                                     context,
                                   ).colorScheme.onSurfaceVariant,
-                                  fontSize: 9,
+                                  fontSize: 12,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -603,7 +588,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                                   'Sat',
                                   'Sun',
                                 ][i],
-                                style: TextStyle(fontSize: 10),
+                                style: TextStyle(fontSize: 13),
                               ),
                             ],
                           ),
@@ -663,7 +648,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       Text(
                         'Try ${suggested}m each day based on your recent week.',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -738,8 +723,6 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
 
   Future<void> _addTask(StudyTracker tracker) =>
       showStudyForm(context, tracker);
-  Future<void> _addReminder(StudyTracker tracker) =>
-      showStudyForm(context, tracker, reminder: true);
 }
 
 class _LinkCard extends StatelessWidget {
@@ -814,7 +797,7 @@ class _Insight extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 13,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),

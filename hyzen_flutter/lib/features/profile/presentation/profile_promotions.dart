@@ -121,16 +121,9 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
                           ),
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                overlay ? Colors.transparent : Colors.white,
-                                overlay
-                                    ? Colors.black.withValues(alpha: .78)
-                                    : const Color(0xFFF0F2F3),
-                              ],
-                            ),
+                            color: overlay
+                                ? Colors.black.withValues(alpha: .58)
+                                : theme.colorScheme.surfaceContainer,
                           ),
                         ),
                         Padding(

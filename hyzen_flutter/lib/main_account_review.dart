@@ -15,7 +15,6 @@ import 'core/storage/local_store.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/domain/student_profile.dart';
 import 'features/content/data/content_source.dart';
-import 'features/content/data/content_providers.dart';
 import 'features/admin/data/admin_repository.dart';
 import 'features/admin/domain/import_csv.dart';
 import 'features/academics/domain/models.dart';
@@ -123,15 +122,6 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         sharedPrefsProvider.overrideWithValue(prefs),
-        if (Uri.base.queryParameters['scenario'] == 'partner')
-          welcomePartnerProvider.overrideWithValue((
-            name: 'Mr. Medico Program',
-            logo: null,
-            heading: 'Two Partners. One Study Space.',
-            description:
-                "Explore Mr. Medico’s books and notes, chapter by chapter, inside NotePanda.",
-            button: 'Get Started',
-          )),
         // Isolated fixture app only; production authorization is unchanged.
         isAdminProvider.overrideWithValue(initialPath.startsWith('/admin')),
         adminRepositoryProvider.overrideWithValue(_ReviewAdmin(tree)),

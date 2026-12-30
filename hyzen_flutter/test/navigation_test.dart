@@ -55,6 +55,7 @@ import 'package:hyzen_pharmd/features/content/data/content_source.dart';
 import 'package:hyzen_pharmd/features/content/data/content_providers.dart';
 import 'package:hyzen_pharmd/features/academics/domain/models.dart';
 import 'package:hyzen_pharmd/features/viewer/external_files.dart';
+import 'package:hyzen_pharmd/features/viewer/document_flow.dart';
 import 'package:hyzen_pharmd/core/widgets/hyzen_art.dart';
 import 'package:hyzen_pharmd/features/auth/presentation/splash_welcome_screens.dart';
 
@@ -96,8 +97,10 @@ void main() {
       );
     await sax.load();
   });
+  Map<String, dynamic>? launchNotice;
   setUp(() async {
     accountPhoto = null;
+    launchNotice = null;
     layoutRequest = null;
     shopEnabled = true;
     catalog.clear();
@@ -167,7 +170,12 @@ void main() {
               value: key == 'pw_notes_tree'
                   ? tree
                   : key == 'pw_settings'
-                  ? {'shopComingSoon': false, 'shopEnabled': shopEnabled}
+                  ? {
+                      'shopComingSoon': false,
+                      'shopEnabled': shopEnabled,
+                      if (launchNotice != null)
+                        'fullScreenNotice': launchNotice,
+                    }
                   : key == 'pw_products'
                   ? catalog
                   : key == 'pw_announcement'
@@ -879,6 +887,14 @@ void main() {
         target = find.byKey(ValueKey('dock-${entry.key.toLowerCase()}'));
       }
       if (entry.key != 'Downloads' && entry.key != 'Shop') {
+        // Plan cards are lazy and may start below the first viewport.
+        if (target.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            target,
+            160,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await Scrollable.ensureVisible(tester.element(target), alignment: .5);
       }
       await tester.pumpAndSettle();
@@ -2156,7 +2172,44 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('onboarding skip visits the configured partner before login', (
+  for (final mode in ['once', 'session']) {
+    testWidgets('Home notice $mode survives resume without a second popup', (
+      tester,
+    ) async {
+      launchNotice = {
+        'enabled': true,
+        'id': 'review-$mode',
+        'title': 'New resources',
+        'body': 'Open Study for new resources.',
+        'dismissText': 'Dismiss notice',
+        'repeat': mode,
+      };
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const HyzenApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(siteSettingsProvider).notice?.id, 'review-$mode');
+      // The native app clears this flag after draining the launch-intent queue.
+      container.read(documentHandoffProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      expect(find.text('New resources'), findsOneWidget);
+      expect(
+        prefs.getBool('hyzen_notice_student-test:review-$mode') ?? false,
+        mode == 'once',
+      );
+      await tester.tap(find.text('Dismiss notice'));
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await open(tester, '/pdf-studio');
+      await open(tester, '/home');
+      expect(find.text('New resources'), findsNothing);
+    });
+  }
+  testWidgets('legacy partner configuration cannot intercept login', (
     tester,
   ) async {
     final guest = ProviderContainer(
@@ -2180,6 +2233,8 @@ void main() {
         ),
       ],
     );
+    // The removed slide no longer subscribes to settings on the sign-in route.
+    guest.read(welcomePartnerProvider);
     addTearDown(guest.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(container: guest, child: const HyzenApp()),
@@ -2190,29 +2245,11 @@ void main() {
       'Mr. Medico Program',
       reason: guest.read(siteSettingsProvider).raw.toString(),
     );
-    expect(
-      tester.widget<WelcomeScreen>(find.byType(WelcomeScreen)).partner?.name,
-      'Mr. Medico Program',
-    );
+    expect(find.byType(WelcomeScreen), findsOneWidget);
     await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
-    expect(find.text('NotePanda × Mr. Medico Program'), findsOneWidget);
-    final logo = find.byWidgetPredicate(
-      (widget) =>
-          widget is Image && widget.width == 76 && widget.image is AssetImage,
-    );
-    expect(logo, findsOneWidget);
-    final fades = tester.widgetList<Opacity>(
-      find.ancestor(of: logo, matching: find.byType(Opacity)),
-    );
-    expect(fades.map((fade) => fade.opacity), everyElement(1.0));
-    await tester.tap(find.byTooltip('Previous page'));
-    await tester.pumpAndSettle();
-    expect(find.text('Read privacy policy'), findsOneWidget);
-    await tester.tap(find.byTooltip('Next page'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Get Started'));
     await pumpAuth(tester);
+    expect(find.text('NotePanda × Mr. Medico Program'), findsNothing);
+    expect(find.byType(WelcomeScreen), findsNothing);
     expect(prefs.getBool(WelcomeScreen.completionKey), isTrue);
     final router = guest.read(routerProvider);
     expect(router.routeInformationProvider.value.uri.path, '/login');
@@ -2871,6 +2908,17 @@ void main() {
             if (path == '/home') {
               final button = tester.getRect(
                 find.byKey(const ValueKey('home-focus-card')),
+              );
+              final reward = tester.getRect(
+                find.byKey(const ValueKey('home-claim-streak')),
+              );
+              final event = tester.getRect(
+                find.byKey(const ValueKey('home-add-event')),
+              );
+              expect(
+                reward.bottom,
+                lessThanOrEqualTo(event.top),
+                reason: 'Claim and Add Event overlap at $width / $scale',
               );
               final documentBottom = button.bottom + scrollable.position.pixels;
               await tester.scrollUntilVisible(

@@ -55,6 +55,13 @@ Future<void> bootstrap() async {
     Boxes.init(),
   ]);
   unawaited(StudyNotificationScheduler.instance.initialize());
+  final prefs = results[1] as SharedPreferences;
+  if (!kIsWeb && prefs.getBool('planner.permission.requested') != true) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await prefs.setBool('planner.permission.requested', true);
+      await StudyNotificationScheduler.instance.requestPermission();
+    });
+  }
   runApp(
     ProviderScope(
       overrides: [

@@ -100,7 +100,10 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
         !readingDocument &&
         notice != null &&
         (notice.type != 'image' || _routePath == '/home') &&
-        notice.eligible(now: DateTime.now(), seen: (_) => _seen(key!));
+        notice.eligible(
+          now: DateTime.now(),
+          seen: (_) => _activeKey != key && _seen(key!),
+        );
     final generation = ++_generation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _generation) return;
@@ -113,7 +116,15 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       final prefs = ref.read(sharedPrefsProvider);
       _navigator = Navigator.of(context, rootNavigator: true);
       late final DialogRoute<void> route;
-      bool displayed = n.type != 'image';
+      void displayed() {
+        if (!mounted || !identical(_route, route) || !_sessionSeen.add(key)) {
+          return;
+        }
+        if (n.repeat != 'session') {
+          unawaited(prefs.setBool('hyzen_notice_$key', true));
+        }
+      }
+
       route = DialogRoute<void>(
         context: context,
         barrierDismissible: false,
@@ -125,12 +136,15 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
                 url: n.image,
                 closeTarget: homeNoticeBellKey,
                 description: '${n.raw['imageAlt'] ?? n.title}',
-                onShown: () => displayed = true,
+                onShown: displayed,
               )
             : _NoticeCard(n: n, onClose: () => Navigator.of(c).pop()),
       );
       _route = route;
       _activeKey = key;
+      if (n.type != 'image') {
+        WidgetsBinding.instance.addPostFrameCallback((_) => displayed());
+      }
       if (n.raw['sound'] == 'chime') {
         unawaited(SystemSound.play(SystemSoundType.click));
       }
@@ -143,9 +157,6 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       unawaited(
         _navigator!.push(route).whenComplete(() {
           _sessionSeen.add(key);
-          if (displayed && n.repeat != 'session') {
-            unawaited(prefs.setBool('hyzen_notice_$key', true));
-          }
           if (identical(_route, route)) {
             _expiry?.cancel();
             _route = null;

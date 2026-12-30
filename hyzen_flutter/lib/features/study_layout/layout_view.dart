@@ -79,8 +79,8 @@ class StudyLayoutView extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: HRadius.all(HRadius.md),
-          border: candidates.isEmpty
-              ? null
+          border: candidates.isEmpty && !active
+              ? Border.all(color: Theme.of(context).colorScheme.outlineVariant)
               : Border.all(color: HColors.notebookYellow, width: 3),
         ),
         child: Column(
@@ -104,21 +104,55 @@ class StudyLayoutView extends StatelessWidget {
               childWhenDragging: Opacity(opacity: .35, child: tile),
               child: tile,
             ),
-            if (active && canSplit && onResize != null)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: _WidthHandle(
-                  expand: block.span == 1,
-                  onResize: () => onResize!(block),
-                  child: IconButton(
-                    tooltip: block.span == 1
-                        ? 'Expand to full width'
-                        : 'Reduce to half width',
-                    onPressed: () => onResize!(block),
-                    icon: const Icon(Icons.open_in_full),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Draggable<StudyBlock>(
+                  data: block,
+                  feedback: Material(
+                    color: HColors.notebookYellow,
+                    borderRadius: BorderRadius.circular(18),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        block.title,
+                        style: const TextStyle(color: HColors.primary),
+                      ),
+                    ),
+                  ),
+                  child: const Tooltip(
+                    message: 'Drag to move',
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: Icon(Icons.drag_indicator),
+                    ),
                   ),
                 ),
-              ),
+                if (canSplit && onResize != null)
+                  _WidthHandle(
+                    expand: block.span == 1,
+                    onResize: () => onResize!(block),
+                    child: IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: HColors.notebookYellow,
+                        foregroundColor: HColors.primary,
+                        minimumSize: const Size.square(48),
+                      ),
+                      tooltip: active
+                          ? (block.span == 1
+                                ? 'Expand to full width'
+                                : 'Reduce to half width')
+                          : 'Resize ${block.title}',
+                      onPressed: () => onResize!(block),
+                      icon: Icon(
+                        block.span == 1
+                            ? Icons.open_in_full
+                            : Icons.close_fullscreen,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -187,9 +221,6 @@ class StudyLayoutView extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: HLayout.touchTarget),
           foregroundDecoration: BoxDecoration(
             borderRadius: HRadius.all(HRadius.md),
-            border: selected == b.id
-                ? Border.all(color: t.colorScheme.onSurface, width: 2)
-                : null,
           ),
           child: ExcludeFocus(child: IgnorePointer(child: child)),
         ),

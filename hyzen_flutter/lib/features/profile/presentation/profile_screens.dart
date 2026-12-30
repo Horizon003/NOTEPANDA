@@ -135,19 +135,9 @@ class ProfileScreen extends ConsumerWidget {
                     Container(
                       height: 104,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: dark
-                              ? const [
-                                  Color(0xff432F25),
-                                  Color(0xff744833),
-                                  Color(0xff895938),
-                                ]
-                              : const [
-                                  Color(0xffffc98b),
-                                  Color(0xffffe4bd),
-                                  Color(0xffffdfd3),
-                                ],
-                        ),
+                        color: dark
+                            ? HColors.darkSurfaceAlt
+                            : HColors.notebookYellow,
                       ),
                       child: const CustomPaint(
                         painter: _Petals(),
@@ -359,14 +349,7 @@ class ProfileScreen extends ConsumerWidget {
                                     height: 76 * v,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(12),
-                                      gradient: const LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          Color(0xfff9bde5),
-                                          Color(0xff9982ed),
-                                        ],
-                                      ),
+                                      color: HColors.notebookYellow,
                                     ),
                                   ),
                                 ),
@@ -1301,12 +1284,7 @@ class _Petals extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.translate(size.width * .77, size.height * .51);
     final rect = Rect.fromLTWH(-24, -94, 48, 99);
-    final brush = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0x986f54ce), Color(0x60c89bf7), Color(0x87fff4ff)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ).createShader(rect);
+    final brush = Paint()..color = const Color(0x38FFDA53);
     for (int i = 0; i < 10; i++) {
       canvas.rotate(math.pi / 5);
       canvas.drawOval(rect, brush);

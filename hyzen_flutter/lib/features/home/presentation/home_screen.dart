@@ -190,23 +190,12 @@ class _PlanCards extends StatelessWidget {
       final title = library ? 'Study library' : 'Office workspace';
       final semantic = library ? 'Study Library' : 'Office Workspace';
       final route = library ? '/study' : '/pdf-studio';
-      final color = library ? HColors.apricot : HColors.blue;
+      final color = t.colorScheme.surface;
       return HCard(
         color: color,
         radius: 24,
         shadow: false,
         semanticLabel: semantic,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: t.brightness == Brightness.dark
-              ? (library
-                    ? const [Color(0xff473429), Color(0xff352c2c)]
-                    : const [Color(0xff303b56), Color(0xff272c3b)])
-              : library
-              ? [const Color(0xffd9d1ff), const Color(0xffeee6fc)]
-              : [const Color(0xffc5e8df), const Color(0xffe7f5f1)],
-        ),
         padding: const EdgeInsets.all(14),
         onTap: () => context.go(route),
         onLongPress: () => showCardPreview(
@@ -235,12 +224,12 @@ class _PlanCards extends StatelessWidget {
               library
                   ? 'Notes, MCQs & past papers'
                   : 'Scan, edit & create PDFs',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              style: t.textTheme.bodySmall,
             ),
             if (paired) const Spacer(),
             Align(
               alignment: Alignment.centerRight,
-              child: HAssetIcon(library ? 'study-kit' : 'office-kit', size: 70),
+              child: HAssetIcon(library ? 'study-kit' : 'office-kit', size: 46),
             ),
           ],
         ),
