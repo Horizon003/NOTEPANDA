@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/theme/tokens.dart';
 import 'study_coach.dart';
-import '../../../core/widgets/reward_art.dart';
+import '../../../core/widgets/streak_art.dart';
 import '../../study_progress/study_tracker.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../study_progress/study_calendar.dart';
@@ -215,7 +215,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
         ),
         const SizedBox(height: 10),
         Material(
-          color: theme.colorScheme.surface,
+          color: HColors.notebookYellow,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -223,41 +223,86 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                 ? null
                 : const ValueKey('home-claim-streak'),
             onTap: () => context.push('/study-streak'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              child: Row(
-                children: [
-                  const RewardArt(3, size: 32),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      reward.streak == 0
-                          ? 'Start a streak'
-                          : '${reward.streak}-day streak',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+            child: CustomPaint(
+              painter: const StreakGrid(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                child: Row(
+                  children: [
+                    const StreakFlame(),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final title = Text(
+                            reward.streak == 0
+                                ? 'Start a streak'
+                                : '${reward.streak}-day streak',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          );
+                          final action = Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: const ShapeDecoration(
+                              color: ink,
+                              shape: StadiumBorder(),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    reward.claimedToday
+                                        ? 'Claimed today'
+                                        : 'Claim reward',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: HColors.notebookYellow,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 3),
+                                Icon(
+                                  reward.claimedToday
+                                      ? Icons.check_rounded
+                                      : Iconsax.arrow_right_3_copy,
+                                  size: 16,
+                                  color: HColors.notebookYellow,
+                                ),
+                              ],
+                            ),
+                          );
+                          if (large ||
+                              box.maxWidth <
+                                  MediaQuery.textScalerOf(context).scale(235)) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                title,
+                                const SizedBox(height: 5),
+                                action,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: title),
+                              const SizedBox(width: 4),
+                              action,
+                            ],
+                          );
+                        },
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        reward.claimedToday ? 'Claimed today' : 'Claim reward',
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Iconsax.arrow_right_3_copy,
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

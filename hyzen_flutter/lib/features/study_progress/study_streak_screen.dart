@@ -1,4 +1,5 @@
-import '../../core/theme/tokens.dart';
+import '../../core/widgets/streak_art.dart';
+import '../../core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -28,12 +29,10 @@ class StudyStreakScreen extends ConsumerWidget {
       );
       return;
     }
-    final index = milestone == null
-        ? 2
-        : 10 + rewardMilestones.indexOf(milestone);
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         content: TweenAnimationBuilder<double>(
           duration: Duration(
             milliseconds: MediaQuery.disableAnimationsOf(c) ? 0 : 420,
@@ -45,7 +44,24 @@ class StudyStreakScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Transform.scale(scale: v, child: RewardArt(index, size: 128)),
+                Transform.scale(
+                  scale: v,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      const CoachPose(
+                        4,
+                        size: 148,
+                        key: ValueKey('streak-celebration'),
+                      ),
+                      if (milestone != null)
+                        RewardArt(
+                          10 + rewardMilestones.indexOf(milestone),
+                          size: 48,
+                        ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   milestone == null
@@ -83,6 +99,7 @@ class StudyStreakScreen extends ConsumerWidget {
     final r = ref.watch(rewardProvider),
         study = ref.watch(studyTrackerProvider);
     final rank = ref.watch(campusBoardProvider('semester')).valueOrNull?.mine;
+    final claimedDays = r.days.toSet();
     final today = DateTime.parse(r.today);
     final first = r.days.isEmpty ? today : DateTime.parse(r.days.first);
     final elapsed = today.difference(first).inDays;
@@ -149,7 +166,10 @@ class StudyStreakScreen extends ConsumerWidget {
                         enabled: ref.watch(
                           boolPrefProvider('pref_ambient_motion'),
                         ),
-                        child: RewardArt(2, size: c.maxWidth < 300 ? 100 : 136),
+                        child: CoachPose(
+                          r.claimedToday ? 4 : 1,
+                          size: c.maxWidth < 300 ? 100 : 136,
+                        ),
                       ),
                     ],
                   ),
@@ -161,7 +181,7 @@ class StudyStreakScreen extends ConsumerWidget {
                 runSpacing: 8,
                 children: [
                   Chip(
-                    avatar: const Icon(Iconsax.flash_1_copy),
+                    avatar: const StreakFlame(size: 20),
                     label: Text('${r.streak} day streak'),
                   ),
                   Chip(
@@ -178,116 +198,13 @@ class StudyStreakScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Your next 30 days',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      '100 points a day. An extra 200 every full week.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    const SizedBox(height: 16),
-                    LayoutBuilder(
-                      builder: (context, c) {
-                        final columns =
-                            MediaQuery.textScalerOf(context).scale(1) > 1.35
-                            ? 4
-                            : 7;
-                        return GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: 30,
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                mainAxisExtent:
-                                    MediaQuery.textScalerOf(context).scale(32) +
-                                    46,
-                                crossAxisSpacing: 4,
-                                mainAxisSpacing: 8,
-                              ),
-                          itemBuilder: (context, i) {
-                            final date = start.add(Duration(days: i)),
-                                key = studyDayKey(date),
-                                claimed = r.days.contains(key),
-                                isToday = key == r.today;
-                            return Semantics(
-                              label:
-                                  '${date.day}/${date.month}, ${claimed
-                                      ? 'claimed'
-                                      : isToday
-                                      ? 'today'
-                                      : 'not claimed'}',
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: isToday
-                                      ? studyTint(
-                                          context,
-                                          const Color(0xffffeee3),
-                                        )
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: isToday
-                                      ? Border.all(
-                                          color: const Color(0xffcc9274),
-                                        )
-                                      : null,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    RewardArt(
-                                      3 + i % 7,
-                                      size: 32,
-                                      claimed: claimed,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      [
-                                        'Mo',
-                                        'Tu',
-                                        'We',
-                                        'Th',
-                                        'Fr',
-                                        'Sa',
-                                        'Su',
-                                      ][date.weekday - 1],
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${date.day}/${date.month}',
-                                      style: const TextStyle(fontSize: 10),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
               Align(
                 child: FilledButton.icon(
                   key: const ValueKey('claim-daily-points'),
                   onPressed: r.busy || r.claimedToday
                       ? null
                       : () => _claim(context, ref),
-                  icon: const RewardArt(3, size: 24),
+                  icon: const StreakFlame(size: 24),
                   label: Text(
                     r.claimedToday
                         ? 'Today’s points claimed'
@@ -303,6 +220,69 @@ class StudyStreakScreen extends ConsumerWidget {
                   child: Text(r.error!, textAlign: TextAlign.center),
                 ),
               const SizedBox(height: 16),
+              panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Your next 30 days',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${MaterialLocalizations.of(context).formatShortMonthDay(start)} – ${MaterialLocalizations.of(context).formatShortMonthDay(start.add(const Duration(days: 29)))}',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      '100 points a day. An extra 200 every full week.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 16),
+                    LayoutBuilder(
+                      builder: (context, c) {
+                        final scaler = MediaQuery.textScalerOf(context);
+                        final columns =
+                            (c.maxWidth / math.max(50, scaler.scale(42)))
+                                .floor()
+                                .clamp(1, 7);
+                        final diameter = math.min(
+                          74.0,
+                          (c.maxWidth - 4 * (columns - 1)) / columns,
+                        );
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          primary: false,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: 30,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisExtent: diameter + scaler.scale(20) + 4,
+                                crossAxisSpacing: 4,
+                                mainAxisSpacing: 8,
+                              ),
+                          itemBuilder: (context, i) {
+                            final date = start.add(Duration(days: i));
+                            final key = studyDayKey(date);
+                            return StreakDay(
+                              key: ValueKey('streak-day-$key'),
+                              date: date,
+                              claimed: claimedDays.contains(key),
+                              today: key == r.today,
+                              diameter: diameter,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
               panel(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

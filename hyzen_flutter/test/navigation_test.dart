@@ -1,3 +1,5 @@
+import 'package:hyzen_pharmd/core/widgets/streak_art.dart';
+import 'package:hyzen_pharmd/features/study_progress/study_cloud.dart';
 import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'dart:convert';
 import 'package:hyzen_pharmd/features/study_layout/layout_store.dart';
@@ -71,6 +73,25 @@ class StudentUser extends Fake implements User {
   String? get email => 'student@example.org';
   @override
   final String? photoURL;
+}
+
+class _StreakCloud extends StudyCloud {
+  _StreakCloud() : super(StudentUser());
+  @override
+  bool get supportsRealtime => false;
+  final claimed = <String>{};
+  @override
+  Future<Map<String, dynamic>> call(
+    String method,
+    Map<String, dynamic> data,
+  ) async {
+    if (method == 'claimReward') claimed.add(data['day'] as String);
+    return {
+      'claimedDays': claimed.toList(),
+      'streak': claimed.length,
+      'points': claimed.length * 100,
+    };
+  }
 }
 
 void main() {
@@ -1948,6 +1969,49 @@ void main() {
     );
     expect(container.read(studyTrackerProvider).running, isFalse);
   });
+  testWidgets('a confirmed daily claim puts the panda and date in a bubble', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final parent = container;
+    final cloud = _StreakCloud();
+    container = ProviderContainer(
+      parent: parent,
+      overrides: [
+        rewardProvider.overrideWith(
+          (ref) => RewardController(prefs, 'streak-test', cloud),
+        ),
+      ],
+    );
+    await open(tester, '/home');
+    expect(find.text('Start a streak'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-claim-streak')));
+    await tester.pumpAndSettle();
+    final today = find.byKey(
+      ValueKey('streak-day-${container.read(rewardProvider).today}'),
+    );
+    expect(tester.widget<StreakDay>(today).claimed, isFalse);
+    final claim = find.byKey(const ValueKey('claim-daily-points'));
+    await tester.ensureVisible(claim);
+    await tester.pumpAndSettle();
+    await tester.tap(claim);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('streak-celebration')), findsOneWidget);
+    await tester.tap(find.text('Lovely'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(today);
+    await tester.pumpAndSettle();
+    expect(tester.widget<StreakDay>(today).claimed, isTrue);
+    expect(cloud.claimed, hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    container.dispose();
+    container = parent;
+  });
+
   testWidgets('points bubble hides without changing confirmed wallet', (
     tester,
   ) async {
