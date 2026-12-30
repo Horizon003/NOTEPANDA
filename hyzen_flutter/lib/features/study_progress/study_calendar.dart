@@ -485,32 +485,42 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
             for (final e in items)
               Card(
                 color: Color(e.color).withValues(alpha: .13),
-                child: ListTile(
-                  onTap: () => edit(e),
-                  leading: Icon(
-                    e.kind == 'Exam'
-                        ? Iconsax.teacher_copy
-                        : Iconsax.calendar_tick_copy,
-                    color: Color(e.color),
-                  ),
-                  title: Text(
-                    e.title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${e.kind} · ${TimeOfDay.fromDateTime(e.at).format(context)}',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      onTap: () => edit(e),
+                      leading: Icon(
+                        e.kind == 'Exam'
+                            ? Iconsax.teacher_copy
+                            : Iconsax.calendar_tick_copy,
+                        color: Color(e.color),
                       ),
-                      if (e.liveTimer) EventCountdown(e.at),
-                    ],
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Delete event',
-                    onPressed: () => ref.read(calendarProvider).remove(e.id),
-                    icon: const Icon(Iconsax.trash_copy),
-                  ),
+                      title: Text(
+                        e.title,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${e.kind} · ${TimeOfDay.fromDateTime(e.at).format(context)}',
+                          ),
+                        ],
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Delete event',
+                        onPressed: () =>
+                            ref.read(calendarProvider).remove(e.id),
+                        icon: const Icon(Iconsax.trash_copy),
+                      ),
+                    ),
+                    if (e.liveTimer && e.at.isAfter(DateTime.now()))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Center(child: EventCountdown(e.at)),
+                      ),
+                  ],
                 ),
               ),
             if (planner.error != null) Text(planner.error!),

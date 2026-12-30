@@ -1,3 +1,4 @@
+import '../../../core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -783,9 +784,16 @@ class _StudyCarouselState extends State<StudyCarousel>
                   aspectRatio: .76,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/auth/study${i % 6}.webp',
-                      fit: BoxFit.cover,
+                    child: ColoredBox(
+                      color: i.isEven
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                      child: LayoutBuilder(
+                        builder: (ctx, c) =>
+                            Center(child: CoachPose(i % 6, size: c.maxWidth)),
+                      ),
                     ),
                   ),
                 ),

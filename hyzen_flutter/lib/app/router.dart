@@ -417,6 +417,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 'orders' => const AdminOrdersScreen(),
                 'messages' => const AdminMessagesScreen(),
                 'lectures' => const AdminLecturesScreen(),
+                'notice' => const PushCenter(onHome: true),
                 'connection' => const AdminConnectionScreen(),
                 'data' => const AdminDataScreen(),
                 'history' => const AdminHistoryScreen(),
@@ -425,7 +426,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 'catalog' ||
                 'delivery' ||
                 'announcement' ||
-                'notice' ||
                 'about' ||
                 'settings' => AdminDocumentScreen(section: section),
                 _ => const _RouteError(),

@@ -15,6 +15,8 @@ class _BlockFormState extends State<BlockForm> {
   late var tone = item.tone;
   late var action = item.action;
   late var span = item.span, year = item.year;
+  late double width = (item.widthPercent ?? item.span * 50).toDouble(),
+      height = (item.minHeight ?? 96).toDouble();
   late var visible = item.visible;
   late int? start = item.start, end = item.end;
 
@@ -155,13 +157,31 @@ class _BlockFormState extends State<BlockForm> {
                     (v) => v.name,
                   ),
               ],
-              choice(
-                'Width',
-                span,
-                [1, 2],
-                (v) => span = v,
-                (v) => v == 1 ? 'Half when space allows' : 'Full',
-              ),
+              if (item.type == StudyType.card) ...[
+                Text('Width · ${width.round()}%'),
+                Slider(
+                  value: width,
+                  min: 50,
+                  max: 100,
+                  divisions: 50,
+                  onChanged: (v) => setState(() => width = v),
+                ),
+                Text('Minimum height · ${height.round()} dp'),
+                Slider(
+                  value: height,
+                  min: 96,
+                  max: 480,
+                  divisions: 48,
+                  onChanged: (v) => setState(() => height = v),
+                ),
+              ] else
+                choice(
+                  'Width',
+                  span,
+                  [1, 2],
+                  (v) => span = v,
+                  (v) => v == 1 ? 'Half when space allows' : 'Full',
+                ),
               choice(
                 'Professional year',
                 year,
@@ -203,7 +223,15 @@ class _BlockFormState extends State<BlockForm> {
                       'subtitle': subtitle.trim(),
                       'action': action?.name,
                       'tone': tone.name,
-                      'span': span,
+                      'span': item.type == StudyType.card
+                          ? (width == 50 ? 1 : 2)
+                          : span,
+                      if (item.type == StudyType.card &&
+                          width != (item.widthPercent ?? item.span * 50))
+                        'widthPercent': width.round(),
+                      if (item.type == StudyType.card &&
+                          height != (item.minHeight ?? 96))
+                        'minHeight': height.round(),
                       'year': year,
                       'visible': visible,
                       'start': start,

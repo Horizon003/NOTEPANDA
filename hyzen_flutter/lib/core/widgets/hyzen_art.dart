@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'polish_ui.dart';
@@ -19,19 +20,16 @@ class HyzenArt extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: Image.asset(
+              child: CoachPose(
                 studying
-                    ? 'assets/mascot/mascot_studying.png'
+                    ? 3
                     : name == 'downloads-card'
-                    ? 'assets/mascot/mascot_success_wave.png'
-                    : 'assets/mascot/mascot_downloading.png',
-                fit: BoxFit.contain,
-                cacheWidth: (size * 2).round(),
-                semanticLabel: studying
-                    ? 'NotePanda panda with a study book'
-                    : name == 'downloads-card'
-                    ? 'NotePanda panda waving from the offline library card'
-                    : 'NotePanda panda with an offline download tablet',
+                    ? 4
+                    : 1,
+                size: size,
+                label: studying
+                    ? 'NotePanda reading'
+                    : 'NotePanda offline library',
               ),
             ),
             Positioned(

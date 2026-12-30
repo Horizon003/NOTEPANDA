@@ -22,6 +22,8 @@ class StudyBlock {
     this.action,
     this.tone = StudyTone.surface,
     this.span = 2,
+    this.widthPercent,
+    this.minHeight,
     this.visible = true,
     this.year = 0,
     this.start,
@@ -32,6 +34,7 @@ class StudyBlock {
   final StudyAction? action;
   final StudyTone tone;
   final int span, year;
+  final int? widthPercent, minHeight;
   final bool visible;
   final int? start, end;
 
@@ -48,15 +51,23 @@ class StudyBlock {
     'action': action?.name,
     'tone': tone.name,
     'span': span,
+    if (widthPercent != null) 'widthPercent': widthPercent,
+    if (minHeight != null) 'minHeight': minHeight,
     'visible': visible,
     'year': year,
     'start': start,
     'end': end,
   };
 
-  StudyBlock change(Map<String, dynamic> fields) => parse([
-    {...toJson(), ...fields},
-  ]).single;
+  StudyBlock change(Map<String, dynamic> fields) {
+    final next = {...toJson(), ...fields};
+    if (fields.containsKey('span') &&
+        fields['span'] != span &&
+        !fields.containsKey('widthPercent')) {
+      next.remove('widthPercent');
+    }
+    return parse([next]).single;
+  }
 
   static List<StudyBlock> parse(Object? input) {
     if (input is! List || input.length > 48) {
@@ -76,6 +87,8 @@ class StudyBlock {
               : StudyAction.values.byName(b['action']),
           tone: StudyTone.values.byName(b['tone']),
           span: b['span'],
+          widthPercent: b['widthPercent'],
+          minHeight: b['minHeight'],
           year: b['year'],
           visible: b['visible'],
           start: b['start'],
@@ -92,6 +105,10 @@ class StudyBlock {
                 ![StudyType.divider, StudyType.spacer].contains(item.type)) ||
             [StudyType.card, StudyType.button].contains(item.type) !=
                 (item.action != null) ||
+            (item.widthPercent != null &&
+                (item.widthPercent! < 50 || item.widthPercent! > 100)) ||
+            (item.minHeight != null &&
+                (item.minHeight! < 96 || item.minHeight! > 480)) ||
             item.span < 1 ||
             item.span > 2 ||
             item.year < 0 ||

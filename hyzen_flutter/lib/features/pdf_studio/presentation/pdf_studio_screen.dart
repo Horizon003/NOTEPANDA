@@ -1,10 +1,10 @@
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../../core/widgets/panda_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
@@ -635,14 +635,7 @@ class _EmptyWorkspace extends StatelessWidget {
     child: Column(
       children: [
         SizedBox(height: MediaQuery.sizeOf(context).height < 550 ? 0 : 40),
-        Image.asset(
-          'assets/mascot/mascot_studying.png',
-          height: 120,
-          width: 120,
-          fit: BoxFit.contain,
-          cacheWidth: 300,
-          excludeFromSemantics: true,
-        ),
+        const CoachPose(3, size: 124),
         const SizedBox(height: 16),
         Text(
           'Start your first file',
@@ -663,9 +656,17 @@ class _EmptyWorkspace extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        OutlinedButton.icon(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.primaryFixed,
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryFixed,
+            minimumSize: const Size(176, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(17),
+            ),
+          ),
           onPressed: onOpen,
-          icon: const PandaIcon(PandaMark.import, size: 20),
+          icon: const Icon(Icons.folder_open_rounded, size: 25),
           label: const Text('Open a file'),
         ),
       ],

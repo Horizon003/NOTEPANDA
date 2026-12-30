@@ -2,7 +2,7 @@
 const types = ['card','header','text','banner','button','divider','spacer','announcement'];
 const actions = ['notes','special','papers','mcqs','lectures','downloads','search'];
 const tones = ['surface','mint','lavender','blue','peach','yellow'];
-const fields = ['id','type','title','subtitle','action','tone','span','visible','year','start','end'];
+const fields = ['id','type','title','subtitle','action','tone','span','widthPercent','minHeight','visible','year','start','end'];
 const bounded = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const validTime = n => n === null || bounded(n, 0, 4102444800000);
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -25,6 +25,8 @@ export function layoutError(blocks, publishing = false) {
       return p + '.subtitle: maximum 240 characters';
     if (['card','button'].includes(b.type) ? !actions.includes(b.action) : b.action !== null)
       return p + '.action: unsupported destination';
+    if (('widthPercent' in b && !bounded(b.widthPercent,50,100)) ||
+        ('minHeight' in b && !bounded(b.minHeight,96,480))) return p + ': invalid size';
     if (!tones.includes(b.tone) || ![1,2].includes(b.span) || typeof b.visible !== 'boolean')
       return p + ': invalid appearance';
     if (!bounded(b.year,0,5)) return p + '.year: expected 0–5';
@@ -101,9 +103,12 @@ export async function studyLayout(request,env,user,reply) {
       const year = all.some(b => b.visible && b.year) ? await profileYear(user,env) : 0;
       const now = Date.now();
       const active = all.filter(b => b.visible && (!b.year || b.year === year));
-      const blocks = active.filter(b => (b.start === null || b.start <= now) && (b.end === null || b.end > now));
+      let blocks = active.filter(b => (b.start === null || b.start <= now) && (b.end === null || b.end > now));
       const next = active.flatMap(b => [b.start,b.end]).filter(t => t > now).sort((a,b)=>a-b)[0] ?? 0;
-      const tag = [live.revision,year,next].join('-');
+      // Older builds strictly reject unknown properties. Keep their existing layout contract.
+      const sizes = request.headers.get('Accept')?.includes('sizes=1');
+      if (!sizes) blocks = blocks.map(({widthPercent,minHeight,...legacy})=>legacy);
+      const tag = [live.revision,year,next].join('-') + (sizes ? '-s' : '');
       return send({revision:live.revision,tag,next,year,canReview:!!role,
         ...(data.known === tag ? {unchanged:true} : {blocks})});
     }

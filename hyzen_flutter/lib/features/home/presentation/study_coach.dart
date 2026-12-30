@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -117,23 +118,7 @@ class _CoachState extends State<StudyCoach> {
                           angle: .12 * math.sin(v * math.pi * 3) * (1 - v),
                           child: child,
                         ),
-                        child: ClipRect(
-                          child: Stack(
-                            children: [
-                              Positioned(
-                                left: -(pose % 3) * size,
-                                top: -(pose ~/ 3) * size,
-                                width: size * 3,
-                                height: size * 2,
-                                child: Image.asset(
-                                  'assets/mascot/coach.png',
-                                  cacheWidth: 900,
-                                  excludeFromSemantics: true,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        child: CoachPose(pose, size: size),
                       ),
               ),
             ),

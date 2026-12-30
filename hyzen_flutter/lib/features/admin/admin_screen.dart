@@ -32,7 +32,7 @@ const adminGroups = <String, List<(String, IconData, String)>>{
     ('Delivery', Iconsax.truck_copy, 'manage/delivery'),
   ],
   'Alerts': [
-    ('Push notifications', Iconsax.notification_bing_copy, 'push'),
+    ('Notifications', Iconsax.notification_bing_copy, 'push'),
     ('Student verification', Iconsax.people_copy, 'manage/rank-verification'),
   ],
   'Inbox': [('Messages', Iconsax.message_copy, 'manage/messages')],
@@ -292,11 +292,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                         Iconsax.document_text_copy,
                         'content/notes',
                       ),
-                      (
-                        'Push notifications',
-                        Iconsax.notification_bing_copy,
-                        'push',
-                      ),
+                      ('Notifications', Iconsax.notification_bing_copy, 'push'),
                       ('Import content', Iconsax.cloud_add_copy, 'import'),
                       ('Section visibility', Iconsax.eye_copy, 'sections'),
                       (

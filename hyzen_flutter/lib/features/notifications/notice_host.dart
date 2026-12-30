@@ -134,6 +134,9 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
         builder: (c) => n.type == 'image'
             ? ImageNotice(
                 url: n.image,
+                design: n.raw['canvas'] is Map ? n.raw['canvas'] : null,
+                title: n.title,
+                subtitle: n.body,
                 closeTarget: homeNoticeBellKey,
                 description: '${n.raw['imageAlt'] ?? n.title}',
                 onShown: displayed,

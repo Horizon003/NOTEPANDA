@@ -1159,6 +1159,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     },
                   ),
                 ),
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                SettingsRow(
+                  title: 'Android Live Updates',
+                  onTap: () async {
+                    final opened = await StudyNotificationScheduler.instance
+                        .activitySettings();
+                    if (!opened && context.mounted) {
+                      showHSnack(
+                        context,
+                        'Open Android notification settings for NotePanda.',
+                      );
+                    }
+                  },
+                ),
               SettingsRow(
                 title: 'Notification inbox',
                 onTap: () => context.push('/notifications'),

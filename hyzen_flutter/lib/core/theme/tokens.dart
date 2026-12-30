@@ -48,7 +48,7 @@ class HColors {
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF161619);
+  static const darkBackground = Color(0xFF000000);
   static const darkSurface = Color(0xFF242428);
   static const darkSurfaceAlt = Color(0xFF303035);
   static const darkInk = Color(0xFFF5F4EE);

@@ -509,6 +509,13 @@ class _EditorState extends ConsumerState<_Editor> {
                         ? (from, to) =>
                               move(blocks.indexOf(from), blocks.indexOf(to))
                         : null,
+                    onSize: editable
+                        ? (b) {
+                            final next = [...blocks];
+                            next[next.indexWhere((e) => e.id == b.id)] = b;
+                            update(next, focus: b.id);
+                          }
+                        : null,
                     onResize: editable
                         ? (b) {
                             final next = [...blocks];
@@ -598,7 +605,7 @@ class _EditorState extends ConsumerState<_Editor> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      'Drag a card by its grip. Pull the corner to resize. Tap the title to edit.',
+                      'Move with the grip. Drag a yellow point to resize. Tap a card to edit.',
                     ),
                   ),
                 const Divider(),

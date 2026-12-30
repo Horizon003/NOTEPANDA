@@ -1,3 +1,4 @@
+import '../features/study_progress/live_pill.dart';
 import '../features/content/data/content_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,7 +71,12 @@ class HyzenApp extends ConsumerWidget {
                     onPointerSignal: (_) =>
                         ref.read(studyTrackerProvider).interaction(),
                     child: ExternalOpenGate(
-                      child: child ?? const SizedBox.shrink(),
+                      child: Column(
+                        children: [
+                          const ReadingActivity(),
+                          Expanded(child: child ?? const SizedBox.shrink()),
+                        ],
+                      ),
                     ),
                   ),
                 ),

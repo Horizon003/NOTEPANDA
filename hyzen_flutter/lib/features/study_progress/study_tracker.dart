@@ -244,6 +244,8 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   int? _qualifyAt;
   bool _qualified = false;
   int _fileSeconds = 0;
+  int? get liveSeconds =>
+      running && _qualified && hasOpenDocument ? _fileSeconds : null;
   static const _liveChannel = MethodChannel('com.hyzen.pharmd/study');
   Future<void> _live(bool show) async {
     if (!scheduleDevice ||

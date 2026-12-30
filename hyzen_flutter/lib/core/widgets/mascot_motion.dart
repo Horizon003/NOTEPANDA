@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 
@@ -19,13 +20,6 @@ class HyzenMascot extends StatelessWidget {
   final bool loop;
   @override
   Widget build(BuildContext context) {
-    final asset = switch (state) {
-      HyzenMascotState.welcome => 'mascot_idle_welcome',
-      HyzenMascotState.peeking => 'mascot_peeking',
-      HyzenMascotState.studying => 'mascot_studying',
-      HyzenMascotState.downloading => 'mascot_downloading',
-      HyzenMascotState.success => 'mascot_success_wave',
-    };
     final still =
         !loop ||
         MediaQuery.disableAnimationsOf(context) ||
@@ -48,16 +42,10 @@ class HyzenMascot extends StatelessWidget {
               child: child,
             ),
           ),
-          child: Image.asset(
-            'assets/mascot/$asset.png',
+          child: CoachPose(
+            const [1, 2, 3, 0, 4][state.index],
+            size: size,
             key: ValueKey(state),
-            width: size,
-            height: size * 1.5,
-            fit: BoxFit.contain,
-            cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                .round()
-                .clamp(1, 1024),
-            excludeFromSemantics: true,
           ),
         ),
       ),

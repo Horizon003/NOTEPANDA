@@ -1,0 +1,146 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/providers.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/coach_pose.dart';
+import 'study_tracker.dart';
+
+class ReadingActivity extends ConsumerWidget {
+  const ReadingActivity({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(boolPrefProvider('pref_live_timer'))) {
+      return const SizedBox.shrink();
+    }
+    final seconds = ref.watch(
+      studyTrackerProvider.select((s) => s.liveSeconds),
+    );
+    if (seconds == null || MediaQuery.sizeOf(context).height < 440) {
+      return const SizedBox.shrink();
+    }
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: LivePill(seconds: seconds, countdown: false),
+      ),
+    );
+  }
+}
+
+class LivePill extends StatefulWidget {
+  const LivePill({super.key, required this.seconds, this.countdown = true});
+  final int seconds;
+  final bool countdown;
+  @override
+  State<LivePill> createState() => _LivePillState();
+}
+
+class _LivePillState extends State<LivePill>
+    with SingleTickerProviderStateMixin {
+  late final controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1450),
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context)) {
+      controller.stop();
+    } else if (!controller.isAnimating) {
+      controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final span = Duration(seconds: widget.seconds);
+    final time =
+        '${span.inDays > 0 ? "${span.inDays}d " : ""}${two(span.inHours % 24)}:${two(span.inMinutes % 60)}:${two(span.inSeconds % 60)}';
+    return Semantics(
+      label: '${widget.countdown ? "Time left" : "Reading time"} $time',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(
+          color: HColors.darkBackground,
+          shape: StadiumBorder(side: BorderSide(color: HColors.darkSurfaceAlt)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            children: [
+              const CoachPose(0, size: 38),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'NotePanda',
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 12,
+                      decoration: TextDecoration.none,
+                      color: HColors.darkInk,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: const Size(60, 14),
+                      painter: _Wave(controller),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                time,
+                style: const TextStyle(
+                  fontFamily: 'Outfit',
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  decoration: TextDecoration.none,
+                  color: HColors.notebookYellow,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Wave extends CustomPainter {
+  _Wave(this.phase) : super(repaint: phase);
+  final Animation<double> phase;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final brush = Paint()
+      ..color = HColors.notebookYellow
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 15; i++) {
+      final x = (i + .5) * size.width / 15;
+      final amplitude =
+          1 + 4 * (.5 + .5 * math.sin(i * .75 - phase.value * 2 * math.pi));
+      canvas.drawLine(
+        Offset(x, 7 - amplitude),
+        Offset(x, 7 + amplitude),
+        brush,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Wave old) => old.phase != phase;
+}

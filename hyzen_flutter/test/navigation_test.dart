@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'dart:convert';
 import 'package:hyzen_pharmd/features/study_layout/layout_store.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -224,6 +225,30 @@ void main() {
     container.read(routerProvider).go(path);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Workspace keeps its yellow open action and coach in both themes',
+    (tester) async {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        container.read(themeModeProvider.notifier).set(mode);
+        await open(tester, '/home');
+        expect(find.byType(CoachPose), findsWidgets);
+        await open(tester, '/pdf-studio');
+        expect(find.byType(CoachPose), findsWidgets);
+        final button = tester.widget<FilledButton>(
+          find.ancestor(
+            of: find.text('Open a file'),
+            matching: find.byWidgetPredicate((w) => w is FilledButton),
+          ),
+        );
+        expect(
+          button.style!.backgroundColor!.resolve({}),
+          HColors.notebookYellow,
+        );
+        expect(button.onPressed, isNotNull);
+      }
+    },
+  );
 
   if (const bool.fromEnvironment('STUDY_WORKER_TEST')) {
     testWidgets(

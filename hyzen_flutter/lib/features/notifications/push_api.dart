@@ -45,6 +45,7 @@ class PushApi {
       final headers = {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
+        if (path == '/v1/study') 'Accept': 'application/json; sizes=1',
       };
       final request = http.Request(body == null ? 'GET' : 'POST', uri)
         ..followRedirects = false

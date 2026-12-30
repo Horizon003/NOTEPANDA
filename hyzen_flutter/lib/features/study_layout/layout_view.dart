@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -40,12 +41,18 @@ class StudyLayoutView extends StatelessWidget {
     this.selected,
     this.onMove,
     this.onResize,
+    this.onSize,
   });
   final List<StudyBlock> blocks;
   final ValueChanged<StudyBlock>? onSelect;
   final String? selected;
   final void Function(StudyBlock, StudyBlock)? onMove;
-  final ValueChanged<StudyBlock>? onResize;
+  final ValueChanged<StudyBlock>? onResize, onSize;
+  static double widthFor(StudyBlock b, double full, bool canSplit) {
+    if (!canSplit) return full;
+    final percent = b.widthPercent ?? b.span * 50;
+    return (full + HSpace.sm) * percent / 100 - HSpace.sm;
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -59,19 +66,24 @@ class StudyLayoutView extends StatelessWidget {
           for (final block in blocks)
             SizedBox(
               key: ValueKey('study-${block.id}'),
-              width: block.span == 1 && allowHalf ? half : box.maxWidth,
-              child: _placement(context, block, allowHalf),
+              width: widthFor(block, box.maxWidth, allowHalf),
+              child: _placement(context, block, allowHalf, box.maxWidth),
             ),
         ],
       );
     },
   );
 
-  Widget _placement(BuildContext context, StudyBlock block, bool canSplit) {
+  Widget _placement(
+    BuildContext context,
+    StudyBlock block,
+    bool canSplit,
+    double full,
+  ) {
     final tile = _tile(context, block);
     if (onMove == null) return tile;
     final active = selected == block.id;
-    return DragTarget<StudyBlock>(
+    final frame = DragTarget<StudyBlock>(
       onWillAcceptWithDetails: (d) =>
           d.data != block && blocks.contains(d.data),
       onAcceptWithDetails: (d) => onMove!(d.data, block),
@@ -102,7 +114,16 @@ class StudyLayoutView extends StatelessWidget {
                 ),
               ),
               childWhenDragging: Opacity(opacity: .35, child: tile),
-              child: tile,
+              child: onSize == null || block.type != StudyType.card
+                  ? tile
+                  : _EightHandles(
+                      key: ValueKey(block.id),
+                      block: block,
+                      full: full,
+                      canSplit: canSplit,
+                      commit: onSize!,
+                      child: tile,
+                    ),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -157,6 +178,7 @@ class StudyLayoutView extends StatelessWidget {
         ),
       ),
     );
+    return frame;
   }
 
   Widget _tile(BuildContext context, StudyBlock b) {
@@ -207,7 +229,14 @@ class StudyLayoutView extends StatelessWidget {
         shadow: false,
         padding: const EdgeInsets.all(HSpace.md),
         onTap: b.action == null ? null : () => b.action!.open(context),
-        child: content,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: b.type == StudyType.card
+                ? (b.minHeight ?? 96) - 32.0
+                : 0,
+          ),
+          child: content,
+        ),
       ),
     };
     if (onSelect == null) return child;
@@ -254,5 +283,155 @@ class _WidthHandleState extends State<_WidthHandle> {
       if (widget.expand ? distance >= 20 : distance <= -20) widget.onResize();
     },
     child: widget.child,
+  );
+}
+
+class _EightHandles extends StatefulWidget {
+  const _EightHandles({
+    super.key,
+    required this.block,
+    required this.full,
+    required this.canSplit,
+    required this.commit,
+    required this.child,
+  });
+  final StudyBlock block;
+  final double full;
+  final bool canSplit;
+  final ValueChanged<StudyBlock> commit;
+  final Widget child;
+  @override
+  State<_EightHandles> createState() => _HandleState();
+}
+
+class _HandleState extends State<_EightHandles> {
+  static const points = [
+    Alignment.topLeft,
+    Alignment.topCenter,
+    Alignment.topRight,
+    Alignment.centerLeft,
+    Alignment.centerRight,
+    Alignment.bottomLeft,
+    Alignment.bottomCenter,
+    Alignment.bottomRight,
+  ];
+  Offset movement = Offset.zero;
+  Alignment? active;
+  double initialHeight = 0;
+  int get width => widget.block.widthPercent ?? widget.block.span * 50;
+  int get percent => widget.canSplit
+      ? (width + movement.dx * 100 / (widget.full + HSpace.sm)).round().clamp(
+          50,
+          100,
+        )
+      : width;
+  int get height => (initialHeight + movement.dy).round().clamp(96, 480);
+  void finish() {
+    final b = widget.block;
+    final resized = b.change({
+      if (movement.dx.abs() > 1 && widget.canSplit) ...{
+        'widthPercent': percent,
+        'span': percent == 50 ? 1 : 2,
+      },
+      if (movement.dy.abs() > 1) 'minHeight': height,
+    });
+    setState(() => active = null);
+    if (resized.widthPercent != b.widthPercent ||
+        resized.minHeight != b.minHeight) {
+      widget.commit(resized);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      widget.child,
+      if (active != null)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: OverflowBox(
+              alignment: Alignment(-active!.x, -active!.y),
+              minWidth: 0,
+              maxWidth: widget.full,
+              minHeight: 0,
+              maxHeight: 600,
+              child: Container(
+                width: StudyLayoutView.widthFor(
+                  widget.block.change({'widthPercent': percent}),
+                  widget.full,
+                  widget.canSplit,
+                ),
+                height: height.toDouble(),
+                decoration: BoxDecoration(
+                  color: HColors.notebookYellow.withValues(alpha: .24),
+                  border: Border.all(width: 2, color: HColors.notebookYellow),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                alignment: Alignment.center,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: HColors.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Text(
+                      '$percent% · $height dp',
+                      style: const TextStyle(color: HColors.notebookYellow),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      for (final point in points)
+        Positioned.fill(
+          child: Align(
+            alignment: point,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                gestureSettings: const DeviceGestureSettings(touchSlop: 5),
+              ),
+              child: GestureDetector(
+                dragStartBehavior: DragStartBehavior.down,
+                key: ValueKey(
+                  'size-${widget.block.id}-${points.indexOf(point)}',
+                ),
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (_) {
+                  initialHeight = context.size!.height;
+                  movement = Offset.zero;
+                  setState(() => active = point);
+                },
+                onPanUpdate: (d) => setState(
+                  () => movement += Offset(
+                    d.delta.dx * point.x,
+                    d.delta.dy * point.y,
+                  ),
+                ),
+                onPanEnd: (_) => finish(),
+                onPanCancel: () => setState(() => active = null),
+                child: SizedBox.square(
+                  dimension: 32,
+                  child: Align(
+                    alignment: point,
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: HColors.notebookYellow,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: HColors.primary, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
   );
 }

@@ -1,3 +1,4 @@
+import 'live_pill.dart';
 import 'package:flutter/cupertino.dart'
     show
         CupertinoDatePicker,
@@ -190,13 +191,7 @@ class _CountdownState extends State<EventCountdown> {
     builder: (context, _) {
       final remaining = widget.at.difference(DateTime.now());
       if (remaining.isNegative) return const SizedBox.shrink();
-      String two(int n) => n.toString().padLeft(2, '0');
-      return Text(
-        '${remaining.inDays > 0 ? "${remaining.inDays}d " : ""}${two(remaining.inHours % 24)}:${two(remaining.inMinutes % 60)}:${two(remaining.inSeconds % 60)}',
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      );
+      return LivePill(seconds: remaining.inSeconds);
     },
   );
 }

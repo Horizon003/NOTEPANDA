@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'reminder_plan.dart';
 import 'engagement_reminders.dart';
 import 'dart:async';
@@ -56,6 +57,17 @@ class StudyNotificationScheduler {
       }
     } catch (error) {
       if (kDebugMode) debugPrint('Notification setup unavailable: $error');
+    }
+  }
+
+  static const _activity = MethodChannel('com.hyzen.pharmd/study');
+  Future<bool> activitySettings() async {
+    try {
+      return await _activity.invokeMethod<bool>('settings') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
     }
   }
 
@@ -290,6 +302,21 @@ class StudyNotificationScheduler {
         );
       }
       if (liveTimer && android != null && due.isAfter(now)) {
+        try {
+          if (await _activity.invokeMethod<bool>('countdown', {
+                'id': idFor('$key:95'),
+                'title': title,
+                'due': due.millisecondsSinceEpoch,
+                'route': route,
+              }) ==
+              true) {
+            return;
+          }
+        } on PlatformException {
+          /* Standard panel fallback. */
+        } on MissingPluginException {
+          /* Older native host. */
+        }
         await _plugin.show(
           idFor('$key:95'),
           'NotePanda',
