@@ -94,7 +94,12 @@ class StudyLayoutView extends StatelessWidget {
           borderRadius: HRadius.all(HRadius.md),
           border: candidates.isEmpty && !active
               ? Border.all(color: Theme.of(context).colorScheme.outlineVariant)
-              : Border.all(color: HColors.notebookYellow, width: 3),
+              : Border.all(
+                  color: _usesNotebook(block)
+                      ? HColors.ink
+                      : HColors.notebookYellow,
+                  width: 3,
+                ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -182,11 +187,13 @@ class StudyLayoutView extends StatelessWidget {
     return frame;
   }
 
+  bool _usesNotebook(StudyBlock b) =>
+      b.type == StudyType.card &&
+      (b.tone == StudyTone.surface || b.tone == StudyTone.yellow);
+
   Widget _tile(BuildContext context, StudyBlock b) {
     final t = Theme.of(context);
-    final grid =
-        b.type == StudyType.card &&
-        (b.tone == StudyTone.surface || b.tone == StudyTone.yellow);
+    final grid = _usesNotebook(b);
     final color = switch (b.tone) {
       StudyTone.mint => HColors.mint,
       StudyTone.lavender => HColors.lavender,
@@ -203,10 +210,10 @@ class StudyLayoutView extends StatelessWidget {
       children: [
         if (b.action != null || b.type == StudyType.announcement) ...[
           if (grid)
-            NotebookMark(b.action?.icon ?? Iconsax.notification_copy, size: 40)
+            NotebookMark(b.action?.icon ?? Iconsax.notification_copy, size: 34)
           else
             Icon(b.action?.icon ?? Iconsax.notification_copy, size: 26),
-          const SizedBox(height: HSpace.md),
+          SizedBox(height: grid ? HSpace.xs : HSpace.md),
         ],
         Text(
           b.title,
@@ -215,11 +222,7 @@ class StudyLayoutView extends StatelessWidget {
             StudyType.text => t.textTheme.bodyLarge,
             _ =>
               grid
-                  ? const TextStyle(
-                      color: HColors.ink,
-                      fontSize: HType.heading,
-                      fontWeight: FontWeight.w700,
-                    )
+                  ? t.textTheme.titleMedium?.copyWith(color: HColors.ink)
                   : t.textTheme.titleMedium,
           },
         ),
@@ -228,7 +231,7 @@ class StudyLayoutView extends StatelessWidget {
           Text(
             b.subtitle,
             style: grid
-                ? const TextStyle(color: HColors.ink)
+                ? t.textTheme.bodyMedium?.copyWith(color: HColors.ink)
                 : t.textTheme.bodyMedium,
           ),
         ],
