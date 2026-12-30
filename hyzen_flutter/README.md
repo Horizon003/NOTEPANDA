@@ -1,8 +1,10 @@
-# PHARM D WITH HYZEN
+# NotePanda for Android
 
-Flutter Android app, com.hyzen.pharmd, source version 1.4.2+10.
-Read docs/COMPACT_READER_1_4_2.md first for new changes and validation status.
-Use Flutter 3.35.4 / Dart 3.9.2 and JDK 17.
+The Android application ID remains `com.hyzen.pharmd`. See [pubspec.yaml](pubspec.yaml) for the version and the [project gallery](../README.md#inside-notepanda) for screen previews.
+
+Use Flutter 3.35.4, Dart 3.9.2 and JDK 17.
+
+## Documents and reading
 
 PDF Studio includes Create PDF / native document scanning, on-device Latin OCR,
 lossless page operations, editable PDF annotations, AES password and compression
@@ -10,13 +12,9 @@ exports, and a structured PDF/DOCX writer. Read docs/PDF_STUDIO_1_4_1.md for
 scope and physical-device requirements. Drive cloud setup remains pending;
 original online preview and public offline downloads now work as fallback routes.
 
-This update restores the owner's five-item floating reference dock with a nested
-Study menu, a compact PDF workspace and durable camera/gallery page drafts. It
-also improves compact layouts, removes duplicate downloads artwork, simplifies
-login errors, fixes mobile-number error recovery and confirms profile saves.
-Profile includes a swipeable promotion carousel driven by the existing catalog.
-PDF reader supports text search, previous/next match, page controls and zoom.
-The Studio top bar has Edit, bookmark and overflow tools.
+See the [compact reader notes](docs/COMPACT_READER_1_4_2.md) for earlier changes and validation details.
+
+## Drive and offline access
 
 Read **docs/DRIVE_PIPELINE_1_4.md** before testing live Drive files. The native
 Drive API/PDFium pipeline needs owner Google Cloud API/OAuth setup. The existing
@@ -38,13 +36,15 @@ The project retains all existing backend URLs and existing owner signing
 identity. Release signing secrets are excluded from this archive and restored
 only in the owner's private GitHub build. Do not replace the key.
 
-Build:
-    flutter pub get
-    dart format lib test
-    dart fix --apply
-    flutter analyze --no-pub
-    flutter test --no-pub
-    flutter build apk --release
+## Local checks
+
+```sh
+flutter pub get
+dart format --output=none lib test
+flutter analyze --no-pub
+flutter test --no-pub
+flutter run
+```
 
 Actual live Google speed comparison, signed-in backend acceptance and physical
 phone gesture testing require the owner's configured accounts/devices.
