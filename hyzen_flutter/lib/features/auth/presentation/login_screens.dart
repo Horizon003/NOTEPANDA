@@ -71,7 +71,7 @@ class AuthScaffold extends StatelessWidget {
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontFamily: 'Outfit',
-                                    fontSize: 34,
+                                    fontSize: HType.display,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -1,
                                   ),
@@ -139,7 +139,7 @@ class _PasswordFieldState extends State<PasswordField> {
       focusNode: widget.focusNode,
       obscureText: _obscure,
       style: const TextStyle(
-        fontSize: 16,
+        fontSize: HType.body,
         height: 1.4,
         fontWeight: FontWeight.w500,
       ),
@@ -327,7 +327,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         onFieldSubmitted: (_) =>
                                             _pwFocus.requestFocus(),
                                         style: const TextStyle(
-                                          fontSize: 16,
+                                          fontSize: HType.body,
                                           height: 1.4,
                                           fontWeight: FontWeight.w500,
                                         ),
@@ -612,7 +612,7 @@ class AccountChoiceScreen extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Outfit',
                       fontWeight: FontWeight.w700,
-                      fontSize: 38,
+                      fontSize: HType.display,
                       letterSpacing: -1,
                       height: 1.04,
                     ),
@@ -680,7 +680,7 @@ class AuthCanvas extends StatelessWidget {
             foregroundColor: t.colorScheme.onPrimaryFixed,
             textStyle: const TextStyle(
               fontFamily: 'Outfit',
-              fontSize: 18,
+              fontSize: HType.heading,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -693,7 +693,7 @@ class AuthCanvas extends StatelessWidget {
             side: BorderSide(color: ink),
             textStyle: const TextStyle(
               fontFamily: 'Outfit',
-              fontSize: 18,
+              fontSize: HType.heading,
               fontWeight: FontWeight.w500,
             ),
           ),

@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'workspace_picker.dart';
@@ -637,7 +638,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
             'Add your first page',
             style: TextStyle(
               color: OfficeColors.ink(context),
-              fontSize: 20,
+              fontSize: HType.heading,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -825,7 +826,7 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
             if (has && !_crop)
               Text(
                 'Page ${sel + 1} of $count',
-                style: const TextStyle(fontSize: 11),
+                style: const TextStyle(fontSize: HType.caption),
               ),
             if (has && !_crop)
               ScanThumbStrip(

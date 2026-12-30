@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -399,7 +400,7 @@ class ScanPill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
-                    fontSize: 13,
+                    fontSize: HType.body,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

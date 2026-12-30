@@ -39,7 +39,7 @@ class HomeStudyTracker extends ConsumerWidget {
                     child: Text(
                       'STUDY TIME',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: HType.caption,
                         letterSpacing: 1.1,
                         fontWeight: FontWeight.w600,
                       ),
@@ -52,7 +52,7 @@ class HomeStudyTracker extends ConsumerWidget {
               Text(
                 formatStudyTime(progress.todaySeconds),
                 style: const TextStyle(
-                  fontSize: 26,
+                  fontSize: HType.display,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -76,7 +76,7 @@ class HomeStudyTracker extends ConsumerWidget {
                     progress.pendingCount.toString() +
                     ' tasks',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: HType.caption,
                   color: dark ? Colors.white70 : Colors.black54,
                 ),
               ),
@@ -122,9 +122,15 @@ class StudyProgressScreen extends ConsumerWidget {
         leading: ControlIcon(icon, size: 28),
         title: Text(
           title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontSize: HType.body,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        subtitle: Text(summary, style: const TextStyle(fontSize: 12)),
+        subtitle: Text(
+          summary,
+          style: const TextStyle(fontSize: HType.caption),
+        ),
         children: [body],
       ),
     );
@@ -164,7 +170,7 @@ class StudyProgressScreen extends ConsumerWidget {
                             const Text(
                               'Focus timer',
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: HType.heading,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -174,7 +180,7 @@ class StudyProgressScreen extends ConsumerWidget {
                                   : p.awaitingClose
                                   ? 'File closed · ending session in 30 seconds'
                                   : 'Open a file to start studying',
-                              style: const TextStyle(fontSize: 12),
+                              style: const TextStyle(fontSize: HType.caption),
                             ),
                           ],
                         ),
@@ -186,7 +192,7 @@ class StudyProgressScreen extends ConsumerWidget {
                     formatStudyTime(p.todaySeconds),
                     key: const ValueKey('study-time'),
                     style: const TextStyle(
-                      fontSize: 29,
+                      fontSize: HType.display,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -195,7 +201,7 @@ class StudyProgressScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   const Text(
                     'Tracking starts after 10 seconds of reading. Close the file to pause. Your session ends after 30 seconds.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: HType.caption),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -268,7 +274,7 @@ class StudyProgressScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   const Text(
                     'Study streaks require 15 active minutes. Daily reward claims are tracked separately.',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: HType.caption),
                   ),
                   TextButton(
                     onPressed: () => context.push('/study-streak'),
@@ -296,7 +302,7 @@ class StudyProgressScreen extends ConsumerWidget {
                 children: [
                   const Text(
                     'Scheduled alerts appear in your phone’s notification panel when permission is enabled.',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: HType.caption),
                   ),
                   for (final task in [...p.tasks, ...p.reminders])
                     ListTile(

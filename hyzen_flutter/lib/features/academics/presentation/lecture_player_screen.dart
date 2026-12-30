@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/youtube.dart';
 import '../../../core/widgets/common.dart';
@@ -86,7 +87,7 @@ class _LecturePlayerScreenState extends State<LecturePlayerScreen> {
                     const SizedBox(height: 12),
                     const Text(
                       'Some creators restrict embedded playback. If the player says this video is unavailable, ask for an embeddable lecture link.',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: HType.caption),
                     ),
                   ],
                 );

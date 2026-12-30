@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'image_notice.dart';
@@ -273,7 +274,7 @@ class _NoticeCard extends StatelessWidget {
                     style: TextStyle(
                       color: accent,
                       fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                      fontSize: HType.caption,
                     ),
                   ),
                 Text(

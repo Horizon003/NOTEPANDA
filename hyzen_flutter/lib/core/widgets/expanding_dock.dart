@@ -152,7 +152,7 @@ class _DockState extends State<_ExpandingDock>
                     final scale = MediaQuery.textScalerOf(context);
                     final style = SoftPillBar._expandingLabelStyle(context)
                         .copyWith(
-                          fontSize: width < 310 ? 12 : 13,
+                          fontSize: HType.caption,
                           fontWeight: MediaQuery.boldTextOf(context)
                               ? FontWeight.bold
                               : FontWeight.w600,

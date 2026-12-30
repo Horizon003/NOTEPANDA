@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,7 +138,7 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
                                   'FEATURED',
                                   style: TextStyle(
                                     color: Colors.white70,
-                                    fontSize: 10,
+                                    fontSize: HType.caption,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 1.2,
                                   ),

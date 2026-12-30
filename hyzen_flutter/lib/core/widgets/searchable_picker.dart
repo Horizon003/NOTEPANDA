@@ -211,7 +211,7 @@ class ChoiceRow<T> extends StatelessWidget {
                 showCheckmark: false,
                 selectedColor: t.colorScheme.primaryFixed,
                 labelStyle: t.textTheme.labelLarge?.copyWith(
-                  fontSize: 14,
+                  fontSize: HType.body,
                   color: value == o.value
                       ? t.colorScheme.onPrimaryFixed
                       : t.colorScheme.onSurface,

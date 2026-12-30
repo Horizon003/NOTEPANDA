@@ -243,7 +243,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
       '${compact ? 'Files' : 'Workspace files'} (${rest.length})',
       style: TextStyle(
         color: OfficeColors.ink(context),
-        fontSize: 18,
+        fontSize: HType.heading,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -385,7 +385,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
                 'Opened with NotePanda',
                 style: TextStyle(
                   color: OfficeColors.ink(context),
-                  fontSize: 16,
+                  fontSize: HType.body,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -496,7 +496,7 @@ class _FileRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
-                    fontSize: 14,
+                    fontSize: HType.body,
                     fontWeight: FontWeight.w600,
                   ),
                 );
@@ -510,7 +510,7 @@ class _FileRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: OfficeColors.muted(context),
-                    fontSize: 12,
+                    fontSize: HType.caption,
                   ),
                 );
                 if (stacked) {
@@ -642,7 +642,7 @@ class _EmptyWorkspace extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: OfficeColors.ink(context),
-            fontSize: 20,
+            fontSize: HType.heading,
             fontWeight: FontWeight.w600,
           ),
         ),

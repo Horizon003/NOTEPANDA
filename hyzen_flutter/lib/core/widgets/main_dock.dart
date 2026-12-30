@@ -256,7 +256,7 @@ class _StudyRow extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: small ? 12 : 13,
+                fontSize: HType.caption,
                 fontWeight: FontWeight.w600,
               ),
             ),

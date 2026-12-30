@@ -1,3 +1,4 @@
+import '../theme/lumen.dart';
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 
@@ -98,7 +99,10 @@ class SlidingPills<T> extends StatelessWidget {
                 : Stack(
                     children: [
                       AnimatedPositionedDirectional(
-                        duration: HMotion.duration(context, HMotion.medium),
+                        duration: HMotion.duration(
+                          context,
+                          const Duration(milliseconds: 420),
+                        ),
                         curve: HMotion.curve,
                         start: widths
                             .take(options.indexOf(value))
@@ -106,11 +110,8 @@ class SlidingPills<T> extends StatelessWidget {
                         top: 0,
                         bottom: 0,
                         width: widths[options.indexOf(value)],
-                        child: const DecoratedBox(
-                          decoration: ShapeDecoration(
-                            color: HColors.notebookYellow,
-                            shape: StadiumBorder(),
-                          ),
+                        child: DecoratedBox(
+                          decoration: glassLayer(HColors.notebookYellow, 24),
                         ),
                       ),
                       Row(children: options.map(control).toList()),

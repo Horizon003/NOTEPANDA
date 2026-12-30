@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
-/// Vector marks for rewards.
+/// Milestone colours follow the bronze, gold, diamond, ruby, ultimate and mythic tiers.
 class RewardArt extends StatelessWidget {
   const RewardArt(
     this.index, {
@@ -19,17 +19,35 @@ class RewardArt extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          Center(
-            child: Icon(
-              index >= 10
-                  ? Iconsax.cup_copy
-                  : index == 3
-                  ? Iconsax.flash_copy
-                  : Iconsax.medal_star_copy,
-              size: size * .86,
-              color: Theme.of(context).colorScheme.primary,
+          if (index >= 10 && index < 16)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const [
+                  Color(0xFFD6955B),
+                  Color(0xFFFFDA53),
+                  Color(0xFF75DBF4),
+                  Color(0xFFFF7785),
+                  Color(0xFFC6A2FF),
+                  Color(0xFF57D4B4),
+                ][index - 10].withValues(alpha: .30),
+              ),
+              child: Image.asset(
+                'assets/mascot/trophy.webp',
+                width: size,
+                height: size,
+                cacheWidth: 384,
+                excludeFromSemantics: true,
+              ),
+            )
+          else
+            Center(
+              child: Icon(
+                index == 3 ? Iconsax.flash_copy : Iconsax.medal_star_copy,
+                size: size * .86,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
-          ),
           if (claimed)
             Positioned.fill(child: CustomPaint(painter: _ClaimSash())),
         ],

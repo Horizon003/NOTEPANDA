@@ -125,7 +125,7 @@ class HGlassButton extends StatelessWidget {
                           textScaler: TextScaler.noScaling,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 10,
+                            fontSize: HType.caption,
                             height: 1,
                             fontWeight: FontWeight.w600,
                           ),

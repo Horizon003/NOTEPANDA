@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/refinement_art.dart';
@@ -56,7 +57,7 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel> {
                             ? slide.raw['category'].toString()
                             : 'Announcement',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: HType.caption,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -64,7 +65,7 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel> {
                       Text(
                         slide.text,
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: HType.body,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

@@ -78,7 +78,7 @@ class AccountPage extends StatelessWidget {
                   child: Text(
                     title,
                     style: TextStyle(
-                      fontSize: close ? 23 : 28,
+                      fontSize: HType.display,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -.8,
                     ),
@@ -262,7 +262,7 @@ class SettingsRow extends StatelessWidget {
                           ? Theme.of(context).colorScheme.error
                           : Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w600,
-                      fontSize: 16,
+                      fontSize: HType.body,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -271,7 +271,7 @@ class SettingsRow extends StatelessWidget {
                       subtitle!,
                       style: TextStyle(
                         color: AccountStyle.secondaryOf(context),
-                        fontSize: 12,
+                        fontSize: HType.caption,
                         height: 1.5,
                       ),
                     ),
@@ -290,7 +290,7 @@ class SettingsRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AccountStyle.secondaryOf(context),
-                    fontSize: 15,
+                    fontSize: HType.body,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -384,7 +384,7 @@ class AccountProfileCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 19,
+                        fontSize: HType.heading,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -395,7 +395,7 @@ class AccountProfileCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AccountStyle.secondaryOf(context),
-                        fontSize: 13,
+                        fontSize: HType.body,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -426,7 +426,7 @@ class AccountSectionHeader extends StatelessWidget {
       title,
       style: TextStyle(
         color: AccountStyle.secondaryOf(context),
-        fontSize: 13,
+        fontSize: HType.body,
         fontWeight: FontWeight.w600,
       ),
     ),

@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +43,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             child: Text(
               name,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: HType.body,
                 fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.onSurface,
               ),
@@ -58,7 +59,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                 action,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.primary,
-                  fontSize: 12,
+                  fontSize: HType.caption,
                 ),
               ),
             );
@@ -145,11 +146,14 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
           children: [
             Text(
               'Study Goals',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: HType.heading,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             Text(
               'Set goals, track progress & stay consistent',
-              style: TextStyle(fontSize: 13, color: muted),
+              style: TextStyle(fontSize: HType.body, color: muted),
             ),
           ],
         ),
@@ -190,7 +194,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       Text(
                         'This Week’s Goal',
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: HType.body,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -198,7 +202,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       Text(
                         '${progress.weekSeconds ~/ 3600}h / ${progress.weeklyGoal ~/ 60}h',
                         style: TextStyle(
-                          fontSize: 24,
+                          fontSize: HType.display,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -272,14 +276,14 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                           Text(
                             '${goalMinutes ~/ 60}h ${(goalMinutes % 60).toString().padLeft(2, '0')}m',
                             style: TextStyle(
-                              fontSize: 23,
+                              fontSize: HType.display,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             'Study Target',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: HType.body,
                               color: Theme.of(
                                 context,
                               ).colorScheme.onSurfaceVariant,
@@ -299,14 +303,14 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                           Text(
                             '$done / $total',
                             style: TextStyle(
-                              fontSize: 23,
+                              fontSize: HType.display,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             'Tasks Done',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: HType.body,
                               color: Theme.of(
                                 context,
                               ).colorScheme.onSurfaceVariant,
@@ -335,7 +339,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                             '${((selectedPeriod == 1 ? weeklyPct : pct) * 100).round()}%',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                              fontSize: HType.body,
                             ),
                           ),
                         ],
@@ -349,7 +353,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                   child: Text(
                     '$actualMinutes minutes recorded',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: HType.body,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -410,7 +414,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                             '${task.category} · ${task.estimatedMinutes}m · ${task.priority}',
                           ].join('\n'),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: HType.body,
                             color: Theme.of(
                               context,
                             ).colorScheme.onSurfaceVariant,
@@ -490,7 +494,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                           title: Text(reminder.title),
                           subtitle: Text(
                             '${reminder.repeat} · ${reminder.due?.hour.toString().padLeft(2, '0') ?? '--'}:${reminder.due?.minute.toString().padLeft(2, '0') ?? '--'}',
-                            style: TextStyle(fontSize: 11),
+                            style: TextStyle(fontSize: HType.caption),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -561,7 +565,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                                   color: Theme.of(
                                     context,
                                   ).colorScheme.onSurfaceVariant,
-                                  fontSize: 12,
+                                  fontSize: HType.caption,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -588,7 +592,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                                   'Sat',
                                   'Sun',
                                 ][i],
-                                style: TextStyle(fontSize: 13),
+                                style: TextStyle(fontSize: HType.body),
                               ),
                             ],
                           ),
@@ -648,7 +652,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                       Text(
                         'Try ${suggested}m each day based on your recent week.',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: HType.body,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -764,14 +768,17 @@ class _LinkCard extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               title,
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: HType.body,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               value,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
+                fontSize: HType.caption,
               ),
             ),
           ],
@@ -792,12 +799,12 @@ class _Insight extends StatelessWidget {
       children: [
         Text(
           value,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: HType.body, fontWeight: FontWeight.w600),
         ),
         Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: HType.body,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),

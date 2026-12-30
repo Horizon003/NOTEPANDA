@@ -28,10 +28,10 @@ class StreakGrid extends CustomPainter {
     final line = Paint()
       ..color = HColors.ink.withValues(alpha: .075)
       ..strokeWidth = .8;
-    for (double x = 4; x < size.width; x += 14) {
+    for (double x = 4; x < size.width; x += HSpace.md) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
     }
-    for (double y = 4; y < size.height; y += 14) {
+    for (double y = 4; y < size.height; y += HSpace.md) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
     }
   }

@@ -1867,7 +1867,7 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
                         brandPalettes[selected]!.$1,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 20,
+                          fontSize: HType.heading,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

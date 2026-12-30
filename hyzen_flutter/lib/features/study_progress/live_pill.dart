@@ -87,7 +87,7 @@ class _LivePillState extends State<LivePill>
                     'NotePanda',
                     style: TextStyle(
                       fontFamily: 'Outfit',
-                      fontSize: 12,
+                      fontSize: HType.caption,
                       decoration: TextDecoration.none,
                       color: HColors.darkInk,
                       fontWeight: FontWeight.w600,
@@ -106,7 +106,7 @@ class _LivePillState extends State<LivePill>
                 style: const TextStyle(
                   fontFamily: 'Outfit',
                   fontWeight: FontWeight.w600,
-                  fontSize: 15,
+                  fontSize: HType.body,
                   decoration: TextDecoration.none,
                   color: HColors.notebookYellow,
                   fontFeatures: [FontFeature.tabularFigures()],

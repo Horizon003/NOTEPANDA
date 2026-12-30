@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import 'alert_picker.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
@@ -192,7 +193,7 @@ class _StudyFormState extends State<_StudyForm> {
                     ? 'New task & reminder'
                     : '$action $kind',
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: HType.heading,
                   fontWeight: FontWeight.w700,
                 ),
               ),

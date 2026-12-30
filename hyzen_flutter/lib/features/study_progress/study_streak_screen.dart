@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import '../../core/widgets/streak_art.dart';
 import '../../core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -46,21 +47,16 @@ class StudyStreakScreen extends ConsumerWidget {
               children: [
                 Transform.scale(
                   scale: v,
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      const CoachPose(
-                        4,
-                        size: 148,
-                        key: ValueKey('streak-celebration'),
-                      ),
-                      if (milestone != null)
-                        RewardArt(
+                  child: milestone == null
+                      ? const CoachPose(
+                          4,
+                          size: 148,
+                          key: ValueKey('streak-celebration'),
+                        )
+                      : RewardArt(
                           10 + rewardMilestones.indexOf(milestone),
-                          size: 48,
+                          size: 148,
                         ),
-                    ],
-                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -69,7 +65,7 @@ class StudyStreakScreen extends ConsumerWidget {
                       : '$milestone-day achievement',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: HType.heading,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -148,7 +144,7 @@ class StudyStreakScreen extends ConsumerWidget {
                             Text(
                               'A little every day.',
                               style: TextStyle(
-                                fontSize: 25,
+                                fontSize: HType.display,
                                 fontWeight: FontWeight.w700,
                                 height: 1.08,
                               ),
@@ -227,7 +223,7 @@ class StudyStreakScreen extends ConsumerWidget {
                     const Text(
                       'Your next 30 days',
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: HType.heading,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -239,7 +235,7 @@ class StudyStreakScreen extends ConsumerWidget {
                     const SizedBox(height: 4),
                     const Text(
                       '100 points a day. An extra 200 every full week.',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: HType.caption),
                     ),
                     const SizedBox(height: 16),
                     LayoutBuilder(
@@ -290,14 +286,14 @@ class StudyStreakScreen extends ConsumerWidget {
                     const Text(
                       'Achievements',
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: HType.heading,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Claim a badge and 50 extra points at each milestone.',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: HType.caption),
                     ),
                     const SizedBox(height: 12),
                     LayoutBuilder(
@@ -345,8 +341,8 @@ class StudyStreakScreen extends ConsumerWidget {
                                         Opacity(
                                           opacity: r.best >= rewardMilestones[i]
                                               ? 1
-                                              : .4,
-                                          child: RewardArt(10 + i, size: 56),
+                                              : .65,
+                                          child: RewardArt(10 + i, size: 80),
                                         ),
                                         Text(
                                           '${rewardMilestones[i]} days',
@@ -363,7 +359,9 @@ class StudyStreakScreen extends ConsumerWidget {
                                             'Ultimate',
                                             'Mythic',
                                           ][i],
-                                          style: const TextStyle(fontSize: 11),
+                                          style: const TextStyle(
+                                            fontSize: HType.caption,
+                                          ),
                                         ),
                                         Text(
                                           r.badges.contains(rewardMilestones[i])
@@ -371,7 +369,9 @@ class StudyStreakScreen extends ConsumerWidget {
                                               : r.best >= rewardMilestones[i]
                                               ? 'Claim +50'
                                               : 'Locked',
-                                          style: const TextStyle(fontSize: 10),
+                                          style: const TextStyle(
+                                            fontSize: HType.caption,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -393,7 +393,7 @@ class StudyStreakScreen extends ConsumerWidget {
                     const Text(
                       'Recent breaks',
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: HType.heading,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

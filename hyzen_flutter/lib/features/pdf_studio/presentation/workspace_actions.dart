@@ -269,7 +269,7 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
                 math.max(1.0, math.min(font, space / 2.6)) / 14,
               ),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 14,
+                fontSize: HType.body,
                 fontWeight: FontWeight.w600,
                 color: ink,
                 height: 1.2,

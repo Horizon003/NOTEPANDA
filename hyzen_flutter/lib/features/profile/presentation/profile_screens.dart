@@ -446,7 +446,7 @@ class AccountInfoScreen extends ConsumerWidget {
               style: TextStyle(
                 color: AccountStyle.linkOf(context),
                 fontWeight: FontWeight.w600,
-                fontSize: 15,
+                fontSize: HType.body,
               ),
             ),
           ),

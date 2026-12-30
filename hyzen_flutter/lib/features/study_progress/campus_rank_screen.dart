@@ -361,7 +361,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                           TextFormField(
                             initialValue: name,
                             maxLength: 40,
-                            style: const TextStyle(fontSize: 16),
+                            style: const TextStyle(fontSize: HType.body),
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
                               labelText: 'Display name',
@@ -399,7 +399,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                           const SizedBox(height: 8),
                           const Text(
                             'Your email, phone number and documents stay private.',
-                            style: TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: HType.caption),
                           ),
                           if (error != null)
                             Padding(
@@ -662,7 +662,7 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text(
                       'Offline · showing your last update',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: HType.caption),
                     ),
                   ),
                 if (board.entries.isEmpty && !board.canRetry)

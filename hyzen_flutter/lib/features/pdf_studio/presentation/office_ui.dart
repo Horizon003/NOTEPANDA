@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'dart:typed_data';
 import '../../../core/widgets/workspace_icons.dart';
@@ -103,7 +104,7 @@ class OfficeBrandHeader extends ConsumerWidget {
                     style: TextStyle(
                       color: OfficeColors.ink(context),
                       fontWeight: FontWeight.w600,
-                      fontSize: 16.5,
+                      fontSize: HType.heading,
                       letterSpacing: -.1,
                     ),
                   ),
@@ -166,7 +167,7 @@ ButtonStyle officePrimaryStyle() => FilledButton.styleFrom(
   shape: const StadiumBorder(),
   textStyle: const TextStyle(
     fontFamily: 'Outfit',
-    fontSize: 12,
+    fontSize: HType.caption,
     fontWeight: FontWeight.w600,
   ),
 );
@@ -182,7 +183,7 @@ ButtonStyle officeOutlineStyle(BuildContext context) =>
       ),
       textStyle: const TextStyle(
         fontFamily: 'Outfit',
-        fontSize: 12,
+        fontSize: HType.caption,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -473,7 +474,7 @@ class OfficeSheetItem extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: color,
-                  fontSize: 12,
+                  fontSize: HType.caption,
                   fontWeight: FontWeight.w400,
                 ),
               ),

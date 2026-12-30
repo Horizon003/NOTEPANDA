@@ -1,3 +1,5 @@
+import 'plan_icon.dart';
+import '../../../core/widgets/streak_art.dart';
 import '../../study_progress/achievement_badge.dart';
 import '../../auth/presentation/privacy_policy.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -133,7 +135,7 @@ class HomeScreen extends ConsumerWidget {
                         onPressed: () => context.go('/downloads'),
                         child: Text(
                           label,
-                          style: const TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: HType.caption),
                         ),
                       ),
                   ],
@@ -186,17 +188,17 @@ class _PlanCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final large = MediaQuery.textScalerOf(context).scale(22) > 22 * 1.3;
-    Widget planCard({required bool library, bool paired = false}) {
+    Widget planCard({required bool library}) {
       final title = library ? 'Study library' : 'Office workspace';
       final semantic = library ? 'Study Library' : 'Office Workspace';
       final route = library ? '/study' : '/pdf-studio';
-      final color = t.colorScheme.surface;
+      const color = HColors.notebookYellow;
       return HCard(
         color: color,
         radius: 24,
         shadow: false,
         semanticLabel: semantic,
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.zero,
         onTap: () => context.go(route),
         onLongPress: () => showCardPreview(
           context,
@@ -205,33 +207,52 @@ class _PlanCards extends StatelessWidget {
               ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
               : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
           asset: library ? 'action-notes' : 'action-scan',
-          color: color,
+          color: t.colorScheme.surface,
           onOpen: () => context.go(route),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: t.textTheme.headlineSmall?.copyWith(
-                fontSize: 17,
-                height: 1.18,
-                fontWeight: FontWeight.w700,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: CustomPaint(
+            painter: const StreakGrid(),
+            child: Padding(
+              padding: const EdgeInsets.all(HSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      PlanIcon(library: library),
+                      const Icon(
+                        Icons.north_east_rounded,
+                        color: HColors.ink,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: HSpace.xs),
+                  Text(
+                    title,
+                    style: t.textTheme.titleMedium?.copyWith(
+                      color: HColors.ink,
+                      height: 1.15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: HSpace.xs),
+                  Text(
+                    library
+                        ? 'Notes, MCQs & past papers'
+                        : 'Scan, edit & create PDFs',
+                    style: t.textTheme.bodyMedium?.copyWith(
+                      color: HColors.ink,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              library
-                  ? 'Notes, MCQs & past papers'
-                  : 'Scan, edit & create PDFs',
-              style: t.textTheme.bodySmall,
-            ),
-            if (paired) const Spacer(),
-            Align(
-              alignment: Alignment.centerRight,
-              child: HAssetIcon(library ? 'study-kit' : 'office-kit', size: 46),
-            ),
-          ],
+          ),
         ),
       );
     }
@@ -245,20 +266,20 @@ class _PlanCards extends StatelessWidget {
           children: [
             if (stack) ...[
               planCard(library: true),
-              const SizedBox(height: 12),
+              const SizedBox(height: HSpace.md),
               planCard(library: false),
             ] else
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: planCard(library: true, paired: true)),
-                    const SizedBox(width: 12),
-                    Expanded(child: planCard(library: false, paired: true)),
+                    Expanded(child: planCard(library: true)),
+                    const SizedBox(width: HSpace.md),
+                    Expanded(child: planCard(library: false)),
                   ],
                 ),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HSpace.md),
             const _HomeQuickActions(),
           ],
         );

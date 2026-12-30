@@ -148,6 +148,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                     ? 'Daily goal reached'
                                     : 'Daily study goal',
                                 style: theme.textTheme.titleMedium?.copyWith(
+                                  fontSize: large ? HType.body : HType.heading,
                                   color: ink,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -171,7 +172,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                   style: theme.textTheme.headlineMedium
                                       ?.copyWith(
                                         color: ink,
-                                        fontSize: 34,
+                                        fontSize: HType.display,
                                         height: 1.1,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -1,
@@ -191,7 +192,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 19),
+                        const SizedBox(height: HSpace.md),
                         TweenAnimationBuilder<double>(
                           duration: HMotion.duration(context, HMotion.slow),
                           curve: HMotion.curve,
@@ -213,7 +214,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: HSpace.xs),
         Material(
           color: HColors.notebookYellow,
           borderRadius: BorderRadius.circular(18),
@@ -242,6 +243,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                 ? 'Start a streak'
                                 : '${reward.streak}-day streak',
                             style: theme.textTheme.titleMedium?.copyWith(
+                              fontSize: large ? HType.body : HType.heading,
                               color: ink,
                               fontWeight: FontWeight.w700,
                             ),
@@ -307,7 +309,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: HSpace.xs),
         Row(
           children: [
             Expanded(
@@ -344,7 +346,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: HSpace.xs),
         StudyWeekRibbon(
           now: now,
           days: p.days,
@@ -353,7 +355,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
           claimed: reward.days.toSet(),
         ),
         if (next != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: HSpace.xs),
           Material(
             color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
@@ -513,7 +515,7 @@ class StudyWeekRibbon extends StatelessWidget {
                                     maxLines: 1,
                                     style: t.textTheme.labelSmall?.copyWith(
                                       color: ink,
-                                      fontSize: 10,
+                                      fontSize: HType.caption,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
@@ -523,7 +525,7 @@ class StudyWeekRibbon extends StatelessWidget {
                                       '${date.day}',
                                       style: t.textTheme.titleMedium?.copyWith(
                                         color: ink,
-                                        fontSize: 15,
+                                        fontSize: HType.body,
                                       ),
                                     ),
                                   ),

@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -187,7 +188,10 @@ class _ScanFilterSheetState extends State<ScanFilterSheet> {
               const Expanded(
                 child: Text(
                   'Filters',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: HType.heading,
+                  ),
                 ),
               ),
               IconButton(

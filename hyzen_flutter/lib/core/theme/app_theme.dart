@@ -1,3 +1,4 @@
+import 'lumen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'tokens.dart';
@@ -21,21 +22,21 @@ class AppTheme {
       height: height,
     );
     return TextTheme(
-      displayLarge: type(44, FontWeight.w700, height: 1.1),
-      displayMedium: type(36, FontWeight.w600, height: 1.15),
-      displaySmall: type(30, FontWeight.w600, height: 1.18),
-      headlineLarge: type(28, FontWeight.w600, height: 1.2),
-      headlineMedium: type(24, FontWeight.w700, height: 1.22),
-      headlineSmall: type(20, FontWeight.w600, height: 1.3),
-      titleLarge: type(19, FontWeight.w700),
-      titleMedium: type(16, FontWeight.w600),
-      titleSmall: type(14, FontWeight.w500),
-      bodyLarge: type(16, FontWeight.w500),
-      bodyMedium: type(14, FontWeight.w500, height: 1.5),
-      bodySmall: type(13, FontWeight.w500, color: muted),
-      labelLarge: type(14, FontWeight.w600),
-      labelMedium: type(13, FontWeight.w500, color: muted),
-      labelSmall: type(12, FontWeight.w500, color: muted),
+      displayLarge: type(HType.display, FontWeight.w700, height: 1.1),
+      displayMedium: type(HType.display, FontWeight.w600, height: 1.15),
+      displaySmall: type(HType.display, FontWeight.w600, height: 1.18),
+      headlineLarge: type(HType.display, FontWeight.w600, height: 1.2),
+      headlineMedium: type(HType.display, FontWeight.w700, height: 1.22),
+      headlineSmall: type(HType.heading, FontWeight.w600, height: 1.3),
+      titleLarge: type(HType.heading, FontWeight.w700),
+      titleMedium: type(HType.heading, FontWeight.w600),
+      titleSmall: type(HType.body, FontWeight.w500),
+      bodyLarge: type(HType.body, FontWeight.w500),
+      bodyMedium: type(HType.body, FontWeight.w500, height: 1.5),
+      bodySmall: type(HType.caption, FontWeight.w500, color: muted),
+      labelLarge: type(HType.body, FontWeight.w600),
+      labelMedium: type(HType.caption, FontWeight.w500, color: muted),
+      labelSmall: type(HType.caption, FontWeight.w500, color: muted),
     );
   }
 
@@ -134,6 +135,7 @@ class AppTheme {
       brightness: Brightness.light,
       colorScheme: scheme,
       fontFamily: fontFamily,
+      sliderTheme: lumenSlider(scheme),
       textTheme: text,
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: HColors.background,
@@ -162,7 +164,10 @@ class AppTheme {
         ),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: HSpace.md,
+          vertical: 4,
+        ),
         minLeadingWidth: 36,
         horizontalTitleGap: 12,
         minVerticalPadding: 8,
@@ -319,6 +324,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       fontFamily: fontFamily,
+      sliderTheme: lumenSlider(scheme),
       textTheme: text.copyWith(
         bodySmall: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),

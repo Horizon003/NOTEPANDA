@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import 'live_pill.dart';
 import 'package:flutter/cupertino.dart'
     show
@@ -85,7 +86,7 @@ Future<AlertSelection?> pickAlert(
                                 .titleLarge!
                                 .copyWith(
                                   color: scheme.onSurface,
-                                  fontSize: 21,
+                                  fontSize: HType.heading,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],

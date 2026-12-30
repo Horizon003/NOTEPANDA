@@ -1,3 +1,4 @@
+import '../theme/tokens.dart';
 import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
@@ -128,7 +129,7 @@ class HyzenBanner extends StatelessWidget {
                   title,
                   style: t.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: c.maxWidth < 350 ? 19 : 21,
+                    fontSize: HType.heading,
                     height: 1.15,
                   ),
                 ),
@@ -139,7 +140,7 @@ class HyzenBanner extends StatelessWidget {
                   overflow: art == "study-kit" ? TextOverflow.ellipsis : null,
                   style: t.textTheme.bodyMedium?.copyWith(
                     height: 1.4,
-                    fontSize: action != null ? 12 : 13,
+                    fontSize: HType.caption,
                   ),
                 ),
                 if (action != null) ...[

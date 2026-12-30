@@ -14,3 +14,7 @@ The dashboard uses two locally bundled NotePanda illustrations generated for thi
 - `notebook.png` is the yellow stationery background under the goal and progress text.
 
 The original logo and the Rive fallback pack remain separate. The dashboard poses follow the ambient motion preference and platform reduced motion.
+
+## Achievement artwork
+
+`trophy.webp` is an original AI-generated NotePanda illustration based on the app's existing coach poses. It is bundled locally for the achievement gallery, rank badges, profile and milestone celebrations. The book and folder marks in `plan_icon.dart` are original Flutter vector drawings. No third-party Lumen fonts, photos or scripts are bundled.

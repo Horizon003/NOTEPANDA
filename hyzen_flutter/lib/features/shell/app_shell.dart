@@ -293,7 +293,7 @@ class _Bar extends StatelessWidget implements PreferredSizeWidget {
                             overflow: TextOverflow.ellipsis,
                             style: t.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w600,
-                              fontSize: integrated ? 13 : 16,
+                              fontSize: HType.body,
                               letterSpacing: -.2,
                             ),
                           ),

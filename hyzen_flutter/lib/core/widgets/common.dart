@@ -218,7 +218,7 @@ class HTopBar extends StatelessWidget implements PreferredSizeWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.titleMedium,
+                      style: t.textTheme.titleMedium?.copyWith(height: 1.15),
                     ),
                     if (subtitle != null && subtitle!.isNotEmpty)
                       Text(
@@ -378,7 +378,7 @@ class SectionHeader extends StatelessWidget {
             child: Text(
               title,
               style: t.textTheme.titleLarge?.copyWith(
-                fontSize: 16,
+                fontSize: HType.body,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -.2,
               ),

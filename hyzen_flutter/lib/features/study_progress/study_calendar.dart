@@ -463,7 +463,7 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
                   child: Text(
                     '${selected.day}/${selected.month}/${selected.year}',
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: HType.heading,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
