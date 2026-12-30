@@ -58,6 +58,12 @@ android {
 
     buildTypes {
         release {
+            if (project.findProperty("target-platform") == "android-arm64") {
+                ndk.abiFilters.clear()
+                ndk.abiFilters.add("arm64-v8a")
+                isMinifyEnabled = true
+                isShrinkResources = true
+            }
             // Permanent owner-controlled signing; no debug fallback.
             signingConfig = signingConfigs.getByName("production")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

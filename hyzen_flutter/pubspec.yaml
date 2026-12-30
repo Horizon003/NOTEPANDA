@@ -98,8 +98,9 @@ flutter:
     - assets/auth/
     - assets/brand/
     - assets/illustrations/
-    - assets/mascot/
-    - assets/reference/
+    - assets/mascot/coach.png
+    - assets/mascot/notebook.png
+    - assets/mascot/trophy.webp
     - assets/editor/
     - assets/fonts/Poppins-OFL.txt
     - assets/fonts/Outfit-OFL.txt
