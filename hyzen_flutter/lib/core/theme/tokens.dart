@@ -11,7 +11,10 @@ class HColors {
   static const notebookYellow = Color(0xFFFFDA53);
   static const primary = Color(0xFF242421);
   static const primaryDeep = Color(0xFF20201E);
-  static const primarySoft = Color(0xFFFFE68A);
+  static const primarySoft = Color(0xFFFFF1B8);
+  static const deepYellow = Color(0xFFF5C928);
+  static const darkDivider = Color(0xFF343438);
+  static const darkSecondary = Color(0xFF2B2B2F);
   static const slate = Color(0xFF25252B);
   static const slateDeep = Color(0xFF17171C);
   static const teal = Color(0xFF66717B);
@@ -20,11 +23,11 @@ class HColors {
 
   // Ink
   static const ink = Color(0xFF20201E);
-  static const ink2 = Color(0xFF696963);
+  static const ink2 = Color(0xFF62625D);
   static const ink3 = Color(0xFF6B6B66);
 
   // Surfaces (light)
-  static const background = Color(0xFFFAF9F6);
+  static const background = Color(0xFFF8F8F6);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceAlt = Color(0xFFF5EEE5);
   static const outline = Color(0xFFEAE8E2);
@@ -42,17 +45,17 @@ class HColors {
   static const sage = Color(0xFFB8DFCD);
 
   // Status
-  static const success = Color(0xFF146442);
+  static const success = Color(0xFF18794E);
   static const warning = Color(0xFF815108);
-  static const error = Color(0xFFC0392B);
+  static const error = Color(0xFFBA3030);
   static const info = Color(0xFF64646F);
 
   // Dark
   static const darkBackground = Color(0xFF000000);
-  static const darkSurface = Color(0xFF242428);
-  static const darkSurfaceAlt = Color(0xFF303035);
-  static const darkInk = Color(0xFFF5F4EE);
-  static const darkInk2 = Color(0xFFC7C6C2);
+  static const darkSurface = Color(0xFF171719);
+  static const darkSurfaceAlt = Color(0xFF222225);
+  static const darkInk = Color(0xFFF4F4F2);
+  static const darkInk2 = Color(0xFFB5B5B9);
   static const darkPrimary = Color(0xFFFFDA53);
 
   /// Restrained module accents – used on small icon badges only.

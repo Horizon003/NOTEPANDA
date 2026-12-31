@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../../core/widgets/notebook.dart';
 import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -11,7 +12,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/media_upload.dart';
 import '../../../core/widgets/soft_pill_bar.dart';
 import '../../../core/widgets/panda_icon.dart';
-import '../../../core/widgets/coach_pose.dart';
 import '../../viewer/document_bytes.dart';
 import '../../viewer/document_flow.dart';
 import '../data/pdf_studio_repository.dart';
@@ -638,9 +638,9 @@ class _ScanPdfScreenState extends ConsumerState<ScanPdfScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CoachPose(0, size: 96),
+                SceneArt(PandaScene.scan, size: 96),
                 SizedBox(width: 12),
-                NotebookMark(Iconsax.scan_copy),
+                SpotArt(Spot.scan),
               ],
             ),
           ),

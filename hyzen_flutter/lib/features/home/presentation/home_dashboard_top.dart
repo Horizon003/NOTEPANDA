@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -8,7 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/theme/tokens.dart';
 import 'study_coach.dart';
-import '../../../core/widgets/streak_art.dart';
+
 import '../../study_progress/study_tracker.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../study_progress/study_calendar.dart';
@@ -27,7 +28,11 @@ PlannerEvent? nextAppointment(Iterable<PlannerEvent> events, DateTime now) {
 }
 
 class HomeDashboardTop extends ConsumerStatefulWidget {
-  const HomeDashboardTop({super.key});
+  const HomeDashboardTop({
+    super.key,
+    this.destinations = const SizedBox.shrink(),
+  });
+  final Widget destinations;
   @override
   ConsumerState<HomeDashboardTop> createState() => _HomeDashboardTopState();
 }
@@ -124,7 +129,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                       width: 860,
                     ),
                     fit: BoxFit.cover,
-                    opacity: .38,
+                    opacity: .22,
                   ),
                 ),
                 child: StudyCoach(
@@ -216,7 +221,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
         ),
         const SizedBox(height: HSpace.xs),
         Material(
-          color: HColors.notebookYellow,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -225,7 +230,6 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                 : const ValueKey('home-claim-streak'),
             onTap: () => context.push('/study-streak'),
             child: CustomPaint(
-              painter: const StreakGrid(),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -233,7 +237,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                 ),
                 child: Row(
                   children: [
-                    const StreakFlame(),
+                    const SpotArt(Spot.streak, size: 36),
                     const SizedBox(width: 8),
                     Expanded(
                       child: LayoutBuilder(
@@ -244,7 +248,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                 : '${reward.streak}-day streak',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontSize: large ? HType.body : HType.heading,
-                              color: ink,
+                              color: theme.colorScheme.onSurface,
                               fontWeight: FontWeight.w700,
                             ),
                           );
@@ -310,6 +314,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
           ),
         ),
         const SizedBox(height: HSpace.xs),
+        widget.destinations,
         Row(
           children: [
             Expanded(

@@ -806,10 +806,10 @@ void main() {
         final greeting = tester.widget<Text>(
           find.byKey(const ValueKey('home-greeting')),
         );
-        expect(greeting.data, 'Hello, Ali');
+        expect(greeting.data, 'Good evening, Ali');
         expect(find.text('Today 1 Jan'), findsNothing);
         expect(greeting.style!.color, isNot(HColors.mint));
-        expect(find.text('Hello, Ali'), findsOneWidget);
+        expect(find.text('Good evening, Ali'), findsOneWidget);
         final accountAction = tester.getSize(
           find.byTooltip('Profile & settings'),
         );
@@ -1865,7 +1865,7 @@ void main() {
     ]) {
       await open(tester, '/home');
       final button = find.byKey(ValueKey('home-action-${action.$1}'));
-      await tester.ensureVisible(button);
+      await Scrollable.ensureVisible(tester.element(button), alignment: .5);
       await tester.pumpAndSettle();
       final size = tester.getSize(button);
       expect(size.width, greaterThanOrEqualTo(48));

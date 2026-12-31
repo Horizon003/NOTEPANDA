@@ -1,4 +1,5 @@
-import '../../../core/widgets/notebook.dart';
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
+
 import '../../study_progress/achievement_badge.dart';
 import '../../study_progress/study_notifications.dart';
 import 'dart:math' as math;
@@ -204,7 +205,8 @@ class ProfileScreen extends ConsumerWidget {
                     width: (b.maxWidth - 10 * (count - 1)) / count,
                     child: HEntrance(
                       order: i + 1,
-                      child: Notebook(
+                      child: HCard(
+                        shadow: false,
                         radius: 20,
                         padding: const EdgeInsets.all(14),
                         onTap: () => context.push(m.$5),
@@ -213,14 +215,21 @@ class ProfileScreen extends ConsumerWidget {
                           children: [
                             Row(
                               children: [
-                                NotebookMark(m.$1, size: 32),
+                                SpotArt(
+                                  const [
+                                    Spot.medal,
+                                    Spot.streak,
+                                    Spot.progress,
+                                    Spot.mcqs,
+                                  ][i],
+                                  size: 32,
+                                ),
                                 const SizedBox(width: 7),
                                 Expanded(
                                   child: Text(
                                     m.$2,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
-                                      color: HColors.ink,
                                     ),
                                   ),
                                 ),
@@ -232,9 +241,7 @@ class ProfileScreen extends ConsumerWidget {
                               duration: HMotion.duration(context, HMotion.slow),
                               builder: (_, v, _) => Text(
                                 '$v${m.$4}',
-                                style: t.textTheme.headlineSmall?.copyWith(
-                                  color: HColors.ink,
-                                ),
+                                style: t.textTheme.headlineSmall?.copyWith(),
                               ),
                             ),
                           ],

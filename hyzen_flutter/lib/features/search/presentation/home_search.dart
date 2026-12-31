@@ -163,9 +163,10 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
               fillColor: Theme.of(context).brightness == Brightness.dark
                   ? Theme.of(context).colorScheme.surface
                   : const Color(0xF2FFFFFF),
-              prefixIcon: const Padding(
-                padding: EdgeInsets.all(12),
-                child: Icon(Iconsax.search_normal_1_copy, size: 21),
+              prefixIcon: IconButton(
+                tooltip: 'Search academic resources',
+                onPressed: () => context.go('/search', extra: true),
+                icon: const Icon(Iconsax.search_normal_1_copy, size: 21),
               ),
               suffixIcon: _controller.text.isEmpty
                   ? null

@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:flutter/services.dart';
 import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'dart:async';
@@ -80,14 +81,14 @@ class _CoachState extends State<StudyCoach> {
     final name = widget.name.trim().isEmpty ? '' : ', ${widget.name.trim()}';
     final pct = (widget.progress * 100).floor();
     final messages = [
-      if (hour < 5 || hour >= 21)
-        ('Still up$name?', 5)
-      else if (hour < 12)
-        ('Good morning$name!', 1)
-      else if (hour < 17)
-        ('Good afternoon$name!', 0)
+      if (pct >= 100)
+        ('Goal complete!', 4)
+      else if (pct > 0)
+        ('${100 - pct}% remaining', 3)
+      else if (hour < 5 || hour >= 21)
+        ('A little night study?', 5)
       else
-        ('Good evening$name!', 5),
+        ('Ready to learn?', hour < 12 ? 1 : 0),
       ('How are you$name?', 1),
       if (pct >= 100)
         ('Goal reached!', 4)
@@ -130,7 +131,26 @@ class _CoachState extends State<StudyCoach> {
                           angle: .12 * math.sin(v * math.pi * 3) * (1 - v),
                           child: child,
                         ),
-                        child: CoachPose(pose, size: size),
+                        child: page == 0
+                            ? CoachPose(pose, size: size)
+                            : SceneArt(
+                                [
+                                  PandaScene.wave,
+                                  pct >= 100
+                                      ? PandaScene.done
+                                      : PandaScene.encourage,
+                                  PandaScene.write,
+                                  PandaScene.present,
+                                  PandaScene.hold,
+                                  PandaScene.dusk,
+                                  PandaScene.search,
+                                  PandaScene.encourage,
+                                  PandaScene.organize,
+                                  PandaScene.headphones,
+                                  PandaScene.wave,
+                                ][(page - 1) % 11],
+                                size: size,
+                              ),
                       ),
               ),
             ),

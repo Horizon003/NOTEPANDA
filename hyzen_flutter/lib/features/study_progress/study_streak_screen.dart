@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../core/widgets/notebook.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/streak_art.dart';
@@ -49,8 +50,8 @@ class StudyStreakScreen extends ConsumerWidget {
                 Transform.scale(
                   scale: v,
                   child: milestone == null
-                      ? const CoachPose(
-                          4,
+                      ? const SceneArt(
+                          PandaScene.celebrate,
                           size: 148,
                           key: ValueKey('streak-celebration'),
                         )
@@ -176,7 +177,6 @@ class StudyStreakScreen extends ConsumerWidget {
                     child: _PandaBadge(
                       label: 'Day streak',
                       value: '${r.streak}',
-                      icon: Icons.local_fire_department_rounded,
                       pose: 0,
                     ),
                   ),
@@ -185,7 +185,6 @@ class StudyStreakScreen extends ConsumerWidget {
                     child: _PandaBadge(
                       label: 'My Points',
                       value: '${r.points}',
-                      icon: Iconsax.coin_1_copy,
                       pose: 4,
                     ),
                   ),
@@ -194,7 +193,6 @@ class StudyStreakScreen extends ConsumerWidget {
                     child: _PandaBadge(
                       label: 'My Rank',
                       value: rank == null ? '—' : '#${rank.rank}',
-                      icon: Iconsax.cup_copy,
                       pose: 3,
                       onTap: () => context.push('/campus-rank'),
                     ),
@@ -481,12 +479,12 @@ class _PandaBadge extends StatelessWidget {
   const _PandaBadge({
     required this.label,
     required this.value,
-    required this.icon,
+
     required this.pose,
     this.onTap,
   });
   final String label, value;
-  final IconData icon;
+
   final int pose;
   final VoidCallback? onTap;
 
@@ -513,60 +511,28 @@ class _PandaBadge extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
+                        SceneArt(switch (pose) {
+                          0 => PandaScene.flame,
+                          4 => PandaScene.points,
+                          _ => PandaScene.rank,
+                        }, size: d * .94),
                         Positioned(
-                          top: d * .04,
-                          child: CoachPose(pose, size: d * .84),
-                        ),
-                        Positioned(
-                          top: d * .59,
-                          child: Container(
-                            width: d * .77,
-                            height: d * .28,
-                            padding: EdgeInsets.symmetric(horizontal: d * .065),
-                            decoration: BoxDecoration(
-                              color: HColors.background,
-                              borderRadius: BorderRadius.circular(d * .085),
-                              border: Border.all(
+                          top: d * .65,
+                          left: d * .34,
+                          right: d * .235,
+                          height: d * .19,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              value,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
                                 color: HColors.ink,
-                                width: 1.5,
+                                fontSize: d * .19,
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(icon, size: d * .19, color: HColors.ink),
-                                Expanded(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      value,
-                                      style: TextStyle(
-                                        fontSize: d * .205,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
                         ),
-                        for (final side in [-1, 1])
-                          Align(
-                            alignment: Alignment(side * .84, .42),
-                            child: Transform.rotate(
-                              angle: side * .48,
-                              child: Container(
-                                width: d * .135,
-                                height: d * .18,
-                                decoration: BoxDecoration(
-                                  color: HColors.ink,
-                                  borderRadius: BorderRadius.circular(d),
-                                  border: Border.all(color: Colors.white24),
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),

@@ -1,4 +1,6 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../study_layout/layout.dart';
+import '../../../core/widgets/coach_pose.dart';
 import '../../study_layout/layout_store.dart';
 import '../../study_layout/layout_view.dart';
 import '../../../core/widgets/surfaces.dart';
@@ -111,7 +113,7 @@ class StudyHubScreen extends ConsumerWidget {
                     onTap: () => context.push('/study/special'),
                     child: Row(
                       children: [
-                        const NotebookMark(Iconsax.book_saved_copy),
+                        const CoachPose(3, size: 68),
                         const Gap(16),
                         Expanded(
                           child: Column(
@@ -263,7 +265,8 @@ class _StudyCard extends StatelessWidget {
   final String title, description, route;
   final IconData icon;
   @override
-  Widget build(BuildContext context) => Notebook(
+  Widget build(BuildContext context) => HCard(
+    shadow: false,
     padding: const EdgeInsets.all(16),
     onTap: () => context.push(route),
     child: Column(
@@ -272,15 +275,21 @@ class _StudyCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            NotebookMark(icon),
-            const Icon(Icons.north_east_rounded, size: 20),
+            SpotArt(switch (route) {
+              '/study/notes' => Spot.notes,
+              '/study/mcqs' => Spot.mcqs,
+              '/study/papers' => Spot.papers,
+              '/study/special' => Spot.special,
+              _ => Spot.presentation,
+            }, size: 52),
+            const Icon(Icons.arrow_forward_rounded, size: 20),
           ],
         ),
-        const Gap(24),
+        const Gap(16),
         Text(
           title,
           style: const TextStyle(
-            fontSize: HType.heading,
+            fontSize: 16,
             fontWeight: FontWeight.w700,
             height: 1.16,
           ),

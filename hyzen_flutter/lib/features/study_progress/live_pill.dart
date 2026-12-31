@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:ui' show DisplayFeatureType;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -25,6 +26,21 @@ bool supportsReadingPill(MediaQueryData media) {
       (r.center.dx - media.size.width / 2).abs() <= 6;
 }
 
+final _promotion = FutureProvider.autoDispose<bool>((ref) async {
+  final listener = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(listener.dispose);
+  try {
+    return await const MethodChannel(
+          'com.hyzen.pharmd/study',
+        ).invokeMethod<bool>('promotionAvailable') ==
+        true;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+});
+
 class ReadingActivity extends ConsumerWidget {
   const ReadingActivity({super.key});
   @override
@@ -36,7 +52,9 @@ class ReadingActivity extends ConsumerWidget {
     final seconds = ref.watch(
       studyTrackerProvider.select((s) => s.liveSeconds),
     );
-    if (seconds == null || MediaQuery.sizeOf(context).height < 440) {
+    if (seconds == null ||
+        ref.watch(_promotion).valueOrNull != true ||
+        MediaQuery.sizeOf(context).height < 440) {
       return const SizedBox.shrink();
     }
     return SafeArea(

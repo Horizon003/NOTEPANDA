@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../../core/widgets/notebook.dart';
 import '../../../core/widgets/streak_art.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -446,7 +447,22 @@ class _PanelContents extends StatelessWidget {
                   leading: Notebook(
                     radius: 14,
                     padding: const EdgeInsets.all(8),
-                    child: Icon(action.symbol, color: HColors.ink, size: 22),
+                    child: switch (action) {
+                      WorkspaceAction.word => const SpotArt(
+                        Spot.document,
+                        size: 32,
+                      ),
+                      WorkspaceAction.slides => const SpotArt(
+                        Spot.presentation,
+                        size: 32,
+                      ),
+                      WorkspaceAction.open => const SpotArt(
+                        Spot.folder,
+                        size: 32,
+                      ),
+                      WorkspaceAction.ocr => const SpotArt(Spot.scan, size: 32),
+                      _ => Icon(action.symbol, color: HColors.ink, size: 22),
+                    },
                   ),
                   title: Text(action.label, style: theme.textTheme.titleMedium),
                   trailing: files

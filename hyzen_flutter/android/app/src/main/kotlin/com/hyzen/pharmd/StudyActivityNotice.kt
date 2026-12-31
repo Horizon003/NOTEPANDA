@@ -33,6 +33,9 @@ internal class StudyActivityNotice(private val activity: Activity) {
 
     fun hide() = manager.cancel(id)
 
+    fun promotionAvailable(): Boolean = Build.VERSION.SDK_INT >= 36 &&
+        runCatching { manager.areNotificationsEnabled() && manager.canPostPromotedNotifications() }.getOrDefault(false)
+
     fun settings(): Boolean {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
@@ -91,7 +94,7 @@ internal class StudyActivityNotice(private val activity: Activity) {
         // AndroidX uses this extra for promotion. SDK 36's platform Builder
         // does not expose the corresponding compat setter.
         return try {
-            if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
+            if (promotionAvailable()) {
                 notice.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
             }
             manager.notify(key, notice.build())

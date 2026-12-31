@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../core/widgets/notebook.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -188,8 +189,7 @@ class StudyLayoutView extends StatelessWidget {
   }
 
   bool _usesNotebook(StudyBlock b) =>
-      b.type == StudyType.card &&
-      (b.tone == StudyTone.surface || b.tone == StudyTone.yellow);
+      b.type == StudyType.card && b.tone == StudyTone.yellow;
 
   Widget _tile(BuildContext context, StudyBlock b) {
     final t = Theme.of(context);
@@ -209,11 +209,17 @@ class StudyLayoutView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (b.action != null || b.type == StudyType.announcement) ...[
-          if (grid)
-            NotebookMark(b.action?.icon ?? Iconsax.notification_copy, size: 34)
-          else
-            Icon(b.action?.icon ?? Iconsax.notification_copy, size: 26),
-          SizedBox(height: grid ? HSpace.xs : HSpace.md),
+          SpotArt(switch (b.action) {
+            StudyAction.notes => Spot.notes,
+            StudyAction.special => Spot.special,
+            StudyAction.papers => Spot.papers,
+            StudyAction.mcqs => Spot.mcqs,
+            StudyAction.downloads => Spot.downloads,
+            StudyAction.search => Spot.search,
+            StudyAction.lectures => Spot.presentation,
+            null => Spot.bell,
+          }, size: 40),
+          const SizedBox(height: 8),
         ],
         Text(
           b.title,

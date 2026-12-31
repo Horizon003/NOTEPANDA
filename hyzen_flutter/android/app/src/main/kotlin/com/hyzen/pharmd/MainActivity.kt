@@ -51,6 +51,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "show" -> study.show((call.arguments as? Number)?.toLong() ?: 0)
                     "hide" -> study.hide()
+                    "promotionAvailable" -> return@setMethodCallHandler result.success(study.promotionAvailable())
                     "settings" -> return@setMethodCallHandler result.success(study.settings())
                     "countdown" -> return@setMethodCallHandler result.success(study.countdown(
                         call.argument<Int>("id") ?: 0, call.argument<String>("title") ?: "NotePanda",

@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 // ignore_for_file: prefer_interpolation_to_compose_strings
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
@@ -98,14 +99,16 @@ class StudyProgressScreen extends ConsumerWidget {
     Widget bar(int seconds, int minutes) => LinearProgressIndicator(
       value: (seconds / (minutes * 60)).clamp(0.0, 1.0),
       minHeight: 7,
-      color: HColors.ink,
-      backgroundColor: Colors.black12,
+      color: Theme.of(context).colorScheme.primary,
+      backgroundColor: Theme.of(context).colorScheme.outlineVariant,
       borderRadius: BorderRadius.circular(4),
     );
     Widget section(String title, String summary, IconData icon, Widget body) =>
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Notebook(
+          child: HCard(
+            shadow: false,
+            padding: EdgeInsets.zero,
             child: ExpansionTile(
               key: PageStorageKey(title),
               shape: const Border(),
@@ -115,7 +118,14 @@ class StudyProgressScreen extends ConsumerWidget {
                 vertical: 2,
               ),
               childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              leading: NotebookMark(icon, size: 40),
+              leading: SpotArt(
+                icon == Iconsax.flag_copy
+                    ? Spot.medal
+                    : title.startsWith("Study")
+                    ? Spot.progress
+                    : Spot.calendar,
+                size: 40,
+              ),
               title: Text(
                 title,
                 style: const TextStyle(
@@ -206,10 +216,12 @@ class StudyProgressScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Notebook(
+            HCard(
+              shadow: false,
+              padding: EdgeInsets.zero,
               child: ListTile(
                 onTap: () => context.push('/campus-rank'),
-                leading: const NotebookMark(Iconsax.cup_copy, size: 40),
+                leading: const SpotArt(Spot.rank, size: 40),
                 title: const Text(
                   'Professional Rank',
                   style: TextStyle(fontWeight: FontWeight.w700),
