@@ -244,7 +244,7 @@ class _ReviewAppState extends ConsumerState<_ReviewApp> {
                   'UI PREVIEW · SAMPLE DATA',
                   style: TextStyle(
                     color: Colors.white,
-                    fontFamily: 'Outfit',
+                    fontFamily: 'Manrope',
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),

@@ -19,7 +19,11 @@ void main() {
     );
     expect(AppTheme.dark(Colors.blue).colorScheme, AppTheme.dark().colorScheme);
     expect(AppTheme.dark().brightness, Brightness.dark);
-    expect(AppTheme.light().textTheme.bodyMedium?.fontFamily, 'Outfit');
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Manrope');
+      expect(theme.textTheme.titleLarge?.fontFamily, 'Unbounded');
+      expect(theme.textTheme.headlineMedium?.fontFamily, 'Unbounded');
+    }
     for (final theme in [AppTheme.light(), AppTheme.dark()]) {
       final scheme = theme.colorScheme;
       for (final surface in [

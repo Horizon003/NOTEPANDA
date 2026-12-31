@@ -7,7 +7,8 @@ import 'page_transitions.dart';
 /// The original light palette and the companion dark document surfaces.
 class AppTheme {
   AppTheme._();
-  static const fontFamily = 'Outfit';
+  static const fontFamily = 'Manrope';
+  static const displayFamily = 'Unbounded';
   static TextTheme _text(Color ink, Color muted) {
     TextStyle type(
       double size,
@@ -15,9 +16,10 @@ class AppTheme {
       Color? color,
       double height = 1.4,
     }) => TextStyle(
-      fontFamily: fontFamily,
+      fontFamily: size >= 20 ? displayFamily : fontFamily,
+      fontFamilyFallback: size >= 20 ? const [fontFamily] : null,
       fontSize: size,
-      fontWeight: weight,
+      fontWeight: size >= 20 ? FontWeight.w700 : weight,
       color: color ?? ink,
       height: height,
     );

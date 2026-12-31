@@ -262,6 +262,10 @@ class _HomeQuickActions extends ConsumerWidget {
     final t = Theme.of(context);
     return LayoutBuilder(
       builder: (context, box) {
+        final compact =
+            MediaQuery.sizeOf(context).height -
+                MediaQuery.viewPaddingOf(context).vertical <
+            810;
         final n =
             box.maxWidth < 280 ||
                 MediaQuery.textScalerOf(context).scale(14) > 17
@@ -274,7 +278,7 @@ class _HomeQuickActions extends ConsumerWidget {
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               children: [
                 for (final a in items)
                   SizedBox(
@@ -315,14 +319,14 @@ class _HomeQuickActions extends ConsumerWidget {
                               ? context.go(a.$4)
                               : context.push(a.$4),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 4,
+                            padding: EdgeInsets.symmetric(
+                              vertical: compact ? 6 : 9,
                               horizontal: 3,
                             ),
                             child: Column(
                               children: [
-                                SpotArt(a.$5, size: 28),
-                                const SizedBox(height: 1),
+                                SpotArt(a.$5, size: compact ? 36 : 42),
+                                const SizedBox(height: 5),
                                 Text(
                                   a.$3,
                                   textAlign: TextAlign.center,
@@ -375,181 +379,220 @@ class _StudyStats extends ConsumerWidget {
       ),
     ];
     final theme = Theme.of(context);
-    final motion = ref.watch(boolPrefProvider('pref_ambient_motion'));
-    return LayoutBuilder(
-      builder: (context, c) {
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final size = math.min(66.0, c.maxWidth / 3 - 8);
-        final enlarged = scale > 1.15;
-        final columns = scale > 1.6 ? 1 : 3;
-        final claim = !reward.claimedToday;
-        Widget metric(int i) {
-          final e = entries[i];
-          final prompt = claim && i == 0;
-          final value = Text(
-            e.$1,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+    final claim = !reward.claimedToday;
+    final animate = ref.watch(boolPrefProvider('pref_ambient_motion'));
+    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+    Widget metric(int i) {
+      final item = entries[i];
+      final pending = i == 0 && claim;
+      final art = SizedBox.square(
+        dimension: 48,
+        child: CustomPaint(
+          painter: _MetricMark(i, pending),
+          child: pending
+              ? Align(
+                  alignment: const Alignment(0, .66),
+                  child: SizedBox(
+                    width: 35,
+                    height: 14,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Claim',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: HColors.ink,
+                          fontWeight: FontWeight.w800,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+        ),
+      );
+      final mark = pending && animate
+          ? Rhythm(
+              effect: (phase, child) {
+                final pulse = math.sin(math.pi * phase);
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: HColors.notebookYellow.withValues(
+                          alpha: .48 * pulse,
+                        ),
+                        blurRadius: 10 * pulse,
+                        spreadRadius: 4 * pulse,
+                      ),
+                    ],
+                  ),
+                  child: child,
+                );
+              },
+              child: art,
+            )
+          : art;
+      final labels = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            item.$1,
             textAlign: TextAlign.center,
-          );
-          final face = Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: theme.colorScheme.surface,
-              border: Border.all(
-                color: prompt
-                    ? HColors.notebookYellow
-                    : theme.colorScheme.outlineVariant,
-                width: prompt ? 2 : 1,
-              ),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              height: 1.25,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SpotArt(
-                  [Spot.streak, Spot.progress, Spot.rank][i],
-                  size: enlarged ? 40 : size * .42,
-                ),
-                if (!enlarged)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: value),
+          ),
+          Text(
+            item.$2,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.25),
+          ),
+        ],
+      );
+      return Semantics(
+        button: true,
+        child: InkWell(
+          key: ValueKey(pending ? 'home-claim-streak' : item.$4),
+          onTap: () => context.push(item.$3),
+          borderRadius: BorderRadius.circular(18),
+          child: large
+              ? Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    children: [
+                      mark,
+                      const SizedBox(width: 8),
+                      Expanded(child: labels),
+                    ],
                   ),
-              ],
-            ),
-          );
-          Widget content(double phase, Widget child) {
-            final wave = math.sin(math.pi * phase);
-            return Column(
-              children: [
-                if ((claim && columns == 3) || prompt)
-                  SizedBox(
-                    height: enlarged ? 40 : 31,
-                    child: prompt
-                        ? Opacity(
-                            alwaysIncludeSemantics: true,
-                            opacity: (1 - 1.4 * wave).clamp(0.0, 1.0),
-                            child: Transform.translate(
-                              offset: Offset(0, -3 * wave),
-                              child: Column(
-                                children: [
-                                  Flexible(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: HColors.notebookYellow,
-                                        borderRadius: BorderRadius.circular(32),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 2,
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'Claim streak',
-                                          style: theme.textTheme.labelMedium
-                                              ?.copyWith(
-                                                color: HColors.ink,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  const CircleAvatar(
-                                    radius: 3,
-                                    backgroundColor: HColors.notebookYellow,
-                                  ),
-                                  const SizedBox(height: 1),
-                                  const CircleAvatar(
-                                    radius: 1.5,
-                                    backgroundColor: HColors.notebookYellow,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                if (prompt)
-                  CustomPaint(painter: _RewardWave(phase), child: child)
-                else
-                  child,
-                if (enlarged) value,
-                const SizedBox(height: 3),
-                Text(
-                  e.$2,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            );
-          }
+                )
+              : Column(children: [mark, const SizedBox(height: 3), labels]),
+        ),
+      );
+    }
 
-          return SizedBox(
-            width: c.maxWidth / columns,
-            child: Semantics(
-              button: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                key: ValueKey(prompt ? 'home-claim-streak' : e.$4),
-                onTap: () => context.push(e.$3),
-                child: prompt && motion
-                    ? Rhythm(effect: content, child: face)
-                    : content(0, face),
-              ),
-            ),
+    return large
+        ? Column(children: [for (var i = 0; i < entries.length; i++) metric(i)])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < entries.length; i++)
+                Expanded(child: metric(i)),
+            ],
           );
-        }
-
-        return Wrap(
-          runSpacing: 8,
-          children: [for (int i = 0; i < entries.length; i++) metric(i)],
-        );
-      },
-    );
   }
 }
 
-class _RewardWave extends CustomPainter {
-  const _RewardWave(this.phase);
-  final double phase;
+/// Full-disc marks drawn on a 48-unit grid. Values remain accessible text.
+class _MetricMark extends CustomPainter {
+  const _MetricMark(this.index, this.pending);
+  final int index;
+  final bool pending;
   @override
   void paint(Canvas canvas, Size size) {
-    if (phase == 0 || phase == 1) return;
-    final center = size.center(Offset.zero);
-    final path = Path();
-    for (int i = 0; i <= 96; i++) {
-      final angle = i * math.pi / 48;
-      final radius =
-          size.width / 2 +
-          2 +
-          math.sin(phase * math.pi) *
-              (2 + 2 * math.sin(6 * angle - phase * 2 * math.pi));
-      final point = center + Offset.fromDirection(angle, radius);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
+    const center = Offset(24, 24);
+    final fill = Paint();
+    final pen = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    void disc(double r, Color c) =>
+        canvas.drawCircle(center, r, fill..color = c);
+    if (index == 0) {
+      disc(24, pending ? HColors.notebookYellow : HColors.primarySoft);
+      canvas.save();
+      if (!pending) {
+        canvas.translate(-9, 0);
+        canvas.scale(1.38);
       }
+      final fire = Path()
+        ..moveTo(24, 4)
+        ..cubicTo(24, 12, 12, 15, 15, 24)
+        ..cubicTo(18, 34, 34, 30, 33, 20)
+        ..quadraticBezierTo(33, 15, 30, 13)
+        ..quadraticBezierTo(30, 17, 27, 17)
+        ..quadraticBezierTo(30, 10, 24, 4)
+        ..close();
+      canvas.drawPath(fire, fill..color = HColors.ink);
+      canvas.drawPath(
+        Path()
+          ..moveTo(24, 17)
+          ..cubicTo(25, 21, 30, 24, 24, 28)
+          ..cubicTo(17, 26, 23, 20, 24, 17),
+        fill..color = HColors.notebookYellow,
+      );
+      canvas.restore();
+    } else if (index == 1) {
+      disc(24, HColors.primary);
+      final ring = Rect.fromCircle(center: center, radius: 20.5);
+      canvas.drawArc(
+        ring,
+        -math.pi / 2,
+        math.pi * 1.48,
+        false,
+        pen
+          ..color = HColors.notebookYellow
+          ..strokeWidth = 3,
+      );
+      for (int i = 0; i < 12; i++) {
+        final a = i * math.pi / 6;
+        canvas.drawLine(
+          center + Offset.fromDirection(a, 14),
+          center + Offset.fromDirection(a, 16),
+          pen
+            ..color = HColors.background
+            ..strokeWidth = 1.6,
+        );
+      }
+      canvas.drawPath(
+        Path()
+          ..moveTo(24, 12)
+          ..lineTo(24, 24)
+          ..lineTo(32, 28),
+        pen..strokeWidth = 2.8,
+      );
+      disc(2.6, HColors.notebookYellow);
+    } else {
+      disc(24, HColors.deepYellow);
+      disc(21, HColors.notebookYellow);
+      canvas.drawCircle(
+        center,
+        18.5,
+        pen
+          ..color = HColors.warning
+          ..strokeWidth = 1.2,
+      );
+      final star = Path();
+      for (int i = 0; i < 10; i++) {
+        final p =
+            center +
+            Offset.fromDirection(
+              -math.pi / 2 + i * math.pi / 5,
+              i.isEven ? 14 : 7.5,
+            );
+        if (i == 0) {
+          star.moveTo(p.dx, p.dy);
+        } else {
+          star.lineTo(p.dx, p.dy);
+        }
+      }
+      canvas.drawPath(star..close(), fill..color = HColors.ink);
+      canvas.drawPath(
+        star,
+        pen
+          ..color = HColors.ink
+          ..strokeWidth = 1.8,
+      );
     }
-    canvas.drawPath(
-      path..close(),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..color = HColors.notebookYellow.withValues(
-          alpha: math.sin(phase * math.pi),
-        ),
-    );
   }
 
   @override
-  bool shouldRepaint(_RewardWave old) => old.phase != phase;
+  bool shouldRepaint(_MetricMark old) =>
+      old.index != index || old.pending != pending;
 }
 
 class LegalScreen extends StatelessWidget {

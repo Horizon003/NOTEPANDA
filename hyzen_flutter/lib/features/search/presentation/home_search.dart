@@ -132,7 +132,7 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
       children: [
         AnimatedContainer(
           duration: HMotion.duration(context, HMotion.medium),
-          padding: const EdgeInsets.all(1.5),
+          padding: const EdgeInsets.all(1),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             color: _focus.hasFocus
@@ -152,10 +152,16 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
             onSubmitted: (value) => context.push(
               '/search?q=${Uri.encodeQueryComponent(value)}&scope=${_scope.name}',
             ),
-            style: Theme.of(context).textTheme.bodyLarge,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontSize: 14),
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(vertical: 7),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 48,
+                minHeight: 42,
+              ),
               hintText:
                   MediaQuery.textScalerOf(context).scale(250) >
                       MediaQuery.sizeOf(context).width - 80
@@ -166,6 +172,7 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
                   ? Theme.of(context).colorScheme.surface
                   : const Color(0xF2FFFFFF),
               prefixIcon: IconButton(
+                visualDensity: const VisualDensity(vertical: -2),
                 tooltip: 'Search academic resources',
                 onPressed: () => context.go('/search', extra: true),
                 icon: const Icon(Iconsax.search_normal_1_copy, size: 21),

@@ -70,7 +70,7 @@ class AuthScaffold extends StatelessWidget {
                                   title,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                    fontFamily: 'Outfit',
+                                    fontFamily: 'Unbounded',
                                     fontSize: HType.display,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -1,
@@ -290,7 +290,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             key: const ValueKey('login-panda-hero'),
                             textAlign: TextAlign.center,
                             style: t.textTheme.displaySmall?.copyWith(
-                              fontFamily: 'Outfit',
+                              fontFamily: 'Unbounded',
                               letterSpacing: -1,
                               fontWeight: FontWeight.w700,
                             ),
@@ -610,7 +610,7 @@ class AccountChoiceScreen extends StatelessWidget {
                     'Welcome to\nNotePanda',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'Unbounded',
                       fontWeight: FontWeight.w700,
                       fontSize: HType.display,
                       letterSpacing: -1,
@@ -679,7 +679,7 @@ class AuthCanvas extends StatelessWidget {
             backgroundColor: t.colorScheme.primaryFixed,
             foregroundColor: t.colorScheme.onPrimaryFixed,
             textStyle: const TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'Manrope',
               fontSize: HType.heading,
               fontWeight: FontWeight.w500,
             ),
@@ -692,7 +692,7 @@ class AuthCanvas extends StatelessWidget {
             foregroundColor: ink,
             side: BorderSide(color: ink),
             textStyle: const TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'Manrope',
               fontSize: HType.heading,
               fontWeight: FontWeight.w500,
             ),

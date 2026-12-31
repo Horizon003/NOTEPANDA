@@ -62,11 +62,14 @@ void main() {
   late Directory folder;
   late List<String> scans;
   setUpAll(() async {
-    final fonts = FontLoader('Outfit');
+    final fonts = FontLoader('Manrope');
     for (final weight in [400, 500, 600, 700]) {
-      fonts.addFont(rootBundle.load('assets/fonts/Outfit-$weight.ttf'));
+      fonts.addFont(rootBundle.load('assets/fonts/Manrope-$weight.ttf'));
     }
     await fonts.load();
+    final headings = FontLoader('Unbounded')
+      ..addFont(rootBundle.load('assets/fonts/Unbounded-700.ttf'));
+    await headings.load();
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();

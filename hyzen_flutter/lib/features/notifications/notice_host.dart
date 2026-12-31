@@ -213,7 +213,7 @@ class _NoticeCard extends StatelessWidget {
     final font = switch (n.raw['font']) {
       'serif' => 'serif',
       'system' => null,
-      _ => 'Outfit',
+      _ => 'Manrope',
     };
     return Dialog(
       backgroundColor: card,

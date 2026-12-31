@@ -27,7 +27,7 @@ class SplashScreen extends StatelessWidget {
               Text(
                 'NotePanda',
                 style: TextStyle(
-                  fontFamily: 'Outfit',
+                  fontFamily: 'Unbounded',
                   fontSize: 38,
                   fontWeight: FontWeight.w700,
                   color: Colors.black,
@@ -163,7 +163,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           child: const Text(
             'Read privacy policy',
             style: TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'Manrope',
               decoration: TextDecoration.underline,
               decorationColor: Colors.black,
               fontWeight: FontWeight.w400,
@@ -206,7 +206,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: DefaultTextStyle(
               style: TextStyle(
                 color: Colors.black,
-                fontFamily: 'Outfit',
+                fontFamily: 'Unbounded',
                 fontSize: width * (i < 2 ? 0.051 : .046),
                 height: 1.24,
                 fontWeight: FontWeight.w400,
@@ -221,7 +221,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.black,
-                fontFamily: 'Outfit',
+                fontFamily: 'Manrope',
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
               ),
@@ -326,7 +326,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               titles[i],
                               style: TextStyle(
                                 color: Colors.black,
-                                fontFamily: 'Outfit',
+                                fontFamily: 'Unbounded',
                                 fontWeight: FontWeight.w600,
                                 height: 1.04,
                                 letterSpacing: -.9,

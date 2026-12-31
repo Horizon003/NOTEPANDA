@@ -166,7 +166,7 @@ class OfficeBrandHeader extends ConsumerWidget {
 ButtonStyle officePrimaryStyle() => FilledButton.styleFrom(
   shape: const StadiumBorder(),
   textStyle: const TextStyle(
-    fontFamily: 'Outfit',
+    fontFamily: 'Manrope',
     fontSize: HType.caption,
     fontWeight: FontWeight.w600,
   ),
@@ -182,7 +182,7 @@ ButtonStyle officeOutlineStyle(BuildContext context) =>
         width: 1.4,
       ),
       textStyle: const TextStyle(
-        fontFamily: 'Outfit',
+        fontFamily: 'Manrope',
         fontSize: HType.caption,
         fontWeight: FontWeight.w600,
       ),

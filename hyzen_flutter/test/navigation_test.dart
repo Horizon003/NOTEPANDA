@@ -105,11 +105,14 @@ void main() {
   final catalog = <Map<String, dynamic>>[];
   var qaClock = DateTime(2026, 1, 1, 18);
   setUpAll(() async {
-    final fonts = FontLoader('Outfit');
+    final fonts = FontLoader('Manrope');
     for (final weight in [400, 500, 600, 700]) {
-      fonts.addFont(rootBundle.load('assets/fonts/Outfit-$weight.ttf'));
+      fonts.addFont(rootBundle.load('assets/fonts/Manrope-$weight.ttf'));
     }
     await fonts.load();
+    final headings = FontLoader('Unbounded')
+      ..addFont(rootBundle.load('assets/fonts/Unbounded-700.ttf'));
+    await headings.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -2104,7 +2107,13 @@ void main() {
     );
     await open(tester, '/home');
     expect(find.text('Start a streak'), findsNothing);
-    expect(find.text('Claim streak'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-claim-streak')),
+        matching: find.text('Claim'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('home-claim-streak')));
     await tester.pumpAndSettle();
     final today = find.byKey(
@@ -2157,7 +2166,13 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('My Points 950'), findsOneWidget);
-    expect(find.text('Claim streak'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-claim-streak')),
+        matching: find.text('Claim'),
+      ),
+      findsNothing,
+    );
     await tester.tap(find.text('My Points 950'));
     await tester.pumpAndSettle();
     expect(find.text('My Points 950'), findsNothing);

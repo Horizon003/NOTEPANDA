@@ -15,11 +15,14 @@ void main() {
   late Directory folder;
   late List<String> pages;
   setUpAll(() async {
-    final fonts = FontLoader('Outfit');
+    final fonts = FontLoader('Manrope');
     for (final weight in [400, 500, 600, 700]) {
-      fonts.addFont(rootBundle.load('assets/fonts/Outfit-$weight.ttf'));
+      fonts.addFont(rootBundle.load('assets/fonts/Manrope-$weight.ttf'));
     }
     await fonts.load();
+    final headings = FontLoader('Unbounded')
+      ..addFont(rootBundle.load('assets/fonts/Unbounded-700.ttf'));
+    await headings.load();
     final icons = FontLoader('packages/iconsax_flutter/FlutterIconsax')
       ..addFont(
         rootBundle.load('packages/iconsax_flutter/fonts/FlutterIconsax.ttf'),

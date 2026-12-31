@@ -209,7 +209,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
         available > 560 &&
         media.textScaler.scale(14) <= 19;
 
-    // Measure the actual Outfit headline, including Android's nonlinear text
+    // Measure the actual Unbounded headline, including Android's nonlinear text
     // scaling. Give it two lines when necessary, keeping Workspace intact.
     final titleStyle = Theme.of(context).textTheme.headlineMedium!.copyWith(
       fontWeight: FontWeight.w700,

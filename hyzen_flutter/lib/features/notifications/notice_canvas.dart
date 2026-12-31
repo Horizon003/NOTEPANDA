@@ -65,7 +65,7 @@ class NoticeCanvas extends StatelessWidget {
                   textScaler: TextScaler.noScaling,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'Outfit',
+                    fontFamily: 'Manrope',
                     height: 1.15,
                     fontSize: w * size,
                     color: i == 0 ? HColors.notebookYellow : Colors.white,

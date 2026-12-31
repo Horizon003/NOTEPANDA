@@ -8,7 +8,7 @@ const out = '../assets/editor'
 await mkdir(out, { recursive: true })
 await copyFile('src/index.html', out + '/index.html')
 const fonts = await Promise.all(
-  ['Outfit-400', 'Outfit-500', 'Outfit-600', 'Outfit-700', 'Poppins-400', 'Poppins-700'].map(
+  ['Unbounded-700', 'Manrope-400', 'Manrope-500', 'Manrope-600', 'Manrope-700', 'Outfit-400', 'Outfit-500', 'Outfit-600', 'Outfit-700', 'Poppins-400', 'Poppins-700'].map(
     async (name) => {
       const data = await readFile('../assets/fonts/' + name + '.ttf', 'base64')
       const [family, weight] = name.split('-')
@@ -101,7 +101,7 @@ for (const file of Object.keys(result.metafile.inputs)) {
   packages.add(root + tail.slice(0, tail[0].startsWith('@') ? 2 : 1).join('/'))
 }
 const notices = []
-for (const family of ['Outfit', 'Poppins']) {
+for (const family of ['Outfit', 'Poppins', 'Unbounded', 'Manrope']) {
   notices.push(
     family + ' (OFL-1.1)\n' + (await readFile('../assets/fonts/' + family + '-OFL.txt', 'utf8')),
   )

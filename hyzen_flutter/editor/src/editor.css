@@ -47,7 +47,7 @@ body {
 }
 body {
   background: var(--bg);
-  font-family: Outfit, Arial, sans-serif;
+  font-family: Manrope, Arial, sans-serif;
   color: var(--ink);
   font-size: calc(15 * var(--s));
   line-height: 1.35;
@@ -1814,7 +1814,7 @@ dialog.inspector .sheet-body {max-height:48dvh}
 .style-option {width:100%;justify-content:start;margin-bottom:8px}
 .studio-grid.font-library {grid-template-columns:1fr;max-height:25dvh;overflow:auto}
 .font-library button {justify-content:space-between;font-size:calc(18 * var(--s))}
-.font-library small {font:500 12px Outfit;color:var(--muted)}
+.font-library small {font:500 12px Manrope;color:var(--muted)}
 .format-grid {grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
 .format-grid button {font-size:calc(13 * var(--s));padding:4px}
 .studio-range {display:block;margin:4px 0 12px}
@@ -2010,7 +2010,7 @@ body:has(.compact-colors[open]) .studio .tool:is([aria-label=Color],[aria-label=
 .object-actions button {
   display:flex;flex:1 0 48px;flex-direction:column;gap:3px;
   border-radius:16px;height:56px;padding:3px;min-width:48px;
-  font:600 10px Outfit,sans-serif;color:inherit;
+  font:600 10px Manrope,sans-serif;color:inherit;
 }
 .object-actions button:nth-child(2){min-width:54px}
 .object-actions button svg {width:19px;height:19px}
@@ -2070,3 +2070,11 @@ input[type=range]:not(.spectrum)::-webkit-slider-thumb {
 .np-elements .catalog .studio-action .np-glyph {width:30px;height:30px;flex:none}
 .np-elements .catalog .studio-action:active {border-color:var(--notebook)}
 .np-elements .element-empty {color:var(--muted);text-align:center}
+
+/* Editor chrome only. Documents and slides keep their authored font families. */
+.gallery h2, .sheet-head h2, .np-brief h2, .code-import h1 {
+  font-family: Unbounded, Manrope, sans-serif;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}

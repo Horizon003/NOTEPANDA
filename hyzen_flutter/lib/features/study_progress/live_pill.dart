@@ -124,7 +124,7 @@ class _LivePillState extends State<LivePill>
                   const Text(
                     'NotePanda',
                     style: TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'Manrope',
                       fontSize: HType.caption,
                       decoration: TextDecoration.none,
                       color: HColors.darkInk,
@@ -142,7 +142,7 @@ class _LivePillState extends State<LivePill>
               Text(
                 time,
                 style: const TextStyle(
-                  fontFamily: 'Outfit',
+                  fontFamily: 'Manrope',
                   fontWeight: FontWeight.w600,
                   fontSize: HType.body,
                   decoration: TextDecoration.none,
