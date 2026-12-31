@@ -357,7 +357,10 @@ class AccountProfileCard extends StatelessWidget {
   final String? photoUrl;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Notebook(
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    borderRadius: BorderRadius.circular(24),
+    clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
         InkWell(
@@ -397,7 +400,6 @@ class AccountProfileCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: HColors.ink,
                           fontSize: HType.body,
                           fontWeight: FontWeight.w600,
                         ),
@@ -406,11 +408,7 @@ class AccountProfileCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(
-                  Iconsax.arrow_right_3_copy,
-                  color: HColors.ink,
-                  size: 26,
-                ),
+                const Icon(Iconsax.arrow_right_3_copy, size: 26),
               ],
             ),
           ),

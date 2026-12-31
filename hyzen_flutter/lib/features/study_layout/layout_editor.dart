@@ -585,46 +585,58 @@ class _EditorState extends ConsumerState<_Editor> {
       body: SafeArea(
         child: AbsorbPointer(
           absorbing: busy,
-          child: ListView(
-            padding: const EdgeInsets.all(HSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (busy) const LinearProgressIndicator(),
-              if (error != null)
-                Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              if (revision != null) ...[
-                Text(
-                  'Study · v$revision${dirty ? ' · Unsaved' : ''}',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 10),
-                toolbar(),
-                if (editable && blocks.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'Move with the grip. Drag a yellow point to resize. Tap a card to edit.',
-                    ),
+              if (revision != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    'Study · v$revision${dirty ? ' · Unsaved' : ''}',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                const Divider(),
-                LayoutBuilder(
-                  builder: (ctx, c) {
-                    if (preview) return canvas();
-                    if (c.maxWidth < 820) {
-                      return Column(children: [canvas(), layers()]);
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(width: 340, child: layers()),
-                        Expanded(child: canvas()),
-                      ],
-                    );
-                  },
                 ),
-              ],
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(HSpace.md),
+                  children: [
+                    if (busy) const LinearProgressIndicator(),
+                    if (error != null)
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    if (revision != null) ...[
+                      toolbar(),
+                      if (editable && blocks.isNotEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'Move with the grip. Drag a yellow point to resize. Tap a card to edit.',
+                          ),
+                        ),
+                      const Divider(),
+                      LayoutBuilder(
+                        builder: (ctx, c) {
+                          if (preview) return canvas();
+                          if (c.maxWidth < 820) {
+                            return Column(children: [canvas(), layers()]);
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(width: 340, child: layers()),
+                              Expanded(child: canvas()),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),

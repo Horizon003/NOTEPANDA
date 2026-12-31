@@ -31,7 +31,7 @@ void main() {
           ])
             text!.fontSize,
         },
-        {12, 14, 18, 28},
+        {14, 16, 20, 28},
       );
       expect(theme.sliderTheme.trackHeight, 7);
       expect(theme.sliderTheme.activeTrackColor, HColors.notebookYellow);

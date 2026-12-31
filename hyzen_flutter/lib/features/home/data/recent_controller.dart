@@ -4,9 +4,38 @@ import '../../../core/storage/local_store.dart';
 import '../../academics/domain/drive.dart';
 import '../../downloads/domain/download_record.dart';
 
+/// Resume saved academic PDFs only for the account and download version
+/// that produced this position. Older recent entries remain valid.
+class PdfPosition {
+  const PdfPosition(this.owner, this.version, this.page, this.total);
+  final String owner;
+  final int version, page, total;
+  static PdfPosition? parse(Object? value) {
+    if (value case {
+      'owner': String owner,
+      'version': int version,
+      'page': int page,
+      'total': int total,
+    } when owner.isNotEmpty && page >= 1 && page <= total) {
+      return PdfPosition(owner, version, page, total);
+    }
+    return null;
+  }
+
+  bool matches(String? uid, DateTime? savedAt) =>
+      uid == owner && savedAt?.microsecondsSinceEpoch == version;
+  Map<String, Object> toJson() => {
+    'owner': owner,
+    'version': version,
+    'page': page,
+    'total': total,
+  };
+}
+
 /// Device-local "Continue studying" history (real data only — files the student opened).
 class RecentItem {
-  RecentItem(this.file, this.openedAt);
+  RecentItem(this.file, this.openedAt, {this.position});
+  final PdfPosition? position;
   final FileRef file;
   final DateTime openedAt;
 }
@@ -21,7 +50,9 @@ class RecentController extends Notifier<List<RecentItem>> {
     for (final m in JsonBox(Boxes.recent).values()) {
       final f = FileRef.fromMap(m);
       final t = DateTime.tryParse('${m['openedAt']}');
-      if (f != null && t != null) items.add(RecentItem(f, t));
+      if (f != null && t != null) {
+        items.add(RecentItem(f, t, position: PdfPosition.parse(m["position"])));
+      }
     }
     items.sort((a, b) => b.openedAt.compareTo(a.openedAt));
     return items;
@@ -30,9 +61,14 @@ class RecentController extends Notifier<List<RecentItem>> {
   Future<void> touch(FileRef f) async {
     final key = DriveLinks.offlineKey(f.url);
     final now = DateTime.now();
-    await _box.put(key, {...f.toMap(), 'openedAt': now.toIso8601String()});
+    final previous = PdfPosition.parse(_box.get(key)?['position']);
+    await _box.put(key, {
+      ...f.toMap(),
+      'openedAt': now.toIso8601String(),
+      if (previous != null) 'position': previous.toJson(),
+    });
     final next = [
-      RecentItem(f, now),
+      RecentItem(f, now, position: previous),
       ...state.where((r) => DriveLinks.offlineKey(r.file.url) != key),
     ];
     if (next.length > max) {
@@ -41,6 +77,39 @@ class RecentController extends Notifier<List<RecentItem>> {
       }
     }
     state = next.take(max).toList();
+  }
+
+  PdfPosition? position(FileRef file, String uid, DateTime savedAt) {
+    final prior = PdfPosition.parse(
+      _box.get(DriveLinks.offlineKey(file.url))?['position'],
+    );
+    return prior?.matches(uid, savedAt) == true ? prior : null;
+  }
+
+  Future<void> record(FileRef file, PdfPosition value) async {
+    final key = DriveLinks.offlineKey(file.url);
+    final raw = _box.get(key);
+    if (raw == null ||
+        value.page < 1 ||
+        value.page > value.total ||
+        value.owner.isEmpty) {
+      return;
+    }
+    final old = PdfPosition.parse(raw['position']);
+    if (old?.owner == value.owner &&
+        old?.version == value.version &&
+        old?.page == value.page &&
+        old?.total == value.total) {
+      return;
+    }
+    await _box.put(key, {...raw, 'position': value.toJson()});
+    state = [
+      for (final item in state)
+        if (DriveLinks.offlineKey(item.file.url) == key)
+          RecentItem(item.file, item.openedAt, position: value)
+        else
+          item,
+    ];
   }
 
   Future<void> clear() async {

@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -433,7 +434,11 @@ class _EditorState extends ConsumerState<_Editor> {
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: Icon(icon),
+        leading: SpotArt(switch (icon) {
+          Icons.upload_file_rounded => Spot.importFiles,
+          Icons.edit_outlined => Spot.workspace,
+          _ => Spot.code,
+        }, size: 36),
         title: Text(title),
         subtitle: Text(hint),
         trailing: const Icon(Icons.chevron_right),
@@ -519,7 +524,7 @@ class _EditorState extends ConsumerState<_Editor> {
                       const SizedBox(height: 20),
                       FilledButton.icon(
                         onPressed: () => run(() => create(1)),
-                        icon: const Icon(Icons.folder_open_rounded),
+                        icon: const SpotArt(Spot.cloud, size: 32),
                         label: const Text('From Google Drive'),
                       ),
                       const SizedBox(height: 16),

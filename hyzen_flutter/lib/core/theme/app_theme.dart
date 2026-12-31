@@ -32,11 +32,11 @@ class AppTheme {
       titleMedium: type(16, FontWeight.w600),
       titleSmall: type(HType.body, FontWeight.w500),
       bodyLarge: type(16, FontWeight.w500),
-      bodyMedium: type(HType.body, FontWeight.w500, height: 1.5),
+      bodyMedium: type(16, FontWeight.w500, height: 1.5),
       bodySmall: type(14, FontWeight.w500, color: muted),
       labelLarge: type(HType.body, FontWeight.w600),
-      labelMedium: type(HType.caption, FontWeight.w500, color: muted),
-      labelSmall: type(HType.caption, FontWeight.w500, color: muted),
+      labelMedium: type(14, FontWeight.w500, color: muted),
+      labelSmall: type(14, FontWeight.w500, color: muted),
     );
   }
 

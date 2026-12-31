@@ -403,6 +403,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test(
+    'saved PDF position survives reopen and rejects other versions and users',
+    () async {
+      const file = FileRef(
+        kind: LibraryKind.notes,
+        title: 'Chapter',
+        url: 'https://example.org/resource.pdf',
+      );
+      final history = container.read(recentProvider.notifier);
+      final stamp = DateTime.utc(2026, 1, 2);
+      final position = PdfPosition(
+        'reader',
+        stamp.microsecondsSinceEpoch,
+        5,
+        22,
+      );
+      await history.touch(file);
+      expect(history.position(file, 'reader', stamp), isNull);
+      await history.record(file, position);
+      await history.touch(file);
+      container.invalidate(recentProvider);
+      final reopened = container.read(recentProvider.notifier);
+      expect(reopened.position(file, 'reader', stamp)?.page, 5);
+      expect(reopened.position(file, 'other', stamp), isNull);
+      expect(reopened.position(file, 'reader', DateTime.utc(2026, 2)), isNull);
+      expect(PdfPosition.parse({...position.toJson(), 'page': 30}), isNull);
+      await reopened.clear();
+      await reopened.record(file, position);
+      expect(container.read(recentProvider), isEmpty);
+      expect(reopened.position(file, 'reader', stamp), isNull);
+    },
+  );
+  testWidgets(
+    'Search precedes the study goal and all six shortcuts precede the calendar',
+    (tester) async {
+      await open(tester, '/home');
+      final search = find.byKey(const ValueKey('home-search-input'));
+      final goal = find.byKey(const ValueKey('home-focus-card'));
+      expect(
+        tester.getBottomLeft(search).dy,
+        lessThan(tester.getTopLeft(goal).dy),
+      );
+      final calendar = find.byType(StudyWeekRibbon);
+      for (final id in [
+        'notes',
+        'books',
+        'papers',
+        'scan',
+        'downloads',
+        'tools',
+      ]) {
+        final tile = find.byKey(ValueKey('home-action-$id'));
+        expect(
+          tester.getBottomLeft(tile).dy,
+          lessThan(tester.getTopLeft(calendar).dy),
+        );
+        expect(tester.getSize(tile).shortestSide, greaterThanOrEqualTo(48));
+      }
+    },
+  );
   testWidgets('Dashboard opens the nearest upcoming event and rolls forward', (
     tester,
   ) async {
@@ -1958,7 +2018,11 @@ void main() {
   ) async {
     qaClock = DateTime(2026, 11, 18);
     await open(tester, '/home');
-    await tester.ensureVisible(find.byType(StudyWeekRibbon));
+    await Scrollable.ensureVisible(
+      tester.element(find.byType(StudyWeekRibbon)),
+      alignment: .5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(StudyWeekRibbon),
@@ -2176,7 +2240,8 @@ void main() {
       final card = find.byWidgetPredicate(
         (w) => w is HCard && w.semanticLabel == name,
       );
-      await tester.ensureVisible(card);
+      await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+      await tester.pumpAndSettle();
       await tester.longPress(card);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('card-hold-preview')), findsOneWidget);

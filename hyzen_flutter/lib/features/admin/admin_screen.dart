@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -195,12 +196,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                   children: [
                     const Row(
                       children: [
-                        CircleAvatar(
-                          radius: 17,
-                          backgroundColor: HColors.notebookYellow,
-                          foregroundColor: HColors.primary,
-                          child: Icon(Icons.shield_outlined, size: 20),
-                        ),
+                        SpotArt(Spot.shield, size: 42),
                         SizedBox(width: 10),
                         Expanded(child: Text('Secure admin')),
                       ],
@@ -369,7 +365,13 @@ class _AdminState extends ConsumerState<AdminScreen> {
                     shape: const Border(),
                     collapsedShape: const Border(),
                     title: Text(group.key),
-                    leading: Icon(group.value.first.$2),
+                    leading: switch (group.key) {
+                      'Overview' => const SpotArt(Spot.progress, size: 32),
+                      'Content' => const SpotArt(Spot.library, size: 32),
+                      'Services' => const SpotArt(Spot.cloud, size: 32),
+                      'Inbox' => const SpotArt(Spot.bell, size: 32),
+                      _ => Icon(group.value.first.$2),
+                    },
                     children: [
                       const Divider(height: 1),
                       for (final item in group.value)

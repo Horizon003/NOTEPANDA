@@ -157,7 +157,7 @@ class HomeScreen extends ConsumerWidget {
                           }
                         },
                       ),
-                      _ReadingList(items: recent.toList()),
+                      _ReadingList(items: recent.toList(), owner: user?.uid),
                     ],
                   ),
                 ),
@@ -178,7 +178,8 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _ReadingList extends StatefulWidget {
-  const _ReadingList({required this.items});
+  const _ReadingList({required this.items, required this.owner});
+  final String? owner;
   final List<RecentItem> items;
   @override
   State<_ReadingList> createState() => _ReadingListState();
@@ -198,6 +199,39 @@ class _ReadingListState extends State<_ReadingList> {
               color: kindColor(item.file.kind),
               compact: true,
             ),
+            if (item.position case final PdfPosition pos)
+              Consumer(
+                builder: (context, ref, _) {
+                  final record = ref.watch(
+                    downloadForUrlProvider(item.file.url),
+                  );
+                  if (record?.isReady != true ||
+                      !pos.matches(widget.owner, record?.savedAt)) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: pos.page / pos.total,
+                            semanticsLabel: 'Reading position',
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: TextButton(
+                            onPressed: () =>
+                                context.push('/viewer', extra: item.file),
+                            child: Text('Resume · ${pos.page}/${pos.total}'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Text(

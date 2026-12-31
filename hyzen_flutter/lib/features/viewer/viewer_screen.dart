@@ -176,6 +176,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final rec = ref.watch(downloadForUrlProvider(f.url));
     final ready = rec?.isReady == true && !kIsWeb;
     final showOffline = ready && !_preferOnline;
+    final owner = ref.watch(authStateProvider).valueOrNull?.uid;
+    final version = rec?.savedAt;
+    final history = ref.read(recentProvider.notifier);
+    final position = showOffline && owner != null && version != null
+        ? history.position(f, owner, version)
+        : null;
     final downloading = rec?.status == DownloadStatus.downloading;
     return ReaderScaffold(
       title: f.title,
@@ -292,8 +298,28 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           : null,
       child: showOffline
           ? OfflinePdf(
-              key: ValueKey('${rec!.key}:${rec.savedAt}:${rec.localPath}'),
+              key: ValueKey(
+                '$owner:${rec!.key}:${rec.savedAt}:${rec.localPath}',
+              ),
               path: rec.localPath!,
+              initialPage: position?.page ?? 1,
+              onPosition: owner == null || version == null
+                  ? null
+                  : (page, total) async {
+                      try {
+                        await history.record(
+                          f,
+                          PdfPosition(
+                            owner,
+                            version.microsecondsSinceEpoch,
+                            page,
+                            total,
+                          ),
+                        );
+                      } catch (_) {
+                        // Storage errors must not interrupt reading.
+                      }
+                    },
               tools: _tools,
               onOpened: () => ref
                   .read(downloadsProvider.notifier)
