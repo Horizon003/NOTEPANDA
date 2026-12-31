@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:hyzen_pharmd/core/widgets/streak_art.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_cloud.dart';
 import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
@@ -464,6 +465,15 @@ void main() {
         tester.getBottomLeft(search).dy,
         lessThan(tester.getTopLeft(stats).dy),
       );
+      for (final art in [Spot.streak, Spot.progress, Spot.rank, Spot.bell]) {
+        expect(
+          find.byWidgetPredicate(
+            (widget) => widget is SpotArt && widget.art == art,
+          ),
+          findsOneWidget,
+        );
+      }
+      final rows = <double>{};
       for (final id in [
         'notes',
         'books',
@@ -477,6 +487,8 @@ void main() {
           tester.getBottomLeft(stats).dy,
           lessThan(tester.getTopLeft(tile).dy),
         );
+        rows.add(tester.getTopLeft(tile).dy);
+        expect(tester.getSize(tile).height, greaterThanOrEqualTo(94));
         expect(tester.getSize(tile).shortestSide, greaterThanOrEqualTo(48));
         expect(
           tester.getBottomLeft(tile).dy,
@@ -485,6 +497,7 @@ void main() {
           ),
         );
       }
+      expect(rows, hasLength(2));
     },
   );
   testWidgets('Dashboard opens the nearest upcoming event and rolls forward', (

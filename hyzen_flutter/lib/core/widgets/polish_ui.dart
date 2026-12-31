@@ -1,3 +1,4 @@
+import 'spot.dart';
 import 'brand_glyph.dart';
 import 'panda_icon.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -68,43 +69,36 @@ class HGlassButton extends StatelessWidget {
             child: Stack(
               children: [
                 Center(
-                  child: ClipOval(
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: HColors.notebookYellow,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            width: 1.2,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: switch (icon) {
-                          'icon-search' => const Icon(
-                            Iconsax.search_normal_1_copy,
-                            size: 20,
-                            color: HColors.ink,
-                          ),
-                          'icon-bell' => AnimatedSwitcher(
-                            duration: HMotion.duration(context),
-                            child: Icon(
-                              badge > 0
-                                  ? Iconsax.notification_bing_copy
-                                  : Iconsax.notification_copy,
-                              key: ValueKey(badge),
-                              size: 20,
-                              color: HColors.ink,
+                  child: icon == 'icon-bell'
+                      ? const SpotArt(Spot.bell, size: 36)
+                      : ClipOval(
+                          child: BackdropFilter(
+                            filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: HColors.notebookYellow,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant,
+                                  width: 1.2,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: switch (icon) {
+                                'icon-search' => const Icon(
+                                  Iconsax.search_normal_1_copy,
+                                  size: 20,
+                                  color: HColors.ink,
+                                ),
+                                _ => HAssetIcon(icon, size: 19),
+                              },
                             ),
                           ),
-                          _ => HAssetIcon(icon, size: 19),
-                        },
-                      ),
-                    ),
-                  ),
+                        ),
                 ),
                 if (badge > 0)
                   PositionedDirectional(

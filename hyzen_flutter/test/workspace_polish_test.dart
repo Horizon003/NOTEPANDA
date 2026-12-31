@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hyzen_pharmd/app/providers.dart';
 import 'dart:io';
@@ -112,7 +113,7 @@ void main() {
     expect(taps, 1);
   });
   testWidgets(
-    'notification count fits outside the glass and announces its full value',
+    'notification count fits above the 3D bell and announces its full value',
     (tester) async {
       final semantics = tester.ensureSemantics();
       var taps = 0;
@@ -139,11 +140,15 @@ void main() {
       final badge = find.text('9+');
       final target = tester.getRect(button);
       final count = tester.getRect(badge);
-      final glass = tester.getRect(find.byType(ClipOval));
+      final bell = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) => widget is SpotArt && widget.art == Spot.bell,
+        ),
+      );
       expect(target.size, const Size.square(48));
       expect(target.contains(count.topLeft), isTrue);
       expect(target.contains(count.bottomRight), isTrue);
-      expect(count.top, lessThan(glass.top));
+      expect(count.top, lessThan(bell.top));
       expect(count.height, closeTo(10, 2));
       expect(
         tester.getSemantics(find.bySemanticsLabel('Notifications')),

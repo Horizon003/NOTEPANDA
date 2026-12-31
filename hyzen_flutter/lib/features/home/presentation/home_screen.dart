@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../../../core/widgets/rhythm.dart';
+import '../../../core/widgets/main_dock.dart';
 import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../../core/widgets/streak_art.dart';
 import '../../study_progress/achievement_badge.dart';
@@ -91,7 +92,34 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 6),
               const _StudyStats(),
               const SizedBox(height: 4),
-              const _HomeQuickActions(),
+              Text(
+                'Quick access',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            // Scroll offset must not affect card sizing while the user scrolls.
+            final available =
+                constraints.viewportMainAxisExtent -
+                constraints.precedingScrollExtent -
+                MainDock.contentInset(context) +
+                8;
+            return SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _HomeQuickActions(available: available),
+              ),
+            );
+          },
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.list(
+            children: [
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -219,7 +247,8 @@ class _ReadingListState extends State<_ReadingList> {
 }
 
 class _HomeQuickActions extends ConsumerWidget {
-  const _HomeQuickActions();
+  const _HomeQuickActions({required this.available});
+  final double available;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notes = ref.watch(
@@ -262,87 +291,85 @@ class _HomeQuickActions extends ConsumerWidget {
     final t = Theme.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final compact =
-            MediaQuery.sizeOf(context).height -
-                MediaQuery.viewPaddingOf(context).vertical <
-            810;
         final n =
             box.maxWidth < 280 ||
                 MediaQuery.textScalerOf(context).scale(14) > 17
             ? 2
             : 3;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const gap = 8.0;
+        final width = (box.maxWidth - gap * (n - 1)) / n;
+        final rows = (items.length / n).ceil();
+        final height = ((available - gap * (rows - 1)) / rows)
+            .clamp(80.0, math.max(80.0, math.min(width * 1.1, 160.0)))
+            .toDouble();
+        final iconSize = (height * .51).clamp(44.0, 76.0);
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
           children: [
-            Text('Quick access', style: t.textTheme.titleLarge),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final a in items)
-                  SizedBox(
-                    width: (box.maxWidth - 8 * (n - 1)) / n,
-                    child: Tooltip(
-                      message: a.$2,
-                      child: Material(
-                        color: t.colorScheme.surface,
-                        clipBehavior: Clip.antiAlias,
-                        borderRadius: BorderRadius.circular(20),
-                        child: InkWell(
-                          key: ValueKey('home-action-${a.$1}'),
-                          onLongPress: a.$1 == 'notes' || a.$1 == 'tools'
-                              ? () {
-                                  final library = a.$1 == 'notes';
-                                  final semantic = library
-                                      ? 'Study Library'
-                                      : 'Office Workspace';
-                                  final route = library
-                                      ? '/study'
-                                      : '/pdf-studio';
+            for (final a in items)
+              SizedBox(
+                width: width,
+                child: Tooltip(
+                  message: a.$2,
+                  child: Material(
+                    color: t.colorScheme.surface,
+                    clipBehavior: Clip.antiAlias,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      key: ValueKey('home-action-${a.$1}'),
+                      onLongPress: a.$1 == 'notes' || a.$1 == 'tools'
+                          ? () {
+                              final library = a.$1 == 'notes';
+                              final semantic = library
+                                  ? 'Study Library'
+                                  : 'Office Workspace';
+                              final route = library ? '/study' : '/pdf-studio';
 
-                                  showCardPreview(
-                                    context,
-                                    title: semantic,
-                                    description: library
-                                        ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
-                                        : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
-                                    asset: library
-                                        ? 'action-notes'
-                                        : 'action-scan',
-                                    color: t.colorScheme.surface,
-                                    onOpen: () => context.go(route),
-                                  );
-                                }
-                              : null,
-                          onTap: () => a.$1 == 'tools'
-                              ? context.go(a.$4)
-                              : context.push(a.$4),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: compact ? 6 : 9,
-                              horizontal: 3,
-                            ),
-                            child: Column(
-                              children: [
-                                SpotArt(a.$5, size: compact ? 36 : 42),
-                                const SizedBox(height: 5),
-                                Text(
-                                  a.$3,
-                                  textAlign: TextAlign.center,
-                                  style: t.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              showCardPreview(
+                                context,
+                                title: semantic,
+                                description: library
+                                    ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
+                                    : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
+                                asset: library ? 'action-notes' : 'action-scan',
+                                color: t.colorScheme.surface,
+                                onOpen: () => context.go(route),
+                              );
+                            }
+                          : null,
+                      onTap: () => a.$1 == 'tools'
+                          ? context.go(a.$4)
+                          : context.push(a.$4),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: height),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 3,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SpotArt(a.$5, size: iconSize),
+                              const SizedBox(height: 5),
+                              Text(
+                                a.$3,
+                                textAlign: TextAlign.center,
+                                style: t.textTheme.labelMedium?.copyWith(
+                                  color: t.colorScheme.onSurface,
+                                  fontSize: width < 98 ? 13 : 14,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+              ),
           ],
         );
       },
@@ -385,30 +412,42 @@ class _StudyStats extends ConsumerWidget {
     Widget metric(int i) {
       final item = entries[i];
       final pending = i == 0 && claim;
-      final art = SizedBox.square(
-        dimension: 48,
-        child: CustomPaint(
-          painter: _MetricMark(i, pending),
-          child: pending
-              ? Align(
-                  alignment: const Alignment(0, .66),
-                  child: SizedBox(
-                    width: 35,
-                    height: 14,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'Claim',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: HColors.ink,
-                          fontWeight: FontWeight.w800,
-                          height: 1,
-                        ),
-                      ),
+      final art = Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: pending ? HColors.notebookYellow : theme.colorScheme.surface,
+          border: Border.all(
+            color: pending
+                ? HColors.deepYellow
+                : theme.colorScheme.outlineVariant,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SpotArt(
+              const [Spot.streak, Spot.progress, Spot.rank][i],
+              size: pending ? 30 : 36,
+            ),
+            if (pending)
+              SizedBox(
+                height: 13,
+                width: 34,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Claim',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: HColors.ink,
+                      fontWeight: FontWeight.w800,
+                      height: 1,
                     ),
                   ),
-                )
-              : null,
+                ),
+              ),
+          ],
         ),
       );
       final mark = pending && animate
@@ -484,115 +523,6 @@ class _StudyStats extends ConsumerWidget {
             ],
           );
   }
-}
-
-/// Full-disc marks drawn on a 48-unit grid. Values remain accessible text.
-class _MetricMark extends CustomPainter {
-  const _MetricMark(this.index, this.pending);
-  final int index;
-  final bool pending;
-  @override
-  void paint(Canvas canvas, Size size) {
-    const center = Offset(24, 24);
-    final fill = Paint();
-    final pen = Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    void disc(double r, Color c) =>
-        canvas.drawCircle(center, r, fill..color = c);
-    if (index == 0) {
-      disc(24, pending ? HColors.notebookYellow : HColors.primarySoft);
-      canvas.save();
-      if (!pending) {
-        canvas.translate(-9, 0);
-        canvas.scale(1.38);
-      }
-      final fire = Path()
-        ..moveTo(24, 4)
-        ..cubicTo(24, 12, 12, 15, 15, 24)
-        ..cubicTo(18, 34, 34, 30, 33, 20)
-        ..quadraticBezierTo(33, 15, 30, 13)
-        ..quadraticBezierTo(30, 17, 27, 17)
-        ..quadraticBezierTo(30, 10, 24, 4)
-        ..close();
-      canvas.drawPath(fire, fill..color = HColors.ink);
-      canvas.drawPath(
-        Path()
-          ..moveTo(24, 17)
-          ..cubicTo(25, 21, 30, 24, 24, 28)
-          ..cubicTo(17, 26, 23, 20, 24, 17),
-        fill..color = HColors.notebookYellow,
-      );
-      canvas.restore();
-    } else if (index == 1) {
-      disc(24, HColors.primary);
-      final ring = Rect.fromCircle(center: center, radius: 20.5);
-      canvas.drawArc(
-        ring,
-        -math.pi / 2,
-        math.pi * 1.48,
-        false,
-        pen
-          ..color = HColors.notebookYellow
-          ..strokeWidth = 3,
-      );
-      for (int i = 0; i < 12; i++) {
-        final a = i * math.pi / 6;
-        canvas.drawLine(
-          center + Offset.fromDirection(a, 14),
-          center + Offset.fromDirection(a, 16),
-          pen
-            ..color = HColors.background
-            ..strokeWidth = 1.6,
-        );
-      }
-      canvas.drawPath(
-        Path()
-          ..moveTo(24, 12)
-          ..lineTo(24, 24)
-          ..lineTo(32, 28),
-        pen..strokeWidth = 2.8,
-      );
-      disc(2.6, HColors.notebookYellow);
-    } else {
-      disc(24, HColors.deepYellow);
-      disc(21, HColors.notebookYellow);
-      canvas.drawCircle(
-        center,
-        18.5,
-        pen
-          ..color = HColors.warning
-          ..strokeWidth = 1.2,
-      );
-      final star = Path();
-      for (int i = 0; i < 10; i++) {
-        final p =
-            center +
-            Offset.fromDirection(
-              -math.pi / 2 + i * math.pi / 5,
-              i.isEven ? 14 : 7.5,
-            );
-        if (i == 0) {
-          star.moveTo(p.dx, p.dy);
-        } else {
-          star.lineTo(p.dx, p.dy);
-        }
-      }
-      canvas.drawPath(star..close(), fill..color = HColors.ink);
-      canvas.drawPath(
-        star,
-        pen
-          ..color = HColors.ink
-          ..strokeWidth = 1.8,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MetricMark old) =>
-      old.index != index || old.pending != pending;
 }
 
 class LegalScreen extends StatelessWidget {
