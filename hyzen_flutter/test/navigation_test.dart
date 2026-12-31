@@ -426,7 +426,10 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
     expect(find.text('Session 12'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-next-event')));
+    final nextEvent = find.byKey(const ValueKey('home-next-event'));
+    await Scrollable.ensureVisible(tester.element(nextEvent), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(nextEvent);
     await tester.pumpAndSettle();
     expect(find.byType(StudyCalendarScreen), findsOneWidget);
     expect(
@@ -889,6 +892,11 @@ void main() {
         );
       });
       await open(tester, '/home');
+      await tester.scrollUntilVisible(
+        find.text('Continue reading'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Continue reading'), findsOneWidget);
       expect(find.text('Recent revision'), findsOneWidget);
       final clear = find.text('Clear');
@@ -1042,14 +1050,12 @@ void main() {
       );
       await open(tester, '/home');
       await tester.scrollUntilVisible(
-        find.byType(SubjectDiscovery),
+        find.text('Continue reading'),
         400,
         scrollable: find.byType(Scrollable).first,
       );
-      final subjects = tester.widget<SubjectDiscovery>(
-        find.byType(SubjectDiscovery),
-      );
-      expect(subjects.compact, isTrue);
+      expect(find.byType(SubjectDiscovery), findsNothing);
+      expect(find.textContaining('A very long pharmaceutical'), findsOneWidget);
       for (var i = 0; i < 8; i++) {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
         await tester.pumpAndSettle();
@@ -2283,14 +2289,20 @@ void main() {
     expect(find.text('What is\nNotePanda?'), findsOneWidget);
     expect(find.text('Continue'), findsNothing);
     expect(find.text('Next'), findsNothing);
-    await tester.drag(find.byType(PageView), const Offset(-760, 0));
+    await tester.drag(
+      find.byType(PageView),
+      Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+    );
     await tester.pumpAndSettle();
     expect(find.byTooltip('LinkedIn'), findsOneWidget);
     await tester.drag(find.byType(PageView), const Offset(-630, 0));
     await tester.pumpAndSettle();
     expect(find.text('Scan paper notes'), findsOneWidget);
     expect(find.text('Next'), findsNothing);
-    await tester.drag(find.byType(PageView), const Offset(-760, 0));
+    await tester.drag(
+      find.byType(PageView),
+      Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Read privacy policy'), findsOneWidget);
     await tester.ensureVisible(find.text('Read privacy policy'));
@@ -2376,7 +2388,10 @@ void main() {
         await tester.tap(find.text('Continue'));
       } else {
         expect(find.text('Skip'), findsNothing);
-        await tester.drag(find.byType(PageView), const Offset(-760, 0));
+        await tester.drag(
+          find.byType(PageView),
+          Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+        );
       }
       await pumpAuth(tester);
     }
@@ -2426,7 +2441,10 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.text('Skip'), findsNothing);
     for (var i = 0; i < 3; i++) {
-      await tester.drag(find.byType(PageView), const Offset(-760, 0));
+      await tester.drag(
+        find.byType(PageView),
+        Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+      );
       await pumpAuth(tester);
     }
     await tester.tap(find.text('Continue'));

@@ -262,7 +262,20 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
 
             const ink = HColors.ink;
             final space = wing - indent - 12;
-            final compact = space < font * 2.6 + 33;
+            final labelStyle = Theme.of(context).textTheme.titleMedium!
+                .copyWith(
+                  fontSize: HType.body,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                  height: 1.2,
+                );
+            final measure = TextPainter(
+              text: TextSpan(text: label, style: labelStyle),
+              textScaler: TextScaler.linear(font / 14),
+              textDirection: Directionality.of(context),
+            )..layout();
+            final compact = space < measure.width.ceil() + 38;
+            measure.dispose();
             final icon = NotebookMark(
               files ? Iconsax.document_upload_copy : Iconsax.setting_4_copy,
               size: compact ? 22 : 30,
@@ -273,12 +286,7 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
               textScaler: TextScaler.linear(
                 math.max(1.0, math.min(font, space / 2.6)) / 14,
               ),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: HType.body,
-                fontWeight: FontWeight.w600,
-                color: ink,
-                height: 1.2,
-              ),
+              style: labelStyle,
             );
             return SizedBox(
               width: wing,
