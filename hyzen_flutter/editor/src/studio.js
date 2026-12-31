@@ -1,3 +1,4 @@
+import { decorateTool } from './notebook-icons.js'
 import { button, el, dialog, colorChoice, choose } from './ui.js'
 import { uid, fontList, textBox, clamp, boxWeight } from './model.js'
 import { slideTitles, deckTemplate, layoutFor } from './templates.js'
@@ -92,8 +93,17 @@ export class Studio {
     obj.insert((label, run, icon) => items.push([label, run, icon]))
     const selected = await dialog('Elements', (body, done) => {
       search(body, 'Search elements')
+      body.closest('dialog').classList.add('np-elements')
       const grid = el('div', 'studio-grid catalog', body)
-      for (const [name, run, icon] of items) action(grid, name, () => done(run), icon)
+      for (const [name, run, icon] of items) {
+        const tile = action(grid, name, () => done(run), icon)
+        decorateTool(tile, icon)
+      }
+      const empty = el('p', 'element-empty', body, 'No matching elements. Try “Shape” or “Table”.')
+      empty.hidden = true
+      body.querySelector('input').addEventListener('input', () => {
+        empty.hidden = !!grid.querySelector('button:not([hidden])')
+      })
     })
     if (selected) await selected()
   }

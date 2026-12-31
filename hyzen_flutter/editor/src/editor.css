@@ -1998,36 +1998,10 @@ body:has(.compact-colors[open]) .studio .tool:is([aria-label=Color],[aria-label=
 .code-import .save-pptx {display:flex;align-items:center;font-size:calc(15 * var(--s))}
 .save-pptx input {width:21px;height:21px;accent-color:var(--brand);flex:none}
 .detected {text-align:center;background:var(--soft);color:var(--accent);font-size:calc(14 * var(--s));font-weight:600;border-radius:24px;justify-self:center;padding:7px 16px}
-.deck-art {position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(125px,23vh,204px);margin-bottom:8px;background:radial-gradient(ellipse at 32% 48%,#04cfc42b,transparent 54%),radial-gradient(ellipse at 65% 50%,#9052fa38,transparent 58%)}
-.deck-art i {position:absolute;height:58%;aspect-ratio:1.54;border-radius:10px;box-shadow:0 8px 22px #3f259d2b}
-.deck-art i:first-child {background:#ffe68a;transform:translate(-27%,5%) rotate(-14deg)}
-.deck-art i:nth-child(2) {background:#383833;transform:translate(27%,5%) rotate(14deg)}
-.deck-art i:last-child {background:var(--notebook);border:3px solid white;overflow:hidden;transform:translateY(-6%)}
-.deck-art i:last-child:before {content:'';position:absolute;inset:0;background:var(--charcoal);clip-path:polygon(0 85%,35% 44%,54% 65%,78% 31%,100% 60%,100% 100%,0 100%)}
-.deck-art i:last-child:after {content:'';position:absolute;left:13%;top:14%;height:19%;aspect-ratio:1;border-radius:50%;background:#ffe99b}
-.deck-art:before,.deck-art:after {content:'✦';position:absolute;color:#742cdb;left:12%;top:9%;font-size:24px}
-.deck-art:after {color:#00bbb8;left:auto;right:12%;top:68%;font-size:32px}
-@media(max-height:610px){.code-import .deck-art {display:none}}
 .top.import-head>button:first-child {background:transparent;box-shadow:none;border:none;color:var(--ink)}
 .code-import .primary svg {width:21px;height:21px}
 
 /* NotePanda controls stay outside the exported page. */
-.theme-samples {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
-}
-.code-import .theme-sample {
-  display:grid; grid-template-columns:minmax(0,1fr); gap:7px;
-  text-align:left; padding:0 0 12px; overflow:hidden;
-  border:1px solid var(--line); font-size:14px;
-}
-.theme-sample[aria-pressed=true] {outline:3px solid var(--notebook)}
-.sample-band {height:24px}
-.theme-sample[data-theme="NotePanda"] .sample-band {
-  background-image:linear-gradient(#20201e14 1px,transparent 1px),linear-gradient(90deg,#20201e14 1px,transparent 1px);
-  background-size:8px 8px;
-}
-.theme-sample strong,.sample-line {margin-inline:10px}
-.sample-line {width:58%;height:6px;border-radius:5px}
 .code-import [role=alert] {white-space:pre-line}
 .object-actions:not([hidden]),.studio .object-actions:not([hidden]) {
   background:var(--notebook);color:var(--charcoal);border-radius:18px;
@@ -2060,3 +2034,39 @@ input[type=range]:not(.spectrum)::-webkit-slider-thumb {
   background:#fffef8;box-shadow:0 2px 5px #0003;border-radius:18px;
 }
 .repair-prompt { white-space: pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto; font:inherit; user-select:text; }
+
+/* Prompt setup and the shared canvas toolbar. */
+.gallery.code-import {padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
+.code-import .np-brief {gap:12px}
+.code-import .np-brief h2 {font-size:calc(22 * var(--s));text-align:left}
+.code-import .np-brief > p {text-align:left;max-width:none;margin:0 0 4px;font-size:calc(14 * var(--s))}
+.np-brief .style-heading {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px;margin-top:6px}
+.style-heading strong {font-size:calc(16 * var(--s))}
+.style-heading span {color:var(--muted);font-size:calc(14 * var(--s))}
+.np-brief .theme-samples {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(44%,calc(126 * var(--s)))),1fr));gap:12px;margin-bottom:5px}
+.np-brief .theme-sample {
+  display:flex;position:relative;flex-direction:column;align-items:stretch;width:100%;
+  text-align:left;overflow:hidden;gap:8px;margin:0;padding:6px 6px 10px;border-radius:16px;background:var(--paper);
+  outline:none;color:var(--ink);border:1px solid var(--line);box-shadow:none
+}
+.np-brief .theme-sample[aria-pressed=true] {border-color:var(--notebook);box-shadow:inset 0 0 0 1.5px var(--notebook)}
+.np-brief .theme-sample:focus-visible {outline:2px solid var(--ink);outline-offset:3px}
+.np-brief .theme-sample strong {margin:0 27px 0 5px;font-size:calc(14 * var(--s));line-height:1.35;text-align:left;white-space:normal}
+.np-brief .theme-sample::after {content:"";position:absolute;bottom:10px;right:10px;width:17px;height:17px;border:1px solid var(--line);border-radius:50%}
+.np-brief .theme-sample[aria-pressed=true]::after {content:"✓";background:var(--notebook);color:var(--charcoal);font-size:13px;line-height:17px;text-align:center;border-color:transparent;font-weight:bold}
+.np-brief .mini-deck {display:block;overflow:hidden;border-radius:10px;background:var(--slide-bg);color:var(--slide-ink);width:100%;aspect-ratio:16/9}
+.np-brief .mini-deck svg {display:block;width:100%;height:100%;max-width:none;max-height:none;stroke:none}
+.np-brief [data-theme=NotePanda] .mini-deck {background-image:linear-gradient(#20201e0a 1px,transparent 1px),linear-gradient(90deg,#20201e0a 1px,transparent 1px);background-size:10px 10px}
+.np-brief .import-fields .field:nth-child(2) {grid-column:1/-1}
+.np-brief .import-fields .field:last-child {grid-column:1/-1}
+.np-brief .import-fields input,.np-brief .import-fields select {min-height:46px}
+.footer .editor-dock {border-top:1px solid var(--line);border-radius:20px 20px 0 0}
+.footer .editor-dock:not(.contextual) .category:not(.move-tab) {flex-direction:column;gap:4px;min-width:60px;min-height:56px;border-radius:14px}
+.footer .editor-dock .category .np-glyph {color:var(--ink);height:24px;width:24px}
+.footer .editor-dock .category.active .np-glyph {color:var(--charcoal)}
+.footer .editor-dock .category.active {background:var(--notebook);color:var(--charcoal)}
+.np-elements .studio-grid.catalog {gap:10px;margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(21%,calc(74 * var(--s)))),1fr))}
+.np-elements .studio-grid.catalog .studio-action {border-radius:16px;min-width:0;padding:10px 4px;gap:8px;color:var(--ink);font-size:calc(14 * var(--s));font-weight:600;background:var(--paper);border:1px solid var(--line);white-space:normal;overflow-wrap:anywhere}
+.np-elements .catalog .studio-action .np-glyph {width:30px;height:30px;flex:none}
+.np-elements .catalog .studio-action:active {border-color:var(--notebook)}
+.np-elements .element-empty {color:var(--muted);text-align:center}

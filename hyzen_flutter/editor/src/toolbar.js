@@ -1,3 +1,4 @@
+import { decorateTool } from './notebook-icons.js'
 import { button, el, $$, notice } from './ui.js'
 import { Studio } from './studio.js'
 import { TextTools } from './format.js'
@@ -126,6 +127,7 @@ export class Toolbar {
         const [name, mark] = key === 'object' && current ? current : sections[key]
         const b = button(name, () => this.show(this.open === key ? '' : key), mark, 'category', true)
         b.dataset.key = key
+        decorateTool(b, mark)
         b.lastElementChild.classList.add('category-label')
         this.tabs.append(b)
       }
@@ -185,6 +187,7 @@ export class Toolbar {
         'tool' + (opts.danger ? ' danger' : ''),
         !opts.letter,
       )
+      if (key === 'insert') decorateTool(b, mark)
       b.disabled = !!opts.disabled
       if (opts.mirror) b.classList.add('mirror')
       if (opts.letter) {

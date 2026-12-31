@@ -9,7 +9,6 @@ enum Spot {
   books,
   papers,
   mcqs,
-  links,
   scan,
   downloads,
   pdf,
@@ -21,17 +20,12 @@ enum Spot {
   progress,
   rank,
   medal,
-  shop,
   bell,
   search,
-  settings,
-  user,
   shield,
   importFiles,
   cloud,
   folder,
-  community,
-  templates,
 }
 
 class SpotArt extends StatelessWidget {
@@ -51,7 +45,6 @@ enum PandaScene {
   wave,
   write,
   hold,
-  win,
   flame,
   points,
   rank,

@@ -336,11 +336,9 @@ export function openCode(gallery) {
   const number = el('span', 'step-number', header)
   const body = el('section', 'gallery code-import', document.querySelector('#app'))
   const brief = el('div', 'import-step', body)
-  const art = el('div', 'deck-art', brief)
-  art.setAttribute('aria-hidden', 'true')
-  for (let i = 0; i < 3; i++) el('i', '', art)
-  el('h2', '', brief, 'Create with AI')
-  el('p', '', brief, 'Copy the prompt into ChatGPT or your favourite AI.')
+  brief.classList.add('np-brief')
+  el('h2', '', brief, 'Create a presentation')
+  el('p', '', brief, 'Choose a style, then copy your prompt into ChatGPT.')
   const options = el('details', 'prompt-options', brief)
   el('summary', '', options, 'Customise prompt')
   const fields = el('div', 'import-fields', options)
@@ -362,25 +360,39 @@ export function openCode(gallery) {
   Object.assign(count, { type: 'number', min: '1', max: '100', step: '1' })
   field('Language', 'language', 'English')
   const theme = field('Theme', 'theme', 'Ocean', Object.keys(themes))
-  const swatches = el('div','theme-samples',brief)
+  const styleHeading = el('div', 'style-heading', brief)
+  el('strong', '', styleHeading, 'Slide style')
+  const selection = el('span', '', styleHeading)
+  const swatches = el('div', 'theme-samples', brief)
+  swatches.setAttribute('role', 'group')
+  swatches.setAttribute('aria-label', 'Slide style')
   const refreshSamples = () => {
-    for(const sample of swatches.children) sample.setAttribute('aria-pressed',String(sample.dataset.theme===theme.value))
+    selection.textContent = theme.value
+    for (const sample of swatches.children)
+      sample.setAttribute('aria-pressed', String(sample.dataset.theme === theme.value))
   }
-  for(const [name,[bg,ink,accent,tint]] of Object.entries(themes)){
-    const sample=button('Choose '+name,()=>{
-      theme.value=name
-      theme.dispatchEvent(new Event('input',{bubbles:true}))
-    },'','theme-sample',false)
-    sample.dataset.theme=name
-    Object.assign(sample.style,{backgroundColor:bg,color:ink})
-    const band=el('span','sample-band',sample)
-    band.style.backgroundColor=accent
-    el('strong','',sample,name)
-    const line=el('span','sample-line',sample)
-    line.style.backgroundColor=tint
+  for (const [index, [name, [bg, ink, accent, tint]]] of Object.entries(themes).entries()) {
+    const sample = button('Choose ' + name, () => {
+      theme.value = name
+      theme.dispatchEvent(new Event('input', { bubbles: true }))
+    }, '', 'theme-sample', false)
+    sample.dataset.theme = name
+    const preview = el('span', 'mini-deck', sample)
+    preview.setAttribute('aria-hidden', 'true')
+    for (const [key, value] of Object.entries({bg, ink, accent, tint}))
+      preview.style.setProperty('--slide-' + key, value)
+    const motifs = [
+      '<path d="M106 16h43v57h-43z" rx="4" fill="var(--slide-accent)"/><path d="M112 20v49m-9-40h7m-7 12h7m-7 12h7m-7 11h7" stroke="currentColor" stroke-width="2.4"/>',
+      '<circle cx="128" cy="45" r="23" fill="var(--slide-tint)"/><path d="M105 45a23 23 0 0 1 39-16" fill="none" stroke="var(--slide-accent)" stroke-width="9"/><circle cx="128" cy="45" r="11" fill="var(--slide-bg)"/>',
+      '<path d="M110 66Q95 22 148 17Q153 65 110 66" fill="var(--slide-accent)"/><path d="M103 74l35-44" stroke="var(--slide-tint)" stroke-width="3"/>',
+      '<path d="M101 68V50h11v18zm17 0V34h11v34zm17 0V16h11v52z" fill="var(--slide-accent)"/><path d="M101 41l22-20 20-12" fill="none" stroke="currentColor" stroke-width="2"/>',
+    ]
+    preview.innerHTML = `<svg viewBox="0 0 160 90" width="100%" aria-hidden="true"><rect x="12" y="15" width="20" height="4" rx="2" fill="var(--slide-accent)"/><text x="12" y="39" fill="currentColor" font-size="15" font-weight="700">Study plan</text><path stroke="currentColor" opacity=".45" stroke-width="3" d="M12 51h72M12 59h55"/>${motifs[index]}</svg>`
+    el('strong', '', sample, name)
     swatches.append(sample)
   }
-  theme.addEventListener('input',refreshSamples)
+  theme.addEventListener('input', refreshSamples)
+  theme.addEventListener('change', refreshSamples)
   refreshSamples()
   const copy = async (text, toast = true) => {
     check(await native('copy', { text }), 'Could not copy the prompt.')
