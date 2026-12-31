@@ -3,6 +3,21 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'study_session.dart';
 
+/// Only the app's upload service may supply shared ranking images.
+String? rankPhoto(Object? raw) {
+  if (raw is! String ||
+      raw.length > 2048 ||
+      !raw.startsWith('https://res.cloudinary.com/djlt2chgd/image/upload/'))
+    return null;
+  final uri = Uri.tryParse(raw);
+  return uri != null &&
+          uri.path.startsWith('/djlt2chgd/image/upload/') &&
+          !uri.hasQuery &&
+          !uri.hasFragment
+      ? raw
+      : null;
+}
+
 /// Firebase Auth identifies the owner; Firestore rules validate every credit
 /// against immutable, server-stamped pulse intervals. No Worker or Functions.
 class FirebaseStudyStore {
@@ -319,6 +334,7 @@ class FirebaseStudyStore {
             ...ledger,
             'uid': uid,
             'alias': member!['alias'],
+            if (member['rankPhoto'] != null) 'rankPhoto': member['rankPhoto'],
             'optOut': false,
             'totalPoints': score,
           });
@@ -362,7 +378,11 @@ class FirebaseStudyStore {
     }
     // The ending timestamp becomes authoritative only after it commits.
     if (action == 'stop') await _advance(session, 'pause', recorded);
-    await _advance(session, action as String, action == 'stop' ? null : recorded);
+    await _advance(
+      session,
+      action as String,
+      action == 'stop' ? null : recorded,
+    );
     if (action == 'pause') await _advance(session, 'settle');
     if (action == 'heartbeat' && recorded != null) {
       await _advance(session, 'heartbeat', 0);
@@ -383,7 +403,8 @@ class FirebaseStudyStore {
     if (_dailyLedgerAvailable) {
       try {
         await db.runTransaction<void>(
-          (tx) => _writePulse(tx, session, action, !_legacyRanks, true, recorded),
+          (tx) =>
+              _writePulse(tx, session, action, !_legacyRanks, true, recorded),
         );
         return;
       } on FirebaseException catch (error) {
@@ -392,7 +413,8 @@ class FirebaseStudyStore {
     }
     // Installations may still use the previous rules while a release rolls out.
     await _rankWrite(
-      (tx, account) => _writePulse(tx, session, action, account, false, recorded),
+      (tx, account) =>
+          _writePulse(tx, session, action, account, false, recorded),
     );
     _dailyLedgerAvailable = false;
   }
@@ -558,6 +580,7 @@ class FirebaseStudyStore {
       if (score != null) 'totalPoints': score,
       'uid': uid,
       'alias': member?['alias'] ?? 'Student',
+      if (member?['rankPhoto'] != null) 'rankPhoto': member?['rankPhoto'],
       'optOut': false,
       'rankScope': 'overall',
     });
@@ -600,6 +623,7 @@ class FirebaseStudyStore {
   }
 
   Future<Map<String, dynamic>> _privacy(Map<String, dynamic> input) async {
+    final photo = rankPhoto(input['rankPhoto']);
     final alias = '${input['alias'] ?? ''}'.trim(), optOut = input['optOut'];
     if (alias.isEmpty || alias.length > 40 || optOut is! bool) {
       throw StateError('Choose a valid ranking alias.');
@@ -616,6 +640,10 @@ class FirebaseStudyStore {
       final preferences = <String, dynamic>{
         'alias': alias,
         'optOut': optOut,
+        if (!optOut && photo != null)
+          'rankPhoto': photo
+        else if (member?['rankPhoto'] != null)
+          'rankPhoto': FieldValue.delete(),
         'privacyUpdatedAt': FieldValue.serverTimestamp(),
         'firebaseRankConsent': true,
       };
@@ -632,6 +660,7 @@ class FirebaseStudyStore {
           if (score != null) 'totalPoints': score,
           'uid': uid,
           'alias': alias,
+          if (photo != null) 'rankPhoto': photo,
           'optOut': false,
           'rankScope': 'overall',
         });
@@ -653,6 +682,7 @@ class FirebaseStudyStore {
       'verificationRequired': verificationRequired,
       'optOut': member?['optOut'] != false,
       'alias': member?['alias'],
+      'rankPhoto': member?['rankPhoto'],
       'academicYear': null,
     };
     if (!eligible(member)) {
@@ -707,6 +737,7 @@ class FirebaseStudyStore {
     Map<String, dynamic> entry(Map<String, dynamic> data, int rank) => {
       'uid': data['uid'],
       'alias': data['alias'],
+      if (data['rankPhoto'] != null) 'rankPhoto': data['rankPhoto'],
       'academicYear': 0,
       'rankScope': 'overall',
       'verifiedMinutes': data['${prefix}Minutes'],
@@ -780,6 +811,7 @@ class FirebaseStudyStore {
         : number(ledger?['totalPoints']);
     if (public?['totalPoints'] == score &&
         public?['rankScope'] == 'overall' &&
+        public?['rankPhoto'] == member?['rankPhoto'] &&
         public?['alias'] == (member?['alias'] ?? 'Student')) {
       return;
     }
@@ -788,6 +820,7 @@ class FirebaseStudyStore {
       'totalPoints': score,
       'uid': uid,
       'alias': member?['alias'] ?? 'Student',
+      if (member?['rankPhoto'] != null) 'rankPhoto': member?['rankPhoto'],
       'optOut': false,
       'rankScope': 'overall',
     });

@@ -55,7 +55,9 @@ test('side-specific page margins preserve legacy pages and usable text width', (
 
 test('published gallery has editable layouts with content inside every aspect ratio', () => {
   assert.equal(wordTitles.length, 13)
-  assert.equal(slideTitles.length, 12)
+  assert.equal(slideTitles.length, 13)
+  assert.equal(slideTitles[12], 'NotePanda Notebook')
+  assert.ok(layoutFor(12, 0).objects.some(o => o.locked && o.type === 'shape'))
   assert.equal(new Set(wordTitles).size, wordTitles.length)
   assert.deepEqual(
     themes.map((t) => t[0]),

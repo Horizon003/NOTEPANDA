@@ -2054,3 +2054,53 @@ body:has(.compact-colors[open]) .studio .tool:is([aria-label=Color],[aria-label=
 @media(max-height:610px){.code-import .deck-art {display:none}}
 .top.import-head>button:first-child {background:transparent;box-shadow:none;border:none;color:var(--ink)}
 .code-import .primary svg {width:21px;height:21px}
+
+/* NotePanda controls stay outside the exported page. */
+.theme-samples {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+}
+.code-import .theme-sample {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:7px;
+  text-align:left; padding:0 0 12px; overflow:hidden;
+  border:1px solid var(--line); font-size:14px;
+}
+.theme-sample[aria-pressed=true] {outline:3px solid var(--notebook)}
+.sample-band {height:24px}
+.theme-sample[data-theme="NotePanda"] .sample-band {
+  background-image:linear-gradient(#20201e14 1px,transparent 1px),linear-gradient(90deg,#20201e14 1px,transparent 1px);
+  background-size:8px 8px;
+}
+.theme-sample strong,.sample-line {margin-inline:10px}
+.sample-line {width:58%;height:6px;border-radius:5px}
+.code-import [role=alert] {white-space:pre-line}
+.object-actions:not([hidden]),.studio .object-actions:not([hidden]) {
+  background:var(--notebook);color:var(--charcoal);border-radius:18px;
+  border:0;overflow-x:auto;justify-content:flex-start;
+}
+.object-actions button {
+  display:flex;flex:1 0 48px;flex-direction:column;gap:3px;
+  border-radius:16px;height:56px;padding:3px;min-width:48px;
+  font:600 10px Outfit,sans-serif;color:inherit;
+}
+.object-actions button:nth-child(2){min-width:54px}
+.object-actions button svg {width:19px;height:19px}
+.footer .editor-dock {border-top:2px solid var(--notebook)}
+.editor-dock .category.active,.editor-dock .tool[aria-pressed=true] {
+  background:var(--notebook);color:var(--charcoal);border-radius:16px;
+}
+.editor-dock .category svg,.editor-dock .tool svg {stroke-width:1.7}
+@media(max-width:360px) {
+  .top {padding-inline:3px}
+  .top .editor-title {min-width:0;font-size:14px}
+  .top .action-pill button {min-width:36px;padding-inline:5px}
+  .footer .tool,.footer .category {padding-inline:6px}
+}
+input[type=range]:not(.spectrum) {
+  appearance:none;min-width:0;height:44px;padding:0;border:0;touch-action:pan-y;
+  background:linear-gradient(to right,var(--notebook) var(--fill,0%),var(--line) var(--fill,0%)) center/100% 7px no-repeat;
+}
+input[type=range]:not(.spectrum)::-webkit-slider-thumb {
+  appearance:none;width:40px;height:28px;border:1px solid #20201e44;
+  background:#fffef8;box-shadow:0 2px 5px #0003;border-radius:18px;
+}
+.repair-prompt { white-space: pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto; font:inherit; user-select:text; }

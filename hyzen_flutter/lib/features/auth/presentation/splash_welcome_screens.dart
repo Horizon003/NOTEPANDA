@@ -69,11 +69,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   int get lastPage => 3;
   bool leaving = false;
 
-  void moveTo(int index) {
-    pages.jumpToPage(index);
-    setState(() => current = index);
-  }
-
   Future<void> finish() async {
     if (leaving) return;
     leaving = true;
@@ -376,52 +371,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     value: SystemUiOverlayStyle.dark,
     child: Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: HSpace.md,
-            vertical: HSpace.xs,
-          ),
-          child: OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
-            overflowSpacing: HSpace.xs,
-            children: [
-              if (current > 0)
-                IconButton(
-                  tooltip: 'Previous page',
-                  onPressed: () => moveTo(current - 1),
-                  icon: const Icon(Icons.arrow_back),
-                ),
-              if (current < lastPage)
-                TextButton(
-                  onPressed: () => finish(),
-                  child: const Text('Skip'),
-                ),
-              if (current < lastPage)
-                Tooltip(
-                  message: 'Next page',
-                  child: FilledButton.icon(
-                    onPressed: () => moveTo(current + 1),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('Next'),
-                  ),
-                )
-              else
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primaryFixed,
-                    foregroundColor: Theme.of(
-                      context,
-                    ).colorScheme.onPrimaryFixed,
-                  ),
-                  onPressed: finish,
-                  child: Text('Continue'),
-                ),
-            ],
-          ),
-        ),
-      ),
+      bottomNavigationBar: current != lastPage
+          ? null
+          : SafeArea(
+              top: false,
+              minimum: const EdgeInsets.all(16),
+              child: FilledButton(
+                onPressed: finish,
+                child: const Text('Continue'),
+              ),
+            ),
       body: Stack(
         children: [
           PageView.builder(

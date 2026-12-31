@@ -75,9 +75,7 @@ class HGlassButton extends StatelessWidget {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surface.withValues(alpha: .84),
+                          color: HColors.notebookYellow,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: Theme.of(context).colorScheme.outlineVariant,
@@ -89,6 +87,7 @@ class HGlassButton extends StatelessWidget {
                           'icon-search' => const Icon(
                             Iconsax.search_normal_1_copy,
                             size: 20,
+                            color: HColors.ink,
                           ),
                           'icon-bell' => AnimatedSwitcher(
                             duration: HMotion.duration(context),
@@ -98,6 +97,7 @@ class HGlassButton extends StatelessWidget {
                                   : Iconsax.notification_copy,
                               key: ValueKey(badge),
                               size: 20,
+                              color: HColors.ink,
                             ),
                           ),
                           _ => HAssetIcon(icon, size: 19),

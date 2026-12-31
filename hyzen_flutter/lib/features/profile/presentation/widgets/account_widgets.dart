@@ -1,3 +1,4 @@
+import '../../../../core/widgets/notebook.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -147,12 +148,12 @@ class CircularNavigationButton extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8DFF8),
+                color: HColors.notebookYellow,
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFD4CBDF)),
+                border: Border.all(color: HColors.primarySoft),
               ),
               child: Icon(
-                close ? Iconsax.close_circle_copy : Iconsax.arrow_left_2_copy,
+                close ? Iconsax.close_circle_copy : Icons.arrow_back_rounded,
                 size: 18,
                 color: Colors.black,
               ),
@@ -229,7 +230,9 @@ class SettingsRow extends StatelessWidget {
     'App updates' => Iconsax.refresh_copy,
     'Terms of Use' => Iconsax.document_text_copy,
     'Ambient hero animation' => Iconsax.play_circle_copy,
-    _ => null,
+    'Live study timer' => Iconsax.timer_1_copy,
+    'Calendar reminders' => Iconsax.calendar_tick_copy,
+    _ => Iconsax.setting_2_copy,
   };
   @override
   Widget build(BuildContext context) => InkWell(
@@ -243,11 +246,7 @@ class SettingsRow extends StatelessWidget {
             if (MediaQuery.sizeOf(context).width >= 340 &&
                 MediaQuery.textScalerOf(context).scale(16) < 21 &&
                 _symbol != null) ...[
-              Icon(
-                _symbol,
-                size: 21,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
+              NotebookMark(_symbol!, size: 36),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -358,61 +357,66 @@ class AccountProfileCard extends StatelessWidget {
   final String? photoUrl;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => SettingsCard(
-    raised: true,
-    children: [
-      InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AccountAvatar(photoUrl: photoUrl, fallback: name, radius: 28),
-                  if (badges != null) badges!,
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Notebook(
+    child: Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: HType.heading,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    AccountAvatar(
+                      photoUrl: photoUrl,
+                      fallback: name,
+                      radius: 28,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AccountStyle.secondaryOf(context),
-                        fontSize: HType.body,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    if (badges != null) badges!,
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Iconsax.arrow_right_3_copy,
-                color: Color(0xFF77777C),
-                size: 26,
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: HType.heading,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: HColors.ink,
+                          fontSize: HType.body,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Iconsax.arrow_right_3_copy,
+                  color: HColors.ink,
+                  size: 26,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

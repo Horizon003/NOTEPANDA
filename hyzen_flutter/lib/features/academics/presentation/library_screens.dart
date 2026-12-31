@@ -663,7 +663,9 @@ class FileTile extends ConsumerWidget {
       subtitle: !compact && file.trail.isNotEmpty ? file.trail.last : null,
       badge: compact ? null : badge,
       compact: compact,
-      trailing: Icon(Iconsax.maximize_copy, size: 20, color: color),
+      trailing: compact
+          ? const Icon(Icons.arrow_forward_rounded, size: 20)
+          : Icon(Iconsax.maximize_copy, size: 20, color: color),
       onTap: () => context.push('/viewer', extra: file),
     );
   }

@@ -1,3 +1,7 @@
+import '../../core/widgets/notebook.dart';
+import '../../core/widgets/profile_avatar.dart';
+import 'study_tracker.dart';
+import 'firebase_study_store.dart' show rankPhoto;
 import '../../core/widgets/sliding_pills.dart';
 import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -24,8 +28,10 @@ class CampusEntry {
     this.year,
     this.minutes,
     this.points,
-    this.uid,
-  );
+    this.uid, [
+    this.photo,
+  ]);
+  final String? photo;
   final int rank, year, minutes, points;
   final String name, uid;
   Map<String, dynamic> toJson() => {
@@ -35,6 +41,7 @@ class CampusEntry {
     'verifiedMinutes': minutes,
     'score': points,
     'uid': uid,
+    if (photo != null) 'rankPhoto': photo,
   };
   factory CampusEntry.fromMap(Map<String, dynamic> d) => CampusEntry(
     (d['rank'] as num?)?.toInt() ?? 0,
@@ -43,6 +50,7 @@ class CampusEntry {
     (d['verifiedMinutes'] as num?)?.toInt() ?? 0,
     (d['score'] as num?)?.toInt() ?? 0,
     (d['uid'] ?? '').toString(),
+    rankPhoto(d['rankPhoto']),
   );
 }
 
@@ -61,11 +69,12 @@ class CampusBoard {
     this.verificationRequired = false,
     this.optOut = true,
     this.alias,
+    this.sharedPhoto,
     this.statusCode = 'ready',
   });
   final String status;
   final bool setupRequired, verificationRequired, optOut;
-  final String? alias;
+  final String? alias, sharedPhoto;
   final String statusCode;
   bool get canRetry => statusCode == 'offline' || statusCode == 'unavailable';
   final List<CampusEntry> entries;
@@ -151,6 +160,7 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
         verificationRequired: data['verificationRequired'] == true,
         optOut: data['optOut'] != false,
         alias: data['alias'] as String?,
+        sharedPhoto: rankPhoto(data['rankPhoto']),
         statusCode: data['statusCode'] as String? ?? 'ready',
       );
   Future<void> load({bool more = false}) async {
@@ -192,7 +202,17 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
       final pages = (board.entries.length + 29) ~/ 30;
       _window = pages > 1 ? pages * 30 : 30;
       try {
-        await prefs.setString(key, jsonEncode(data));
+        await prefs.setString(
+          key,
+          jsonEncode({
+            ...data,
+            // Photo sharing can be revoked while the viewer is offline.
+            'entries': [
+              for (final row in data['entries'] as List? ?? [])
+                Map<String, dynamic>.from(row)..remove('rankPhoto'),
+            ],
+          }),
+        );
       } catch (_) {
         // The server response remains usable if the device cache is full.
       }
@@ -258,11 +278,20 @@ class CampusController extends StateNotifier<AsyncValue<CampusBoard>>
     }
   }
 
-  Future<void> privacy(String alias, bool optOut, {int? academicYear}) async {
+  Future<void> privacy(
+    String alias,
+    bool optOut, {
+    int? academicYear,
+    String? photo,
+  }) async {
     if (cloud == null) {
       throw StateError('Sign in to save your ranking preferences.');
     }
-    await cloud!.call('setRankPrivacy', {'alias': alias, 'optOut': optOut});
+    await cloud!.call('setRankPrivacy', {
+      'alias': alias,
+      'optOut': optOut,
+      if (!optOut && photo != null) 'rankPhoto': photo,
+    });
     await prefs.remove(key);
     await load();
   }
@@ -318,6 +347,8 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
     bool? visible = data?.setupRequired == false
         ? !(data?.optOut ?? true)
         : null;
+    final available = rankPhoto(profile?.photoUrl);
+    var photo = data?.sharedPhoto;
     String? error;
     var saving = false;
     try {
@@ -397,6 +428,21 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                             ],
                           ),
                           const SizedBox(height: 8),
+                          if (visible == true &&
+                              (available != null || photo != null))
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: photo != null,
+                              title: const Text(
+                                'Share this profile photo with ranked learners',
+                              ),
+                              onChanged: saving
+                                  ? null
+                                  : (v) => update(
+                                      () =>
+                                          photo = v == true ? available : null,
+                                    ),
+                            ),
                           const Text(
                             'Your email, phone number and documents stay private.',
                             style: TextStyle(fontSize: HType.caption),
@@ -438,7 +484,11 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                                                   period,
                                                 ).notifier,
                                               )
-                                              .privacy(name.trim(), !visible!);
+                                              .privacy(
+                                                name.trim(),
+                                                !visible!,
+                                                photo: photo,
+                                              );
                                           if (dialog.mounted) {
                                             Navigator.pop(dialog);
                                           }
@@ -484,6 +534,11 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
         if (mounted) unawaited(_privacy());
       });
     }
+    final profile = ref.watch(profileProvider).valueOrNull;
+    final auth = ref.watch(authStateProvider).valueOrNull;
+    final study = ref.watch(studyTrackerProvider);
+    final points = ref.watch(rewardProvider).points;
+    final own = board?.mine;
     final theme = Theme.of(context);
     final name =
         board?.alias ??
@@ -503,6 +558,26 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
           title: 'Overall rank',
           actions: [
             IconButton(
+              tooltip: 'How your score grows',
+              icon: const Icon(Icons.help_outline_rounded),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  scrollable: true,
+                  title: const Text('How your score grows'),
+                  content: const Text(
+                    'All-time account points include daily claims, badges and confirmed study time. Daily, weekly and monthly ranks use focused minutes and study bonuses, with a limit of 360 minutes a day. Older servers use study scoring for all periods. Only public profiles appear.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
               tooltip: 'Ranking privacy',
               onPressed: _privacy,
               icon: const Icon(Iconsax.setting_4_copy, size: 20),
@@ -516,11 +591,8 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              HCard(
-                radius: 28,
-                shadow: false,
-                color: Theme.of(context).colorScheme.surface,
-                padding: const EdgeInsets.all(18),
+              Notebook(
+                padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
                     Expanded(
@@ -528,35 +600,42 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Overall study league',
-                            style: theme.textTheme.labelLarge,
+                            name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            own == null
+                                ? 'Overall study league'
+                                : '#${own.rank}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: HType.display,
+                              height: 1.15,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            board?.mine == null
-                                ? 'Small sessions.\nSteady progress.'
-                                : '#${board!.mine!.rank}',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            board?.mine == null
-                                ? 'Build your place, one focused day at a time.'
-                                : name,
-                            style: theme.textTheme.bodyMedium,
+                            own != null
+                                ? '${own.minutes ~/ 60}h ${own.minutes % 60}m · ${own.points} points'
+                                : period == 'semester'
+                                ? '${study.days.values.fold<int>(0, (a, b) => a + b) ~/ 60} min · $points points'
+                                : 'No confirmed score yet',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    const RefinementArt(RefinementGlyph.rank, size: 86),
+                    Image.asset(
+                      'assets/mascot/trophy.webp',
+                      width: MediaQuery.sizeOf(context).width < 360 ? 80 : 106,
+                      excludeFromSemantics: true,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               SlidingPills<String>(
+                compact: true,
                 value: period,
                 labels: const {
                   'day': 'Day',
@@ -618,22 +697,6 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                if (board.mine != null) ...[
-                  card(
-                    Wrap(
-                      spacing: 24,
-                      runSpacing: 16,
-                      children: [
-                        _RankFigure(
-                          '${board.mine!.minutes ~/ 60}h ${board.mine!.minutes % 60}m',
-                          'Study time',
-                        ),
-                        _RankFigure('${board.mine!.points}', 'Rank points'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
                 Row(
                   children: [
                     Expanded(
@@ -652,11 +715,6 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                     ),
                   ],
                 ),
-                if (!board.cached)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Text('Rankings refresh hourly.'),
-                  ),
                 if (board.cached)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),
@@ -688,54 +746,21 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                     ),
                   )
                 else
-                  for (final entry in board.entries)
+                  for (final entry in [
+                    if (own != null &&
+                        !board.entries.any((e) => e.uid == own.uid))
+                      own,
+                    ...board.entries,
+                  ])
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: card(
-                        Row(
-                          children: [
-                            SizedBox(
-                              width: 34,
-                              child: Text(
-                                '${entry.rank}'.padLeft(2, '0'),
-                                style: theme.textTheme.titleLarge,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          entry.name,
-                                          style: theme.textTheme.titleMedium,
-                                        ),
-                                      ),
-                                      AchievementBadge(uid: entry.uid),
-                                    ],
-                                  ),
-                                  Text(
-                                    '${entry.minutes} min focused',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${entry.points}',
-                              style: theme.textTheme.titleLarge,
-                            ),
-                          ],
+                      child: _RankRow(
+                        entry,
+                        mine: entry.uid == auth?.uid || entry.uid == own?.uid,
+                        ownPhoto: ProfileAvatar.resolveUrl(
+                          profile?.photoUrl,
+                          auth?.photoURL,
                         ),
-                        color:
-                            entry.uid ==
-                                ref.read(authStateProvider).valueOrNull?.uid
-                            ? studyTint(context, const Color(0xffffedda))
-                            : null,
                       ),
                     ),
                 if (board.next != null)
@@ -746,19 +771,6 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
                     child: const Text('More learners'),
                   ),
               ],
-              const SizedBox(height: 16),
-              card(
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(bottom: 8),
-                  title: const Text('How your score grows'),
-                  children: const [
-                    Text(
-                      'All-time account points include daily claims, badges and confirmed study time. Daily, weekly and monthly ranks use focused minutes and study bonuses, with a limit of 360 minutes a day. Older servers use study scoring for all periods. Only public profiles appear.',
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
@@ -767,15 +779,63 @@ class _CampusRankScreenState extends ConsumerState<CampusRankScreen> {
   }
 }
 
-class _RankFigure extends StatelessWidget {
-  const _RankFigure(this.value, this.label);
-  final String value, label;
+class _RankRow extends StatelessWidget {
+  const _RankRow(this.entry, {required this.mine, this.ownPhoto});
+  final CampusEntry entry;
+  final bool mine;
+  final String? ownPhoto;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(value, style: Theme.of(context).textTheme.headlineSmall),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final body = Row(
+      children: [
+        SizedBox(
+          width: 36,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '#${entry.rank}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ProfileAvatar(
+          radius: 18,
+          photoUrl: mine ? ownPhoto ?? entry.photo : entry.photo,
+          fallback: entry.name,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                entry.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              AchievementBadge(uid: entry.uid),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          fit: FlexFit.loose,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${entry.points} pts',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 14);
+    return mine
+        ? Notebook(padding: padding, child: body)
+        : HCard(shadow: false, radius: 22, padding: padding, child: body);
+  }
 }

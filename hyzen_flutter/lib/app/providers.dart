@@ -131,7 +131,9 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
 class BoolPref extends FamilyNotifier<bool, String> {
   @override
   bool build(String key) =>
-      ref.watch(sharedPrefsProvider).getBool(key) ?? _defaults[key] ?? false;
+      ref.watch(sharedPrefsProvider).getBool(key) ??
+      _defaults[key] ??
+      key.startsWith('profile_ring_');
   static const _defaults = {
     'pref_wifi_only': false,
     'pref_announcements': true,

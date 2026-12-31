@@ -1,3 +1,4 @@
+import 'dart:ui' show DisplayFeatureType;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,11 +7,30 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/coach_pose.dart';
 import 'study_tracker.dart';
 
+/// Conservative in-app indicator. Android notifications are independent.
+bool supportsReadingPill(MediaQueryData media) {
+  if (media.orientation != Orientation.portrait || media.viewPadding.top <= 0) {
+    return false;
+  }
+  final holes = media.displayFeatures
+      .where((e) => e.type == DisplayFeatureType.cutout)
+      .toList();
+  if (holes.length != 1) return false;
+  final r = holes.single.bounds;
+  return r.width >= 6 &&
+      r.width <= 88 &&
+      r.height >= 6 &&
+      r.height <= 48 &&
+      r.bottom <= media.viewPadding.top + 2 &&
+      (r.center.dx - media.size.width / 2).abs() <= 6;
+}
+
 class ReadingActivity extends ConsumerWidget {
   const ReadingActivity({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(boolPrefProvider('pref_live_timer'))) {
+    if (!supportsReadingPill(MediaQuery.of(context)) ||
+        !ref.watch(boolPrefProvider('pref_live_timer'))) {
       return const SizedBox.shrink();
     }
     final seconds = ref.watch(

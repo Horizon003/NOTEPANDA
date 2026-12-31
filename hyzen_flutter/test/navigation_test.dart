@@ -614,6 +614,8 @@ void main() {
             .read(displayScaleProvider('ui_element_scale').notifier)
             .set(1.15);
         await open(tester, '/home');
+        expect(find.text('Notes, MCQs & past papers'), findsNothing);
+        expect(find.text('Popular subjects'), findsNothing);
         final title = find.text('Study library');
         await tester.scrollUntilVisible(
           title,
@@ -621,11 +623,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        for (final label in [
-          'Study library',
-          'Notes, MCQs & past papers',
-          'Office workspace',
-        ]) {
+        for (final label in ['Study library', 'Office workspace']) {
           final finder = find.text(label);
           await tester.ensureVisible(finder);
           final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -2057,7 +2055,7 @@ void main() {
     container = parent;
   });
 
-  testWidgets('points bubble hides without changing confirmed wallet', (
+  testWidgets('points bubble opens rewards without changing confirmed wallet', (
     tester,
   ) async {
     await open(tester, '/home');
@@ -2074,6 +2072,7 @@ void main() {
     await tester.tap(find.text('My Points 950'));
     await tester.pumpAndSettle();
     expect(find.text('My Points 950'), findsNothing);
+    expect(find.text('Your daily streak'), findsOneWidget);
     expect(container.read(rewardProvider).points, 950);
   });
   testWidgets(
@@ -2275,37 +2274,38 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is HyzenBrandIcon), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets(
-    'onboarding supports touch and button navigation through privacy',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
-      );
-      expect(find.text('What is\nNotePanda?'), findsOneWidget);
-      expect(find.text('Continue'), findsNothing);
-      await tester.tap(find.byTooltip('Next page'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('LinkedIn'), findsOneWidget);
-      await tester.drag(find.byType(PageView), const Offset(-630, 0));
-      await tester.pumpAndSettle();
-      expect(find.text('Scan paper notes'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next page'));
-      await tester.pumpAndSettle();
-      expect(find.text('Read privacy policy'), findsOneWidget);
-      await tester.ensureVisible(find.text('Read privacy policy'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Read privacy policy'));
-      await tester.pumpAndSettle();
-      expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.textContaining('Firebase Authentication'), findsNothing);
-      expect(find.text('Your account and password'), findsOneWidget);
-      await tester.tap(find.byTooltip('Close privacy policy'));
-      await tester.pumpAndSettle();
-      expect(find.text('Read privacy policy'), findsOneWidget);
-      expect(find.text('Privacy Policy'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('onboarding supports swipe-only navigation through privacy', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
+    );
+    expect(find.text('What is\nNotePanda?'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Next'), findsNothing);
+    await tester.drag(find.byType(PageView), const Offset(-760, 0));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('LinkedIn'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-630, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan paper notes'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    await tester.drag(find.byType(PageView), const Offset(-760, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Read privacy policy'), findsOneWidget);
+    await tester.ensureVisible(find.text('Read privacy policy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.textContaining('Firebase Authentication'), findsNothing);
+    expect(find.text('Your account and password'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read privacy policy'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   for (final mode in ['once', 'session']) {
     testWidgets('Home notice $mode survives resume without a second popup', (
       tester,
@@ -2372,9 +2372,12 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Continue'), page == 3 ? findsOneWidget : findsNothing);
-      await tester.tap(
-        page == 3 ? find.text('Continue') : find.byTooltip('Next page'),
-      );
+      if (page == 3) {
+        await tester.tap(find.text('Continue'));
+      } else {
+        expect(find.text('Skip'), findsNothing);
+        await tester.drag(find.byType(PageView), const Offset(-760, 0));
+      }
       await pumpAuth(tester);
     }
     expect(
@@ -2421,7 +2424,12 @@ void main() {
       reason: guest.read(siteSettingsProvider).raw.toString(),
     );
     expect(find.byType(WelcomeScreen), findsOneWidget);
-    await tester.tap(find.text('Skip'));
+    expect(find.text('Skip'), findsNothing);
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(PageView), const Offset(-760, 0));
+      await pumpAuth(tester);
+    }
+    await tester.tap(find.text('Continue'));
     await pumpAuth(tester);
     expect(find.text('NotePanda × Mr. Medico Program'), findsNothing);
     expect(find.byType(WelcomeScreen), findsNothing);

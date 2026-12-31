@@ -1,3 +1,4 @@
+import '../../../core/widgets/notebook.dart';
 import '../../study_progress/achievement_badge.dart';
 import '../../study_progress/study_notifications.dart';
 import 'dart:math' as math;
@@ -78,7 +79,7 @@ class ProfileScreen extends ConsumerWidget {
           0,
     );
     final peak = week.fold<int>(1, math.max);
-    final dark = t.brightness == Brightness.dark;
+
     final metrics = [
       (
         Iconsax.medal_star_copy,
@@ -123,111 +124,71 @@ class ProfileScreen extends ConsumerWidget {
       },
       children: [
         HEntrance(
-          child: Material(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(26),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Stack(
-                  children: [
-                    Container(
-                      height: 104,
-                      decoration: BoxDecoration(
-                        color: dark
-                            ? HColors.darkSurfaceAlt
-                            : HColors.notebookYellow,
-                      ),
-                      child: const CustomPaint(
-                        painter: _Petals(),
-                        size: Size.infinite,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 60, 14, 0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: c.surface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: AccountAvatar(
-                                photoUrl: ProfileAvatar.resolveUrl(
-                                  p?.photoUrl,
-                                  user?.photoURL,
-                                ),
-                                fallback: name,
-                                radius: 39,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.bottomRight,
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                ),
-                                icon: const Icon(Iconsax.edit_2_copy, size: 16),
-                                label: const Text('Edit profile'),
-                                onPressed: () => context.open('/profile/edit'),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              name,
-                              style: t.textTheme.headlineMedium,
-                            ),
-                          ),
-                          const AchievementBadge(size: 28),
-                        ],
-                      ),
-                      if (p != null)
-                        Text(
-                          ReferenceData.yearLabel(p.professionalYear),
-                          style: t.textTheme.bodyMedium?.copyWith(
-                            color: c.onSurfaceVariant,
-                          ),
-                        ),
-                      if (rewards.badges.isNotEmpty)
-                        Wrap(
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 46),
+                child: Material(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(28),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 57, 16, 16),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            for (final day in rewards.badges.take(5))
-                              RewardArt(
-                                10 + rewardMilestones.indexOf(day),
-                                size: 28,
+                            Flexible(
+                              child: Text(
+                                name,
+                                textAlign: TextAlign.center,
+                                style: t.textTheme.headlineMedium,
                               ),
+                            ),
+                            const AchievementBadge(size: 28),
                           ],
                         ),
-                    ],
+                        if (p != null)
+                          Text(
+                            ReferenceData.yearLabel(p.professionalYear),
+                            textAlign: TextAlign.center,
+                          ),
+                        if (rewards.badges.isNotEmpty)
+                          Wrap(
+                            children: [
+                              for (final day in rewards.badges.take(5))
+                                RewardArt(
+                                  10 + rewardMilestones.indexOf(day),
+                                  size: 28,
+                                ),
+                            ],
+                          ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          icon: const Icon(Iconsax.edit_2_copy, size: 18),
+                          label: const Text('Edit profile'),
+                          onPressed: () => context.open('/profile/edit'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+              AvatarRing(
+                child: AccountAvatar(
+                  photoUrl: ProfileAvatar.resolveUrl(
+                    p?.photoUrl,
+                    user?.photoURL,
+                  ),
+                  fallback: name,
+                  radius: 43,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, b) {
             final count =
@@ -243,27 +204,24 @@ class ProfileScreen extends ConsumerWidget {
                     width: (b.maxWidth - 10 * (count - 1)) / count,
                     child: HEntrance(
                       order: i + 1,
-                      child: HCard(
-                        radius: 19,
-                        color: c.surface,
+                      child: Notebook(
+                        radius: 20,
+                        padding: const EdgeInsets.all(14),
                         onTap: () => context.push(m.$5),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                Icon(
-                                  m.$1,
-                                  size: 18,
-                                  color: dark
-                                      ? c.primary
-                                      : const Color(0xff6954ac),
-                                ),
+                                NotebookMark(m.$1, size: 32),
                                 const SizedBox(width: 7),
                                 Expanded(
                                   child: Text(
                                     m.$2,
-                                    style: t.textTheme.bodySmall,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: HColors.ink,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -274,7 +232,9 @@ class ProfileScreen extends ConsumerWidget {
                               duration: HMotion.duration(context, HMotion.slow),
                               builder: (_, v, _) => Text(
                                 '$v${m.$4}',
-                                style: t.textTheme.headlineSmall,
+                                style: t.textTheme.headlineSmall?.copyWith(
+                                  color: HColors.ink,
+                                ),
                               ),
                             ),
                           ],
@@ -743,10 +703,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 Center(
                   child: Column(
                     children: [
-                      ProfileAvatar(
-                        photoUrl: _photo,
-                        radius: 44,
-                        fallback: _name.text,
+                      AvatarRing(
+                        child: ProfileAvatar(
+                          photoUrl: _photo,
+                          radius: 44,
+                          fallback: _name.text,
+                        ),
+                      ),
+                      SwitchListTile.adaptive(
+                        title: const Text('Yellow profile ring'),
+                        value: ref.watch(
+                          boolPrefProvider(ref.watch(ringKeyProvider)),
+                        ),
+                        onChanged: (value) => ref
+                            .read(
+                              boolPrefProvider(
+                                ref.read(ringKeyProvider),
+                              ).notifier,
+                            )
+                            .set(value),
                       ),
                       TextButton.icon(
                         onPressed: _photoBusy
@@ -1288,24 +1263,4 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
   }
-}
-
-class _Petals extends CustomPainter {
-  const _Petals();
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.translate(size.width * .77, size.height * .51);
-    final rect = Rect.fromLTWH(-24, -94, 48, 99);
-    final brush = Paint()..color = const Color(0x38FFDA53);
-    for (int i = 0; i < 10; i++) {
-      canvas.rotate(math.pi / 5);
-      canvas.drawOval(rect, brush);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_Petals oldDelegate) => false;
 }

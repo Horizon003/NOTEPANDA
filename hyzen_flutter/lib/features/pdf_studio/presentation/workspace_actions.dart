@@ -1,3 +1,5 @@
+import '../../../core/widgets/notebook.dart';
+import '../../../core/widgets/streak_art.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
@@ -254,14 +256,17 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
           final theta = math.asin((band / 2 - 10) / (radius + 10));
           final wing = width / 2 - radius * math.cos(theta);
           final indent = radius * (1 - math.cos(theta));
-          final fill = scheme.primaryContainer;
+          const fill = HColors.notebookYellow;
           Widget side(bool files) {
             final label = files ? 'Create' : 'Tools';
-            final symbol = files ? PandaMark.files : PandaMark.tools;
-            final ink = scheme.onPrimaryContainer;
+
+            const ink = HColors.ink;
             final space = wing - indent - 12;
             final compact = space < font * 2.6 + 33;
-            final icon = PandaIcon(symbol, size: compact ? 20 : 23, color: ink);
+            final icon = NotebookMark(
+              files ? Iconsax.document_upload_copy : Iconsax.setting_4_copy,
+              size: compact ? 22 : 30,
+            );
             final text = Text(
               label,
               maxLines: 1,
@@ -283,40 +288,43 @@ class _WorkspaceActionsState extends State<WorkspaceActions> {
                   clipper: WorkspaceWing(files, theta),
                   child: Material(
                     color: fill,
-                    child: InkWell(
-                      key: ValueKey(
-                        files ? 'workspace-files' : 'workspace-tools',
-                      ),
-                      onTap: () => _panel(anchor, files, theta, fill),
-                      child: Semantics(
-                        button: true,
-                        label: label,
-                        excludeSemantics: true,
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            left: files ? indent : 0,
-                            right: files ? 0 : indent,
-                          ),
-                          child: Center(
-                            child: !compact
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      icon,
-                                      const SizedBox(width: 8),
-                                      text,
-                                    ],
-                                  )
-                                : space >= 42 && font * 1.25 + 28 <= band
-                                ? Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      icon,
-                                      const SizedBox(height: 2),
-                                      text,
-                                    ],
-                                  )
-                                : Tooltip(message: label, child: icon),
+                    child: CustomPaint(
+                      painter: const StreakGrid(),
+                      child: InkWell(
+                        key: ValueKey(
+                          files ? 'workspace-files' : 'workspace-tools',
+                        ),
+                        onTap: () => _panel(anchor, files, theta, fill),
+                        child: Semantics(
+                          button: true,
+                          label: label,
+                          excludeSemantics: true,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              left: files ? indent : 0,
+                              right: files ? 0 : indent,
+                            ),
+                            child: Center(
+                              child: !compact
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        icon,
+                                        const SizedBox(width: 8),
+                                        text,
+                                      ],
+                                    )
+                                  : space >= 42 && font * 1.25 + 28 <= band
+                                  ? Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        icon,
+                                        const SizedBox(height: 2),
+                                        text,
+                                      ],
+                                    )
+                                  : Tooltip(message: label, child: icon),
+                            ),
                           ),
                         ),
                       ),
@@ -427,31 +435,10 @@ class _PanelContents extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  leading: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color.alphaBlend(
-                        [
-                          HColors.lavender,
-                          HColors.blue,
-                          HColors.sage,
-                          HColors.apricot,
-                        ][index % 4].withValues(
-                          alpha: theme.brightness == Brightness.dark
-                              ? .19
-                              : .34,
-                        ),
-                        c.surface,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(9),
-                      child: Icon(
-                        action.symbol,
-                        size: files ? 24 : 20,
-                        color: c.onSurface,
-                      ),
-                    ),
+                  leading: Notebook(
+                    radius: 14,
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(action.symbol, color: HColors.ink, size: 22),
                   ),
                   title: Text(action.label, style: theme.textTheme.titleMedium),
                   trailing: files

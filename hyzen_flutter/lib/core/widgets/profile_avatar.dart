@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/providers.dart';
+import '../theme/tokens.dart';
 import 'package:flutter/material.dart';
 
 /// Use the student photo when available, otherwise show initials.
@@ -42,6 +45,27 @@ class ProfileAvatar extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
+    );
+  }
+}
+
+final ringKeyProvider = Provider<String>(
+  (ref) =>
+      'profile_ring_${ref.watch(authStateProvider).valueOrNull?.uid ?? 'guest'}',
+);
+
+class AvatarRing extends ConsumerWidget {
+  const AvatarRing({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(boolPrefProvider(ref.watch(ringKeyProvider)));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: enabled ? HColors.notebookYellow : Colors.transparent,
+      ),
+      child: Padding(padding: const EdgeInsets.all(3), child: child),
     );
   }
 }

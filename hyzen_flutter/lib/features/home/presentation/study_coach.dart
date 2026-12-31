@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -39,6 +40,17 @@ class _CoachState extends State<StudyCoach> {
     }
     timer ??= Timer.periodic(const Duration(seconds: 9), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        if (ModalRoute.of(context)?.isCurrent != true ||
+            !TickerMode.of(context)) {
+          return;
+        }
+        final box = context.findRenderObject();
+        if (box is! RenderBox ||
+            !box.hasSize ||
+            box.localToGlobal(Offset.zero).dy + box.size.height <= 0) {
+          return;
+        }
+        HapticFeedback.selectionClick();
         setState(() => page++);
       }
     });

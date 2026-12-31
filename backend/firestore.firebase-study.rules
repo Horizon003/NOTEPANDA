@@ -213,7 +213,8 @@ service cloud.firestore {
       let m = getAfter(memberPath(uid)).data;
       let path = rankPath(uid,m.get('academicYear',0));
       let ledger = existsAfter(path) ? getAfter(path).data : emptyRank(0);
-      return rankEligible(m) && b.keys().hasOnly(['uid','alias','optOut','rankScope','academicYear','dayKey','dayPoints','dayMinutes','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
+      return rankEligible(m) && b.keys().hasOnly(['uid','alias','rankPhoto','optOut','rankScope','academicYear','dayKey','dayPoints','dayMinutes','weekKey','weekPoints','weekMinutes','monthKey','monthPoints','monthMinutes','totalPoints','totalMinutes','sourceVersion'])
+        && (!('rankPhoto' in b) || b.rankPhoto == m.get('rankPhoto',''))
         && b.uid == uid && b.alias == m.get('alias','Student') && b.rankScope == 'overall' && b.academicYear == 0 && b.optOut == false
         && b.get('dayKey',-1) == ledger.get('dayKey',-1)
         && b.get('dayPoints',0) == ledger.get('dayPoints',0)
@@ -300,8 +301,11 @@ service cloud.firestore {
       allow create,update: if studyOwner(uid) && projectedRank(uid,request.resource.data);
       allow delete: if studyAdmin() || (studyOwner(uid) && !rankEligible(getAfter(memberPath(uid)).data));
     }
-    function validRankPreferences(d) {
+    function validRankPreferences(uid,d) {
       return d.alias is string && d.alias.size() > 0 && d.alias.size() <= 40 && d.optOut is bool
+        && (!('rankPhoto' in d) || (!d.optOut && d.rankPhoto is string && d.rankPhoto.size() <= 2048
+          && d.rankPhoto.matches('https://res[.]cloudinary[.]com/djlt2chgd/image/upload/[^?#]+')
+          && d.rankPhoto == get(/databases/$(database)/documents/students/$(uid)).data.get('photoUrl','')))
         && d.firebaseRankConsent == true && d.privacyUpdatedAt == request.time;
     }
     match /campusMemberships/{uid} {
@@ -310,12 +314,12 @@ service cloud.firestore {
       allow create,update: if studyAdmin() && request.resource.data.verified is bool && request.resource.data.academicYear is int && request.resource.data.academicYear in [1,2,3,4,5] && !existsAfter(publicRankPath(uid));
       allow delete: if studyAdmin() && !existsAfter(publicRankPath(uid));
       allow create: if studyOwner(uid)
-        && request.resource.data.keys().hasOnly(['alias','optOut','privacyUpdatedAt','firebaseRankConsent'])
-        && validRankPreferences(request.resource.data)
+        && request.resource.data.keys().hasOnly(['alias','optOut','rankPhoto','privacyUpdatedAt','firebaseRankConsent'])
+        && validRankPreferences(uid,request.resource.data)
         && (!existsAfter(publicRankPath(uid)) || projectedRank(uid,getAfter(publicRankPath(uid)).data));
       allow update: if studyOwner(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alias','optOut','privacyUpdatedAt','firebaseRankConsent'])
-        && validRankPreferences(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alias','optOut','rankPhoto','privacyUpdatedAt','firebaseRankConsent'])
+        && validRankPreferences(uid,request.resource.data)
         && (!rankEligible(request.resource.data) ? !existsAfter(publicRankPath(uid)) : projectedRank(uid,getAfter(publicRankPath(uid)).data));
     }
 

@@ -5,10 +5,12 @@ import '../theme/tokens.dart';
 class SlidingPills<T> extends StatelessWidget {
   const SlidingPills({
     super.key,
+    this.compact = false,
     required this.labels,
     required this.value,
     required this.onChanged,
   });
+  final bool compact;
   final Map<T, String> labels;
   final T value;
   final ValueChanged<T> onChanged;
@@ -89,7 +91,10 @@ class SlidingPills<T> extends StatelessWidget {
             if (next >= 0 && next < options.length) onChanged(options[next]);
           },
           child: Container(
-            padding: const EdgeInsets.all(4),
+            padding: EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: compact ? 0 : 4,
+            ),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(28),
@@ -101,14 +106,14 @@ class SlidingPills<T> extends StatelessWidget {
                       AnimatedPositionedDirectional(
                         duration: HMotion.duration(
                           context,
-                          const Duration(milliseconds: 420),
+                          const Duration(milliseconds: 240),
                         ),
                         curve: HMotion.curve,
                         start: widths
                             .take(options.indexOf(value))
                             .fold<double>(0, (a, b) => a + b),
-                        top: 0,
-                        bottom: 0,
+                        top: compact ? 5 : 0,
+                        bottom: compact ? 5 : 0,
                         width: widths[options.indexOf(value)],
                         child: DecoratedBox(
                           decoration: glassLayer(HColors.notebookYellow, 24),

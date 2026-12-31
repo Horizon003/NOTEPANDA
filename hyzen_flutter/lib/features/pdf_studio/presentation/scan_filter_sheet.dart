@@ -324,7 +324,7 @@ class _AdjustmentSlider extends StatelessWidget {
           child: Slider(
             min: min,
             max: max,
-            divisions: ((max - min) / 5).round(),
+
             value: value.toDouble().clamp(min, max).toDouble(),
             label: '$value',
             onChanged: onChanged,

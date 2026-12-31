@@ -45,6 +45,7 @@ export const slideTitles = [
   'Project Presentation',
   'Professional Report',
   'Data Presentation',
+  'NotePanda Notebook',
 ]
 export const layouts = [
   'Title slide',
@@ -614,10 +615,13 @@ export const themes = [
     'Reading the data',
     'From trends to action',
   ],
+  ['NotePanda Notebook', '#20201E', '#242421', '#FFDA53', 'Outfit',
+    'Study notebook', 'NotePanda', 'Key ideas', 'Next steps'],
 ]
 export function layoutFor(themeIndex, index, asset = 'cover', ratio = '16:9') {
   const [, base, accent, tint, family, title, topic, idea, answer] = themes[themeIndex]
-  const sample = examples[themeIndex]
+  const notebook = themeIndex === 12
+  const sample = examples[notebook ? 4 : themeIndex]
   const items = []
   const T = (t, x, y, w, h, size = 32, color = base, bold = false, opts = {}) =>
     items.push(textBox(t, x, y, w, h, { fontSize: size, color, bold, family, ...opts }))
@@ -632,7 +636,15 @@ export function layoutFor(themeIndex, index, asset = 'cover', ratio = '16:9') {
   let bg = paper
   switch (index) {
     case 0:
-      bg = titleSlide(themeIndex, themes[themeIndex], sample, { T, S, I })
+      if (notebook) {
+        bg = tint
+        S(72, 66, 312, 60, base)
+        T('NOTEPANDA   /   STUDY', 92, 80, 280, 36, 23, tint, true)
+        T('Study notebook', 68, 220, 1100, 145, 106, base, true)
+        T('Concepts, evidence and reflection', 76, 390, 1040, 85, 46)
+        S(76, 570, 1128, 4, base)
+        T('Your name   /   Course   /   Date', 76, 604, 1000, 60, 28)
+      } else bg = titleSlide(themeIndex, themes[themeIndex], sample, { T, S, I })
       break
     case 1:
       bg = accent
@@ -719,6 +731,17 @@ export function layoutFor(themeIndex, index, asset = 'cover', ratio = '16:9') {
       T(sample.ask, 75, 410, 1095, 134, 38, tint)
       T(sample.contact, 75, 607, 1095, 59, 24, paper)
       break
+  }
+  if (notebook && index !== 10) {
+    // These locked shapes also survive PPTX and PDF export.
+    const top = index === 0 ? 720 : 36
+    if (index) items.unshift(shape('rect', 0, 0, 1280, top, tint, {locked:true}))
+    const grid = []
+    for (let x = 32; x < 1280; x += 48)
+      grid.push(shape('rect', x, 0, 1, top, '#EDC843', {locked:true}))
+    for (let y = 16; y < top; y += 48)
+      grid.push(shape('rect', 0, y, 1280, 1, '#EDC843', {locked:true}))
+    items.splice(index ? 1 : 0, 0, ...grid)
   }
   const slide = newSlide(bg, items, layouts[index])
   if (themeIndex && index !== 10)

@@ -222,3 +222,16 @@ test('library content is readable, import filenames and undo history are admin o
    await assertFails(setDoc(doc(a,'settings/'+key),{value:[]}));
  }
 });
+
+test('ranking photo requires an opted-in owner and their saved upload', async () => {
+  const uid = 'rank-photo-owner';
+  const client = env.authenticatedContext(uid).firestore();
+  const ref = doc(client, 'campusMemberships', uid);
+  const url = 'https://res.cloudinary.com/djlt2chgd/image/upload/v1/profile.jpg';
+  const prefs = {alias:'Reader',optOut:false,firebaseRankConsent:true,privacyUpdatedAt:serverTimestamp()};
+  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'students',uid),{photoUrl:url}));
+  await assertFails(setDoc(ref,{...prefs,rankPhoto:url+'other'}));
+  await assertFails(setDoc(ref,{...prefs,rankPhoto:url,optOut:true}));
+  await assertSucceeds(setDoc(ref,{...prefs,rankPhoto:url}));
+  await assertSucceeds(setDoc(ref,{...prefs,optOut:true}));
+});

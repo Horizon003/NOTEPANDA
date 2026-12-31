@@ -579,53 +579,60 @@ class _WeekPager extends StatefulWidget {
 }
 
 class _WeekPagerState extends State<_WeekPager> {
+  final controller = PageController(initialPage: 260);
   int week = 0;
-  double drag = 0;
-  void move(int step) => setState(() => week = (week + step).clamp(-260, 260));
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Study week',
-    onIncrease: () => move(1),
-    onDecrease: () => move(-1),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) => drag = 0,
-      onHorizontalDragUpdate: (e) => drag += e.delta.dx,
-      onHorizontalDragEnd: (e) {
-        if (drag.abs() > 34 || e.velocity.pixelsPerSecond.dx.abs() > 230) {
-          move(drag < 0 ? 1 : -1);
-        }
-      },
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void moveTo(int page) {
+    final target = page.clamp(0, 520);
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (target - 260 - week).abs() > 3) {
+      controller.jumpToPage(target);
+      return;
+    }
+    controller.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context);
+    return Semantics(
+      label: 'Study week',
+      onIncrease: () => moveTo(261 + week),
+      onDecrease: () => moveTo(259 + week),
       child: Column(
         children: [
           if (week != 0)
             TextButton(
-              onPressed: () => setState(() => week = 0),
+              onPressed: () => moveTo(260),
               child: Text(
                 '${MaterialLocalizations.of(context).formatMonthYear(DateUtils.addDaysToDate(widget.now, 7 * week))} · Today',
               ),
             ),
-          AnimatedSwitcher(
-            duration: HMotion.duration(context, HMotion.medium),
-            transitionBuilder: (child, a) => FadeTransition(
-              opacity: a,
-              child: SlideTransition(
-                position: Tween(
-                  begin: const Offset(.09, 0),
-                  end: Offset.zero,
-                ).animate(a),
-                child: child,
-              ),
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(week),
-              child: widget.builder(week),
+          SizedBox(
+            height:
+                48 +
+                scale.scale(HType.body) * 1.6 +
+                scale.scale(HType.caption) * 1.6,
+            child: PageView.builder(
+              controller: controller,
+              itemCount: 521,
+              onPageChanged: (i) => setState(() => week = i - 260),
+              itemBuilder: (_, i) => Center(child: widget.builder(i - 260)),
             ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Water extends CustomPainter {
@@ -644,19 +651,16 @@ class _Water extends CustomPainter {
     path.lineTo(w, h);
     path.close();
     canvas.clipPath(path);
-    canvas.drawPaint(
-      Paint()
-        ..color =
-            (ink == Colors.white
-                    ? const Color(0xffffd267)
-                    : const Color(0xff149f93))
-                .withValues(alpha: .30),
-    );
-    for (int i = 0; i < 4; i++) {
+    canvas.drawPaint(Paint()..color = const Color(0xff48a6ff));
+    for (int i = 0; i < 10; i++) {
+      final progress = (phase + i * .137) % 1;
       canvas.drawCircle(
-        Offset(w * (.14 + i * .22), h - (h - y) * ((phase + i * .27) % 1)),
-        1.6,
-        Paint()..color = ink.withValues(alpha: .32),
+        Offset(
+          w * (.18 + .63 * ((i * .381) % 1)) + math.sin(progress * 7 + i) * 1.4,
+          h - (h - y) * progress,
+        ),
+        .8 + i % 3 * .35,
+        Paint()..color = Colors.white.withValues(alpha: .9 - progress * .45),
       );
     }
   }

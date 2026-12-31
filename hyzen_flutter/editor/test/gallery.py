@@ -59,7 +59,7 @@ def check(browser, kind):
     try:
         until(p, "[...document.querySelectorAll('.tile .thumbnail')].every(n=>n.firstChild)")
         labels = p.locator(".gallery-grid button").evaluate_all("nodes=>nodes.map(n=>n.ariaLabel)")
-        assert len(labels) == (12 if kind == "word" else 11), labels
+        assert len(labels) == (12 if kind == "word" else 12), labels
         shot(p, "templates-" + kind)
         p.set_viewport_size(dict(width=390, height=844))
         shot(p, kind + "-gallery")
