@@ -109,13 +109,13 @@ class _CoachState extends State<StudyCoach> {
     final (text, pose) = messages[page % messages.length];
     return LayoutBuilder(
       builder: (context, c) {
-        final size = widget.compact ? 0.0 : math.min(138.0, c.maxWidth * .38);
+        final size = widget.compact ? 0.0 : math.min(123.0, c.maxWidth * .36);
         return Stack(
           alignment: Alignment.centerRight,
           children: [
             Positioned(
               right: 6,
-              bottom: 21,
+              bottom: 17,
               child: SizedBox.square(
                 key: const ValueKey('home-hero-art'),
                 dimension: size,
@@ -158,7 +158,7 @@ class _CoachState extends State<StudyCoach> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, 14, size + 8, 0),
+                  padding: EdgeInsets.fromLTRB(16, 10, size + 8, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: DecoratedBox(
@@ -169,7 +169,7 @@ class _CoachState extends State<StudyCoach> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 13,
-                          vertical: 7,
+                          vertical: 5,
                         ),
                         child: AnimatedSwitcher(
                           duration: motion ? HMotion.medium : Duration.zero,

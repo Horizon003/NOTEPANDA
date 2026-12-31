@@ -85,19 +85,6 @@ class PandaIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: switch (mark) {
-      PandaMark.home => Icon(Iconsax.home_2_copy, size: size, color: color),
-      PandaMark.study => Icon(Iconsax.book_1_copy, size: size, color: color),
-      PandaMark.workspace => Icon(
-        Iconsax.folder_2_copy,
-        size: size,
-        color: color,
-      ),
-      PandaMark.shop => Icon(Iconsax.bag_2_copy, size: size, color: color),
-      PandaMark.downloads => Icon(
-        Iconsax.document_download_copy,
-        size: size,
-        color: color,
-      ),
       PandaMark.tools => Icon(Iconsax.setting_4_copy, size: size, color: color),
       PandaMark.files => Icon(Iconsax.folder_copy, size: size, color: color),
       _ => CustomPaint(
@@ -222,19 +209,31 @@ class _MarkPainter extends CustomPainter {
         canvas.drawPath(roof, pen);
         line(9.5, 16.5, 14.5, 16.5);
       case PandaMark.workspace:
-        box(2.5, 6.5, 19, 14, 3);
         canvas.drawPath(
           Path()
-            ..moveTo(8, 6)
-            ..lineTo(8, 5)
-            ..quadraticBezierTo(8, 3, 10, 3)
-            ..lineTo(14, 3)
-            ..quadraticBezierTo(16, 3, 16, 5)
-            ..lineTo(16, 6),
+            ..moveTo(17, 6)
+            ..lineTo(17, 5)
+            ..quadraticBezierTo(17, 3, 15, 3)
+            ..lineTo(5, 3)
+            ..quadraticBezierTo(3, 3, 3, 5)
+            ..lineTo(3, 19)
+            ..quadraticBezierTo(3, 21, 5, 21)
+            ..lineTo(8, 21),
           pen,
         );
-        line(3, 12, 21, 12);
-        line(12, 11.5, 12, 14.5);
+        line(6, 8, 13, 8);
+        line(6, 12, 10, 12);
+        canvas.drawPath(
+          Path()
+            ..moveTo(11, 21)
+            ..lineTo(12, 17)
+            ..lineTo(19, 10)
+            ..lineTo(22, 13)
+            ..lineTo(15, 20)
+            ..close(),
+          pen,
+        );
+        line(17, 12, 20, 15);
       case PandaMark.shop:
         box(4, 7, 16, 14, 3);
         canvas.drawArc(

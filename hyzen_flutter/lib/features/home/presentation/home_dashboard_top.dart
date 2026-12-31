@@ -1,4 +1,3 @@
-import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -28,11 +27,7 @@ PlannerEvent? nextAppointment(Iterable<PlannerEvent> events, DateTime now) {
 }
 
 class HomeDashboardTop extends ConsumerStatefulWidget {
-  const HomeDashboardTop({
-    super.key,
-    this.destinations = const SizedBox.shrink(),
-  });
-  final Widget destinations;
+  const HomeDashboardTop({super.key});
   @override
   ConsumerState<HomeDashboardTop> createState() => _HomeDashboardTopState();
 }
@@ -139,7 +134,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                   animate: ref.watch(boolPrefProvider('pref_ambient_motion')),
                   compact: large,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 17),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -158,7 +153,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
-                              const SizedBox(height: 5),
+                              const SizedBox(height: 2),
                               TweenAnimationBuilder<int>(
                                 tween: IntTween(
                                   begin: 0,
@@ -177,8 +172,8 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                   style: theme.textTheme.headlineMedium
                                       ?.copyWith(
                                         color: ink,
-                                        fontSize: HType.display,
-                                        height: 1.1,
+                                        fontSize: 24,
+                                        height: 1.05,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -1,
                                         fontFeatures: const [
@@ -187,7 +182,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                                       ),
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 3),
                               Text(
                                 'of ${p.dailyGoal} min  ·  ${(progress * 100).floor()}%',
                                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -197,7 +192,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: HSpace.md),
+                        const SizedBox(height: 5),
                         TweenAnimationBuilder<double>(
                           duration: HMotion.duration(context, HMotion.slow),
                           curve: HMotion.curve,
@@ -219,145 +214,40 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             ),
           ),
         ),
-        const SizedBox(height: HSpace.xs),
-        Material(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: reward.claimedToday
-                ? null
-                : const ValueKey('home-claim-streak'),
-            onTap: () => context.push('/study-streak'),
-            child: CustomPaint(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
-                ),
-                child: Row(
-                  children: [
-                    const SpotArt(Spot.streak, size: 36),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, box) {
-                          final title = Text(
-                            reward.streak == 0
-                                ? 'Start a streak'
-                                : '${reward.streak}-day streak',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontSize: large ? HType.body : HType.heading,
-                              color: theme.colorScheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          );
-                          final action = Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            decoration: const ShapeDecoration(
-                              color: ink,
-                              shape: StadiumBorder(),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    reward.claimedToday
-                                        ? 'Claimed today'
-                                        : 'Claim reward',
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      color: HColors.notebookYellow,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                                Icon(
-                                  reward.claimedToday
-                                      ? Icons.check_rounded
-                                      : Iconsax.arrow_right_3_copy,
-                                  size: 16,
-                                  color: HColors.notebookYellow,
-                                ),
-                              ],
-                            ),
-                          );
-                          if (large ||
-                              box.maxWidth <
-                                  MediaQuery.textScalerOf(context).scale(235)) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                title,
-                                const SizedBox(height: 5),
-                                action,
-                              ],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Expanded(child: title),
-                              const SizedBox(width: 4),
-                              action,
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+        const SizedBox(height: 4),
+        Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: large ? 56 : 25),
+              child: StudyWeekRibbon(
+                now: now,
+                days: p.days,
+                goalSeconds: p.dailyGoal * 60,
+                events: events,
+                claimed: reward.days.toSet(),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: HSpace.xs),
-        widget.destinations,
-        Row(
-          children: [
-            Expanded(
-              child: Text('This week', style: theme.textTheme.titleLarge),
-            ),
-            Flexible(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  key: const ValueKey('home-add-event'),
-                  onPressed: () =>
-                      context.push('/study-calendar?date=${calendarDay(now)}'),
-                  style: TextButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primaryFixed,
-                    foregroundColor: theme.colorScheme.onPrimaryFixed,
-                    shape: const StadiumBorder(),
+            Center(
+              child: TextButton.icon(
+                key: const ValueKey('home-add-event'),
+                onPressed: () =>
+                    context.push('/study-calendar?date=${calendarDay(now)}'),
+                style: TextButton.styleFrom(
+                  backgroundColor: HColors.notebookYellow,
+                  foregroundColor: HColors.ink,
+                  minimumSize: const Size(100, 32),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 5,
                   ),
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Iconsax.calendar_1_copy, size: 19),
-                  label: const FittedBox(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Add Event'),
-                        Rhythm(
-                          shift: true,
-                          child: Icon(Iconsax.arrow_right_3_copy, size: 15),
-                        ),
-                      ],
-                    ),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add Event'),
               ),
             ),
           ],
-        ),
-        const SizedBox(height: HSpace.xs),
-        StudyWeekRibbon(
-          now: now,
-          days: p.days,
-          goalSeconds: p.dailyGoal * 60,
-          events: events,
-          claimed: reward.days.toSet(),
         ),
         if (next != null) ...[
           const SizedBox(height: HSpace.xs),
@@ -405,6 +295,7 @@ class StudyWeekRibbon extends StatelessWidget {
     final t = Theme.of(context);
 
     return _WeekPager(
+      extraDots: events.isNotEmpty,
       now: now,
       builder: (delta) {
         final monday = DateTime(
@@ -456,13 +347,13 @@ class StudyWeekRibbon extends StatelessWidget {
                         borderRadius: BorderRadius.circular(24),
                         child: Padding(
                           padding: EdgeInsets.only(
-                            top: 9 - (i - 3) * (i - 3).toDouble(),
-                            bottom: (i - 3) * (i - 3).toDouble(),
+                            top: 27 - 3 * (i - 3) * (i - 3).toDouble(),
+                            bottom: 3 * (i - 3) * (i - 3).toDouble(),
                           ),
                           child: Container(
                             clipBehavior: Clip.antiAlias,
                             padding: const EdgeInsets.symmetric(
-                              vertical: 7,
+                              vertical: 4,
                               horizontal: 1,
                             ),
                             decoration: BoxDecoration(
@@ -576,7 +467,12 @@ class StudyWeekRibbon extends StatelessWidget {
 }
 
 class _WeekPager extends StatefulWidget {
-  const _WeekPager({required this.now, required this.builder});
+  const _WeekPager({
+    required this.now,
+    required this.builder,
+    required this.extraDots,
+  });
+  final bool extraDots;
   final DateTime now;
   final Widget Function(int) builder;
   @override
@@ -610,11 +506,14 @@ class _WeekPagerState extends State<_WeekPager> {
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context);
     return Semantics(
+      container: true,
+      explicitChildNodes: true,
       label: 'Study week',
       onIncrease: () => moveTo(261 + week),
       onDecrease: () => moveTo(259 + week),
       child: Column(
         children: [
+          if (week != 0) const SizedBox(height: 24),
           if (week != 0)
             TextButton(
               onPressed: () => moveTo(260),
@@ -624,7 +523,7 @@ class _WeekPagerState extends State<_WeekPager> {
             ),
           SizedBox(
             height:
-                48 +
+                (widget.extraDots ? 57 : 51) +
                 scale.scale(HType.body) * 1.6 +
                 scale.scale(HType.caption) * 1.6,
             child: PageView.builder(

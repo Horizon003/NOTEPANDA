@@ -436,16 +436,31 @@ void main() {
     },
   );
   testWidgets(
-    'Search precedes the study goal and all six shortcuts precede the calendar',
+    'Home places calendar below goal, then search, metrics and six shortcuts',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
       await open(tester, '/home');
       final search = find.byKey(const ValueKey('home-search-input'));
       final goal = find.byKey(const ValueKey('home-focus-card'));
       expect(
-        tester.getBottomLeft(search).dy,
-        lessThan(tester.getTopLeft(goal).dy),
+        tester.getBottomLeft(goal).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey("home-add-event"))).dy,
+        ),
       );
       final calendar = find.byType(StudyWeekRibbon);
+      expect(
+        tester.getBottomLeft(calendar).dy,
+        lessThan(tester.getTopLeft(search).dy),
+      );
+      final stats = find.byKey(const ValueKey('icon-time'));
+      expect(
+        tester.getBottomLeft(search).dy,
+        lessThan(tester.getTopLeft(stats).dy),
+      );
       for (final id in [
         'notes',
         'books',
@@ -456,10 +471,16 @@ void main() {
       ]) {
         final tile = find.byKey(ValueKey('home-action-$id'));
         expect(
-          tester.getBottomLeft(tile).dy,
-          lessThan(tester.getTopLeft(calendar).dy),
+          tester.getBottomLeft(stats).dy,
+          lessThan(tester.getTopLeft(tile).dy),
         );
         expect(tester.getSize(tile).shortestSide, greaterThanOrEqualTo(48));
+        expect(
+          tester.getBottomLeft(tile).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('dock-home'))).dy,
+          ),
+        );
       }
     },
   );
@@ -659,7 +680,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Home plan cards keep words intact at 320 and 360dp', (
+  testWidgets('Home quick access cards keep words intact at 320 and 360dp', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -679,14 +700,14 @@ void main() {
         await open(tester, '/home');
         expect(find.text('Notes, MCQs & past papers'), findsNothing);
         expect(find.text('Popular subjects'), findsNothing);
-        final title = find.text('Study library');
+        final title = find.text('Quick access');
         await tester.scrollUntilVisible(
           title,
           160,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        for (final label in ['Study library', 'Office workspace']) {
+        for (final label in ['Past papers', 'More tools']) {
           final finder = find.text(label);
           await tester.ensureVisible(finder);
           final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -909,16 +930,13 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  testWidgets('Home announcement preference hides the supplied content', (
+  testWidgets('Home omits announcements with either preference', (
     tester,
   ) async {
     await open(tester, '/home');
-    await tester.scrollUntilVisible(
-      find.text('Test academic announcement'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Test academic announcement'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('Test academic announcement'), findsNothing);
     container.read(boolPrefProvider('pref_announcements').notifier).set(false);
     await tester.pumpAndSettle();
     expect(find.text('Test academic announcement'), findsNothing);
@@ -990,16 +1008,15 @@ void main() {
       final Finder target;
       if (entry.key == 'Search academic resources') {
         target = find.byTooltip(entry.key);
-      } else if (entry.key == 'Study Library' ||
-          entry.key == 'Office Workspace') {
-        target = find.byWidgetPredicate(
-          (w) => w is HCard && w.semanticLabel == entry.key,
-        );
       } else {
-        target = find.byKey(ValueKey('dock-${entry.key.toLowerCase()}'));
+        final dock = switch (entry.key) {
+          'Study Library' => 'study',
+          'Office Workspace' => 'office',
+          _ => entry.key.toLowerCase(),
+        };
+        target = find.byKey(ValueKey('dock-$dock'));
       }
-      if (entry.key != 'Downloads' && entry.key != 'Shop') {
-        // Plan cards are lazy and may start below the first viewport.
+      if (entry.key == 'Search academic resources') {
         if (target.evaluate().isEmpty) {
           await tester.scrollUntilVisible(
             target,
@@ -2086,7 +2103,8 @@ void main() {
       ],
     );
     await open(tester, '/home');
-    expect(find.text('Start a streak'), findsOneWidget);
+    expect(find.text('Start a streak'), findsNothing);
+    expect(find.text('Claim streak'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-claim-streak')));
     await tester.pumpAndSettle();
     final today = find.byKey(
@@ -2130,15 +2148,16 @@ void main() {
   ) async {
     await open(tester, '/home');
     container.read(rewardProvider).apply({
-      'today': '2026-11-18',
+      'today': container.read(rewardProvider).today,
       'points': 950,
       'streak': 7,
       'bestStreak': 7,
-      'claimedDays': ['2026-11-18'],
+      'claimedDays': [container.read(rewardProvider).today],
       'claimedMilestones': [5],
     });
     await tester.pumpAndSettle();
     expect(find.text('My Points 950'), findsOneWidget);
+    expect(find.text('Claim streak'), findsNothing);
     await tester.tap(find.text('My Points 950'));
     await tester.pumpAndSettle();
     expect(find.text('My Points 950'), findsNothing);
@@ -2237,8 +2256,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     for (final name in ['Study Library', 'Office Workspace']) {
       await open(tester, '/home');
-      final card = find.byWidgetPredicate(
-        (w) => w is HCard && w.semanticLabel == name,
+      final card = find.byKey(
+        ValueKey(
+          name == 'Study Library' ? 'home-action-notes' : 'home-action-tools',
+        ),
       );
       await Scrollable.ensureVisible(tester.element(card), alignment: .5);
       await tester.pumpAndSettle();
@@ -2333,7 +2354,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await open(tester, '/home');
     expect(find.byKey(const ValueKey('home-hero-art')), findsOneWidget);
-    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('Your plan'), findsNothing);
+    expect(find.text('Assalamu Alaikum'), findsOneWidget);
     expect(
       tester.getRect(find.byTooltip('Profile & settings')).left,
       lessThan(40),
@@ -3175,25 +3197,33 @@ void main() {
               final button = tester.getRect(
                 find.byKey(const ValueKey('home-focus-card')),
               );
-              final reward = tester.getRect(
-                find.byKey(const ValueKey('home-claim-streak')),
-              );
+              final documentBottom = button.bottom + scrollable.position.pixels;
               final event = tester.getRect(
                 find.byKey(const ValueKey('home-add-event')),
               );
+              final eventBottom = event.bottom + scrollable.position.pixels;
+              final claim = find.byKey(const ValueKey('home-claim-streak'));
+              if (claim.evaluate().isEmpty) {
+                await tester.scrollUntilVisible(
+                  claim,
+                  200,
+                  scrollable: find.byType(Scrollable).first,
+                );
+              }
+              final rewardTop =
+                  tester.getRect(claim).top + scrollable.position.pixels;
               expect(
-                reward.bottom,
-                lessThanOrEqualTo(event.top),
+                eventBottom,
+                lessThanOrEqualTo(rewardTop),
                 reason: 'Claim and Add Event overlap at $width / $scale',
               );
-              final documentBottom = button.bottom + scrollable.position.pixels;
               await tester.scrollUntilVisible(
-                find.byKey(const ValueKey('home-professional-badge')),
+                find.byKey(const ValueKey('home-action-notes')),
                 250,
                 scrollable: find.byType(Scrollable).first,
               );
               final badge = tester.getRect(
-                find.byKey(const ValueKey('home-professional-badge')),
+                find.byKey(const ValueKey('home-action-notes')),
               );
               final documentTop = badge.top + scrollable.position.pixels;
               expect(

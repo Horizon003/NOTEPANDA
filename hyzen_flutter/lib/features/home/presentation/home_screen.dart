@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import '../../../core/widgets/rhythm.dart';
 import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import '../../../core/widgets/streak_art.dart';
 import '../../study_progress/achievement_badge.dart';
@@ -27,7 +29,6 @@ import '../../study_progress/study_tracker.dart';
 import '../../study_progress/campus_rank_screen.dart';
 import '../data/recent_controller.dart';
 import 'home_dashboard_top.dart';
-import 'announcement_carousel.dart';
 
 final homeClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 String homeGreeting(DateTime time) {
@@ -49,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
     final recent = ref
         .watch(recentProvider)
         .where((item) => settings.sectionEnabled(item.file.kind.sectionId));
-    final slides = ref.watch(announcementSlidesProvider);
+
     final downloads = ref.watch(downloadsProvider).values;
     final saved = downloads.where((r) => r.isAvailableOffline).length;
     final fresh = downloads
@@ -84,42 +85,13 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
+              const HomeDashboardTop(),
+              const SizedBox(height: 6),
               const HomeSearch(),
-              const SizedBox(height: 16),
-              HomeDashboardTop(
-                destinations: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Your plan',
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w500),
-                          ),
-                        ),
-                        TextButton(
-                          key: const ValueKey('home-professional-badge'),
-                          onPressed: () => context.push('/profile'),
-                          child: Text(
-                            profile?.professionalYear == null
-                                ? 'Your year'
-                                : 'Year ${profile!.professionalYear}',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    const HEntrance(order: 2, child: _PlanCards()),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              const SizedBox(height: 14),
-              const HEntrance(order: 3, child: _StudyStats()),
+              const SizedBox(height: 6),
+              const _StudyStats(),
+              const SizedBox(height: 4),
+              const _HomeQuickActions(),
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -161,12 +133,6 @@ class HomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ],
-              if (ref.watch(boolPrefProvider('pref_announcements')) &&
-                  slides.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                AnnouncementCarousel(slides: slides),
-                const SizedBox(height: 8),
               ],
               const SizedBox(height: 16),
             ],
@@ -252,109 +218,6 @@ class _ReadingListState extends State<_ReadingList> {
   );
 }
 
-class _PlanCards extends StatelessWidget {
-  const _PlanCards();
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final large = MediaQuery.textScalerOf(context).scale(22) > 22 * 1.3;
-    Widget planCard({required bool library}) {
-      final title = library ? 'Study library' : 'Office workspace';
-      final semantic = library ? 'Study Library' : 'Office Workspace';
-      final route = library ? '/study' : '/pdf-studio';
-      final color = t.colorScheme.surface;
-      return HCard(
-        color: color,
-        radius: 24,
-        shadow: false,
-        semanticLabel: semantic,
-        padding: EdgeInsets.zero,
-        onTap: () => context.go(route),
-        onLongPress: () => showCardPreview(
-          context,
-          title: semantic,
-          description: library
-              ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
-              : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
-          asset: library ? 'action-notes' : 'action-scan',
-          color: t.colorScheme.surface,
-          onOpen: () => context.go(route),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: CustomPaint(
-            child: Padding(
-              padding: const EdgeInsets.all(HSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      SpotArt(
-                        library ? Spot.library : Spot.workspace,
-                        size: 54,
-                      ),
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: t.colorScheme.surfaceContainer,
-                        child: Icon(
-                          Icons.arrow_forward_rounded,
-                          color: t.colorScheme.onSurface,
-                          size: 20,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: HSpace.xs),
-                  Text(
-                    title,
-                    style: t.textTheme.titleMedium?.copyWith(
-                      fontSize: 16,
-                      color: t.colorScheme.onSurface,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, box) {
-        final stack =
-            large || box.maxWidth < MediaQuery.textScalerOf(context).scale(326);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (stack) ...[
-              planCard(library: true),
-              const SizedBox(height: HSpace.md),
-              planCard(library: false),
-            ] else
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: planCard(library: true)),
-                    const SizedBox(width: HSpace.md),
-                    Expanded(child: planCard(library: false)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: HSpace.md),
-            const _HomeQuickActions(),
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _HomeQuickActions extends ConsumerWidget {
   const _HomeQuickActions();
   @override
@@ -400,7 +263,7 @@ class _HomeQuickActions extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final n =
-            box.maxWidth < 310 ||
+            box.maxWidth < 280 ||
                 MediaQuery.textScalerOf(context).scale(14) > 17
             ? 2
             : 3;
@@ -408,14 +271,14 @@ class _HomeQuickActions extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Quick access', style: t.textTheme.titleLarge),
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
             Wrap(
-              spacing: 12,
-              runSpacing: 12,
+              spacing: 8,
+              runSpacing: 6,
               children: [
                 for (final a in items)
                   SizedBox(
-                    width: (box.maxWidth - 12 * (n - 1)) / n,
+                    width: (box.maxWidth - 8 * (n - 1)) / n,
                     child: Tooltip(
                       message: a.$2,
                       child: Material(
@@ -424,22 +287,48 @@ class _HomeQuickActions extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(20),
                         child: InkWell(
                           key: ValueKey('home-action-${a.$1}'),
+                          onLongPress: a.$1 == 'notes' || a.$1 == 'tools'
+                              ? () {
+                                  final library = a.$1 == 'notes';
+                                  final semantic = library
+                                      ? 'Study Library'
+                                      : 'Office Workspace';
+                                  final route = library
+                                      ? '/study'
+                                      : '/pdf-studio';
+
+                                  showCardPreview(
+                                    context,
+                                    title: semantic,
+                                    description: library
+                                        ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
+                                        : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
+                                    asset: library
+                                        ? 'action-notes'
+                                        : 'action-scan',
+                                    color: t.colorScheme.surface,
+                                    onOpen: () => context.go(route),
+                                  );
+                                }
+                              : null,
                           onTap: () => a.$1 == 'tools'
                               ? context.go(a.$4)
                               : context.push(a.$4),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 16,
-                              horizontal: 4,
+                              vertical: 4,
+                              horizontal: 3,
                             ),
                             child: Column(
                               children: [
-                                SpotArt(a.$5, size: 52),
-                                const SizedBox(height: 8),
+                                SpotArt(a.$5, size: 28),
+                                const SizedBox(height: 1),
                                 Text(
                                   a.$3,
                                   textAlign: TextAlign.center,
-                                  style: t.textTheme.labelLarge,
+                                  style: t.textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ],
                             ),
@@ -462,7 +351,8 @@ class _StudyStats extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(studyTrackerProvider);
-    final streak = ref.watch(rewardProvider).streak;
+    final reward = ref.watch(rewardProvider);
+    final streak = reward.streak;
     final board = ref.watch(campusBoardProvider('semester')).valueOrNull;
     final entries = [
       (
@@ -484,46 +374,182 @@ class _StudyStats extends ConsumerWidget {
         'icon-rank',
       ),
     ];
+    final theme = Theme.of(context);
+    final motion = ref.watch(boolPrefProvider('pref_ambient_motion'));
     return LayoutBuilder(
       builder: (context, c) {
-        final columns = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 1 : 3;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final e in entries)
-              SizedBox(
-                width: (c.maxWidth - (columns - 1) * 8) / columns,
-                child: HCard(
-                  radius: 22,
-                  outlineColor: Theme.of(context).colorScheme.outlineVariant,
-                  shadow: false,
-                  onTap: () => context.push(e.$3),
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SpotArt(switch (e.$4) {
-                        'icon-streak' => Spot.streak,
-                        'icon-time' => Spot.progress,
-                        _ => Spot.rank,
-                      }, size: 36),
-                      const SizedBox(height: 6),
-                      Text(
-                        e.$1,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(e.$2, style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                ),
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final size = math.min(66.0, c.maxWidth / 3 - 8);
+        final enlarged = scale > 1.15;
+        final columns = scale > 1.6 ? 1 : 3;
+        final claim = !reward.claimedToday;
+        Widget metric(int i) {
+          final e = entries[i];
+          final prompt = claim && i == 0;
+          final value = Text(
+            e.$1,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+            textAlign: TextAlign.center,
+          );
+          final face = Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: theme.colorScheme.surface,
+              border: Border.all(
+                color: prompt
+                    ? HColors.notebookYellow
+                    : theme.colorScheme.outlineVariant,
+                width: prompt ? 2 : 1,
               ),
-          ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SpotArt(
+                  [Spot.streak, Spot.progress, Spot.rank][i],
+                  size: enlarged ? 40 : size * .42,
+                ),
+                if (!enlarged)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: value),
+                  ),
+              ],
+            ),
+          );
+          Widget content(double phase, Widget child) {
+            final wave = math.sin(math.pi * phase);
+            return Column(
+              children: [
+                if ((claim && columns == 3) || prompt)
+                  SizedBox(
+                    height: enlarged ? 40 : 31,
+                    child: prompt
+                        ? Opacity(
+                            alwaysIncludeSemantics: true,
+                            opacity: (1 - 1.4 * wave).clamp(0.0, 1.0),
+                            child: Transform.translate(
+                              offset: Offset(0, -3 * wave),
+                              child: Column(
+                                children: [
+                                  Flexible(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: HColors.notebookYellow,
+                                        borderRadius: BorderRadius.circular(32),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 2,
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'Claim streak',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: HColors.ink,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  const CircleAvatar(
+                                    radius: 3,
+                                    backgroundColor: HColors.notebookYellow,
+                                  ),
+                                  const SizedBox(height: 1),
+                                  const CircleAvatar(
+                                    radius: 1.5,
+                                    backgroundColor: HColors.notebookYellow,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                if (prompt)
+                  CustomPaint(painter: _RewardWave(phase), child: child)
+                else
+                  child,
+                if (enlarged) value,
+                const SizedBox(height: 3),
+                Text(
+                  e.$2,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            );
+          }
+
+          return SizedBox(
+            width: c.maxWidth / columns,
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                key: ValueKey(prompt ? 'home-claim-streak' : e.$4),
+                onTap: () => context.push(e.$3),
+                child: prompt && motion
+                    ? Rhythm(effect: content, child: face)
+                    : content(0, face),
+              ),
+            ),
+          );
+        }
+
+        return Wrap(
+          runSpacing: 8,
+          children: [for (int i = 0; i < entries.length; i++) metric(i)],
         );
       },
     );
   }
+}
+
+class _RewardWave extends CustomPainter {
+  const _RewardWave(this.phase);
+  final double phase;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (phase == 0 || phase == 1) return;
+    final center = size.center(Offset.zero);
+    final path = Path();
+    for (int i = 0; i <= 96; i++) {
+      final angle = i * math.pi / 48;
+      final radius =
+          size.width / 2 +
+          2 +
+          math.sin(phase * math.pi) *
+              (2 + 2 * math.sin(6 * angle - phase * 2 * math.pi));
+      final point = center + Offset.fromDirection(angle, radius);
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    canvas.drawPath(
+      path..close(),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = HColors.notebookYellow.withValues(
+          alpha: math.sin(phase * math.pi),
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RewardWave old) => old.phase != phase;
 }
 
 class LegalScreen extends StatelessWidget {
@@ -677,28 +703,38 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Tooltip(
-                          message: widget.name,
-                          child: Text(
-                            large
-                                ? widget.name
-                                : '${homeGreeting(ref.watch(homeClockProvider)())}, ${widget.name}',
-                            key: const ValueKey('home-greeting'),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
+                  if (!large)
+                    Text(
+                      'Assalamu Alaikum',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  Flexible(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Tooltip(
+                            message: widget.name,
+                            child: Text(
+                              large
+                                  ? widget.name
+                                  : '${homeGreeting(ref.watch(homeClockProvider)())}, ${widget.name}',
+                              key: const ValueKey('home-greeting'),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const AchievementBadge(),
-                    ],
+                        const AchievementBadge(),
+                      ],
+                    ),
                   ),
                 ],
               ),
