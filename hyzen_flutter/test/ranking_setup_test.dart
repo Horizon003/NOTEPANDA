@@ -28,8 +28,9 @@ class LiveRankingCloud extends Fake implements StudyCloud {
     String method,
     Map<String, dynamic> data,
   ) async {
-    if (failure != null)
+    if (failure != null) {
       throw FirebaseException(plugin: 'cloud_firestore', code: failure!);
+    }
     final limit = data['limit'] as int;
     requests.add(limit);
     return {

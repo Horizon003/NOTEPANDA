@@ -18,7 +18,8 @@ with sync_playwright() as pw:
             tab(p, 'Format')
         tool(p, 'Font')
         choose(p, 'Dancing Script')
-        apply(p)
+        if p.locator('dialog button.primary').count():
+            apply(p)
         assert 'Dancing Script' in str(snap(p)), kind
         p.keyboard.press('End')
         p.keyboard.type(' list')

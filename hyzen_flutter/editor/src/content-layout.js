@@ -45,13 +45,11 @@ function requireValue(ok, reason) {
   if (!ok) throw Error(reason)
 }
 const string = (v, max) => typeof v === 'string' && v.trim() && v.length <= max
-function fields(value, allowed) {
+function fields(value, allowed, issues, prefix = "") {
   requireValue(value && typeof value === 'object' && !Array.isArray(value), 'Expected an object.')
   for (const key of Object.keys(value)) {
-    requireValue(
-      allowed.includes(key),
-      'Unsupported field “' + key.slice(0, 64) + '”. Ask AI to use the example format.',
-    )
+    if (!allowed.includes(key) && issues.length < 300)
+      issues.push(prefix + 'Unsupported field “' + key.slice(0, 64) + '”. Ask AI to use the example format.')
   }
 }
 
@@ -92,14 +90,15 @@ function splitText(text, width, height) {
 }
 
 export function layoutContent(data, theme) {
-  fields(data, ['title', 'slides'])
-  requireValue(string(data.title, 100), 'Give the presentation a title of 1–100 characters.')
+  const issues = []
+  fields(data, ['title', 'slides'], issues)
+  if (!string(data.title, 100)) issues.push('Give the presentation a title of 1–100 characters.')
   requireValue(
     Array.isArray(data.slides) && data.slides.length && data.slides.length <= 100,
     'Use 1–100 slides.',
   )
   const [background, ink, accent, tint] = themes[theme]
-  const slides = [], issues = []
+  const slides = []
   const rect = (x, y, width, height, fill) => ({ type: 'rect', x, y, width, height, fill })
   const label = (
     text,
@@ -125,13 +124,16 @@ export function layoutContent(data, theme) {
   })
   for (const [index, s] of data.slides.entries()) {
     try {
-      fields(s, ['title', 'text', 'image', 'diagram', 'table', 'notes'])
-      requireValue(string(s.title, 100), 'Use a short slide title (1–100 characters).')
+      const before = issues.length
+      const prefix = 'Slide ' + (index + 1) + ': '
+      fields(s, ['title', 'text', 'image', 'diagram', 'table', 'notes'], issues, prefix)
+      if (!string(s.title, 100)) issues.push(prefix + 'Use a short slide title (1–100 characters).')
       for (const key of ['notes', 'text'])
-        if (key in s) requireValue(string(s[key], 1500000), key + ' must be a nonempty string.')
+        if (key in s && !string(s[key], 1500000)) issues.push(prefix + key + ' must be a nonempty string.')
       const visuals = ['table', 'diagram', 'image'].filter((k) => k in s)
-      requireValue(visuals.length <= 1, 'Use only one diagram, table or image per slide.')
-      requireValue(visuals.length || s.text, 'Add text, a diagram, a table or an image.')
+      if (visuals.length > 1) issues.push(prefix + 'Use only one diagram, table or image per slide.')
+      if (!visuals.length && !s.text) issues.push(prefix + 'Add text, a diagram, a table or an image.')
+      if (issues.length !== before) continue
       let size = 52
       while (size >= 32 && !fits(s.title, 1152, 130, size, true)) size -= 4
       requireValue(size >= 32, 'Shorten the title so it fits on two lines.')

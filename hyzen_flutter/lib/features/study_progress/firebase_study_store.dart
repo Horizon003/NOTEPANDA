@@ -7,8 +7,9 @@ import 'study_session.dart';
 String? rankPhoto(Object? raw) {
   if (raw is! String ||
       raw.length > 2048 ||
-      !raw.startsWith('https://res.cloudinary.com/djlt2chgd/image/upload/'))
+      !raw.startsWith('https://res.cloudinary.com/djlt2chgd/image/upload/')) {
     return null;
+  }
   final uri = Uri.tryParse(raw);
   return uri != null &&
           uri.path.startsWith('/djlt2chgd/image/upload/') &&

@@ -63,10 +63,15 @@ with sync_playwright() as pw:
         (pharm.replace('"diagram"', '"animation"', 1), 'Slide 2'),
         (example.replace('"Collect history"', '42'), 'step 1'),
         (example[:-20], 'Invalid JSON'),
+        (json.dumps(dict(title='', slides=[dict(notes=1),dict(text=42)])), 'Slide 2: text'),
+
     ]:
         paste(p, raw)
         msg = p.locator('.code-import [role=alert]').inner_text()
         assert reason in msg, (reason,msg)
+        if reason == 'Slide 2: text':
+            assert 'Slide 1: notes' in msg and 'Slide 1: Use a short' in msg and 'presentation a title' in msg
+            assert raw in p.locator('.repair-prompt').text_content()
         click(p, 'Copy Fix Prompt')
         until(p, 'host.clipboard.startsWith("Repair")')
         assert raw in p.evaluate('host.clipboard') and msg in p.evaluate('host.clipboard')
