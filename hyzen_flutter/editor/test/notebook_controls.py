@@ -21,6 +21,7 @@ with sync_playwright() as pw:
         if p.locator('dialog button.primary').count():
             apply(p)
         assert 'Dancing Script' in str(snap(p)), kind
+        until(p, "document.activeElement?.classList.contains('tiptap')")
         p.keyboard.press('End')
         p.keyboard.type(' list')
         check(p, 'Reading list')

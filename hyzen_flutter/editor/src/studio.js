@@ -209,6 +209,7 @@ export class Studio {
   async font() {
     const s = this.s,
       o = s.object
+    const selection = s.textEditor?.state.selection
     s.stopText()
     const fonts = new Set()
     for (const slide of s.model.slides || [{ objects: s.objects }])
@@ -238,20 +239,24 @@ export class Studio {
     })
     this.preview(o, {})
     if (result) this.change({ family: result })
+    if (selection && s.object?.id === o.id) s.editText([selection.from, selection.to])
   }
   async color() {
     const s = this.s,
       o = s.object
+    const selection = s.textEditor?.state.selection
     s.stopText()
     const value = await colorChoice('Text color', o.color, false, s, (c) =>
       this.preview(o, boxPatch(o, { color: c })),
     )
     this.preview(o, {})
     if (value) this.change({ color: value })
+    if (selection && s.object?.id === o.id) s.editText([selection.from, selection.to])
   }
   async controls(title, options, build) {
     const s = this.s,
       o = s.object
+    const selection = s.textEditor?.state.selection
     s.stopText()
     const patch = {}
     const result = await dialog(title, (body, done) => {
@@ -273,6 +278,7 @@ export class Studio {
     })
     this.preview(o, {})
     if (result) this.t.objects.change(result)
+    if (selection && s.object?.id === o.id) s.editText([selection.from, selection.to])
   }
   size() {
     const o = this.s.object
