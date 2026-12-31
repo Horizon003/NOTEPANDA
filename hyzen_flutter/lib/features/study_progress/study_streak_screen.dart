@@ -247,10 +247,24 @@ class StudyStreakScreen extends ConsumerWidget {
                     LayoutBuilder(
                       builder: (context, c) {
                         final scaler = MediaQuery.textScalerOf(context);
+                        // Reserve the widest caption, including letter spacing and
+                        // the inter-cell gap, before sizing the panda artwork.
+                        final label = TextPainter(
+                          text: TextSpan(
+                            text: 'Today',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          textScaler: scaler,
+                          textDirection: Directionality.of(context),
+                        )..layout(maxWidth: c.maxWidth);
                         final columns =
-                            (c.maxWidth / math.max(50, scaler.scale(42)))
+                            ((c.maxWidth + 4) /
+                                    (math.max(46, label.width.ceil()) + 4))
                                 .floor()
                                 .clamp(1, 7);
+                        final captionHeight = label.height.ceilToDouble();
+                        label.dispose();
                         final diameter = math.min(
                           74.0,
                           (c.maxWidth - 4 * (columns - 1)) / columns,
@@ -263,7 +277,7 @@ class StudyStreakScreen extends ConsumerWidget {
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: columns,
-                                mainAxisExtent: diameter + scaler.scale(20) + 4,
+                                mainAxisExtent: diameter + captionHeight + 5,
                                 crossAxisSpacing: 4,
                                 mainAxisSpacing: 8,
                               ),
