@@ -249,7 +249,8 @@ final calendarProvider = ChangeNotifierProvider<CalendarController>((ref) {
 });
 
 class StudyCalendarScreen extends ConsumerStatefulWidget {
-  const StudyCalendarScreen({super.key, this.initialDate});
+  const StudyCalendarScreen({super.key, this.initialDate, this.createEvent = false});
+  final bool createEvent;
   final DateTime? initialDate;
   @override
   ConsumerState<StudyCalendarScreen> createState() =>
@@ -257,6 +258,16 @@ class StudyCalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.createEvent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) edit();
+      });
+    }
+  }
+
   late DateTime selected = widget.initialDate ?? DateTime.now();
   Future<void> edit([PlannerEvent? existing]) async {
     final title = TextEditingController(text: existing?.title ?? '');

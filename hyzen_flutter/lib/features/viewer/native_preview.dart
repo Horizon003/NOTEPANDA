@@ -10,7 +10,11 @@ import 'preview_frame.dart';
 
 /// PDFium reads byte ranges. Offline save is a separate explicit operation.
 class NativePreview extends StatefulWidget {
-  const NativePreview({super.key, required this.url, this.tools});
+  const NativePreview({super.key, required this.url, this.tools,
+    this.initialPage = 1, this.onPageChanged, this.onOpened});
+  final VoidCallback? onOpened;
+  final int initialPage;
+  final ValueChanged<int>? onPageChanged;
   final String url;
   final ReaderTools? tools;
   @override
@@ -36,6 +40,7 @@ class _NativePreviewState extends State<NativePreview> {
   Widget build(BuildContext context) => _onlinePreview
       ? PreviewFrame(
           url: DriveLinks.previewUrl(widget.url),
+          onOpened: widget.onOpened,
           tools: widget.tools,
         )
       : FutureBuilder<DocumentRequest>(
@@ -100,6 +105,7 @@ class _NativePreviewState extends State<NativePreview> {
             if (data.publicFallback) {
               return PreviewFrame(
                 url: DriveLinks.previewUrl(widget.url),
+          onOpened: widget.onOpened,
                 tools: widget.tools,
               );
             }
@@ -111,7 +117,8 @@ class _NativePreviewState extends State<NativePreview> {
                   (_, __) {},
                 ),
                 builder: (context, file) => file.hasData
-                    ? OfflinePdf(path: file.data!.path, tools: widget.tools)
+                    ? OfflinePdf(path: file.data!.path, tools: widget.tools,
+                        onOpened: widget.onOpened)
                     : file.hasError
                     ? const Center(
                         child: Text(
@@ -123,6 +130,9 @@ class _NativePreviewState extends State<NativePreview> {
             }
             return OfflinePdf(
               tools: widget.tools,
+              onOpened: widget.onOpened,
+              initialPage: widget.initialPage,
+              onPageChanged: widget.onPageChanged,
               uri: data.uri,
               headers: data.headers,
               onOnlinePreview: DriveLinks.fileId(widget.url).isEmpty

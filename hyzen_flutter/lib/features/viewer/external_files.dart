@@ -223,7 +223,10 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _findSaved());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _findSaved();
+    });
   }
 
   Future<void> _findSaved() async {
@@ -236,7 +239,7 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
       if (file.id == linked &&
           await ref.read(studioStorageProvider).exists(file.internalFilePath)) {
         if (mounted) setState(() => _savedId = file.id);
-        if (mounted) context.replace('/pdf-studio/viewer/${file.id}');
+        if (mounted) context.replace('/pdf-studio/viewer/${file.id}?page=${file.lastOpenedPage}');
         return;
       }
     }
@@ -247,7 +250,7 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
         ).invokeMethod<String>('fingerprint', {'path': file.internalFilePath});
         if (hash == doc.id) {
           await prefs.setString('external_studio_${doc.id}', file.id);
-          if (mounted) context.replace('/pdf-studio/viewer/${file.id}');
+          if (mounted) context.replace('/pdf-studio/viewer/${file.id}?page=${file.lastOpenedPage}');
           return;
         }
       } catch (_) {}
@@ -341,7 +344,20 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
           () => _tools.run('out', context),
         ),
       ],
-      child: OfflinePdf(path: doc.path, tools: _tools),
+      child: OfflinePdf(
+        path: doc.path,
+        tools: _tools,
+        onOpened: () {
+          if (ref.read(externalHistoryProvider).any((d) => d.id == doc.id)) {
+            ref.read(externalHistoryProvider.notifier).add(
+              ExternalDocument(doc.id, doc.title, doc.path, DateTime.now()),
+            );
+          }
+        },
+        initialPage: ref.read(sharedPrefsProvider).getInt('external_page_${doc.id}') ?? 1,
+        onPageChanged: (page) => ref.read(sharedPrefsProvider)
+            .setInt('external_page_${doc.id}', page),
+      ),
     );
   }
 }
