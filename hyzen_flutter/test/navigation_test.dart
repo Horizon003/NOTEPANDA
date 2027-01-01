@@ -215,6 +215,9 @@ void main() {
   Future<void> expandHome(WidgetTester tester) async {
     final toggle = find.byKey(const ValueKey('home-see-all'));
     await tester.scrollUntilVisible(toggle, 150, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+    await tester.pumpAndSettle();
     if (find.text('See all').evaluate().isNotEmpty) {
       await tester.tap(toggle);
       await tester.pumpAndSettle();
@@ -253,13 +256,18 @@ void main() {
     await open(tester, '/home');
     expect(find.text('Resume reading'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-resume')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     final reader = tester.widget<OfflinePdf>(find.byType(OfflinePdf));
     expect(reader.path, path);
     expect(reader.initialPage, 7);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
-    await tester.pumpAndSettle();
-    expect(find.text('Workspace reading test body'), findsOneWidget);
+    // Native file IO runs outside the fake animation clock.
+    final body = find.text('Workspace reading test body');
+    for (var i = 0; i < 30 && body.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(body, findsOneWidget);
   });
 
   testWidgets('Hidden Shop keeps Downloads selected at its original route', (
@@ -1715,7 +1723,7 @@ void main() {
       await open(tester, '/home');
       if (action.$1 == 'downloads') await expandHome(tester);
       final button = find.byKey(ValueKey('home-action-${action.$1}'));
-      await tester.ensureVisible(button);
+      await Scrollable.ensureVisible(tester.element(button), alignment: .5);
       await tester.pumpAndSettle();
       final size = tester.getSize(button);
       expect(size.width, greaterThanOrEqualTo(48));
