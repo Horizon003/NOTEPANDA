@@ -1952,7 +1952,8 @@ void main() {
       final card = find.byWidgetPredicate(
         (w) => w is HCard && w.semanticLabel == name,
       );
-      await tester.ensureVisible(card);
+      await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+      await tester.pumpAndSettle();
       await tester.longPress(card);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('card-hold-preview')), findsOneWidget);
