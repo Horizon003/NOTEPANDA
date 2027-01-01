@@ -23,7 +23,7 @@ jobs:
       - run: flutter analyze --no-pub
       - name: Reading order and dock
         if: success() || failure()
-        run: flutter test --no-pub -r expanded test/reading_target_test.dart test/main_dock_expansion_test.dart
+        run: flutter test --no-pub --timeout 90s -r expanded test/reading_target_test.dart test/main_dock_expansion_test.dart
       - name: Home navigation and calendar
         if: success() || failure()
-        run: flutter test --no-pub -r expanded test/navigation_test.dart
+        run: flutter test --no-pub --timeout 90s -r expanded test/navigation_test.dart

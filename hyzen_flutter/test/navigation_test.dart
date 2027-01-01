@@ -256,7 +256,12 @@ void main() {
     await open(tester, '/home');
     expect(find.text('Resume reading'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-resume')));
-    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pump(const Duration(milliseconds: 500));
     final reader = tester.widget<OfflinePdf>(find.byType(OfflinePdf));
     expect(reader.path, path);
@@ -1682,11 +1687,11 @@ void main() {
         UncontrolledProviderScope(container: guest, child: const HyzenApp()),
       );
       await tester.pumpAndSettle();
-      guest.read(routerProvider).go('/imported-viewer?id=fixture-id');
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
+      await tester.runAsync(() async {
+        guest.read(routerProvider).go('/imported-viewer?id=fixture-id');
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
       await tester.pumpAndSettle();
       expect(find.text('External lecture.txt'), findsOneWidget);
       expect(find.text('This page could not be found'), findsNothing);
