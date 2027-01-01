@@ -1,9 +1,6 @@
 import '../../study_progress/achievement_badge.dart';
 import '../../auth/presentation/privacy_policy.dart';
-import '../../pdf_studio/data/pdf_studio_repository.dart';
-import '../../viewer/external_files.dart';
-import '../data/reading_target.dart';
-import 'shortcut_art.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/polish_ui.dart';
 import '../../search/presentation/home_search.dart';
@@ -86,19 +83,34 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
+              const HEntrance(child: HomeDashboardTop()),
+              const SizedBox(height: 16),
               const HomeSearch(),
               const SizedBox(height: 12),
-              ReadingBanner(target: latestReading(
-                recent,
-                ref.watch(pdfStudioHistoryProvider),
-                ref.watch(externalHistoryProvider),
-              )),
-              const SizedBox(height: 12),
-              const _StudyStats(),
-              const SizedBox(height: 8),
-              const _HomeQuickActions(),
-              const SizedBox(height: 16),
-              const HomeDashboardTop(),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Your plan',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('home-professional-badge'),
+                    onPressed: () => context.push('/profile'),
+                    child: Text(
+                      profile?.professionalYear == null
+                          ? 'Your year'
+                          : 'Year ${profile!.professionalYear}',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const HEntrance(order: 2, child: _PlanCards()),
+              const SizedBox(height: 14),
+              const HEntrance(order: 3, child: _StudyStats()),
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -242,6 +254,8 @@ class _PlanCards extends StatelessWidget {
                   ],
                 ),
               ),
+            const SizedBox(height: 12),
+            const _HomeQuickActions(),
           ],
         );
       },
@@ -249,98 +263,61 @@ class _PlanCards extends StatelessWidget {
   }
 }
 
-class _HomeQuickActions extends ConsumerStatefulWidget {
+class _HomeQuickActions extends ConsumerWidget {
   const _HomeQuickActions();
-
   @override
-  ConsumerState<_HomeQuickActions> createState() => _QuickState();
-}
-
-class _QuickState extends ConsumerState<_HomeQuickActions> {
-  bool expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = ref.watch(siteSettingsProvider);
-    final profile = ref.watch(profileProvider).valueOrNull;
-    final actions = [
-      if (settings.sectionEnabled('notes')) ('notes', 'Notes', '/study/notes'),
-      if (settings.sectionEnabled('special')) ('books', 'Books', '/study/special'),
-      if (settings.sectionEnabled('papers')) ('papers', 'Past papers', '/study/papers'),
-      ('scan', 'Scan', '/create-pdf?source=camera'),
-      if (settings.sectionEnabled('mcqs')) ('mcqs', 'MCQs', '/study/mcqs'),
-      ('pdf', 'PDF tools', '/pdf-studio'),
-      if (expanded) ('downloads', 'Downloads', '/downloads'),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(children: [
-          Expanded(child: Text('Quick access', style: Theme.of(context).textTheme.titleLarge)),
-          TextButton(
-            key: const ValueKey('home-see-all'),
-            onPressed: () => setState(() => expanded = !expanded),
-            child: Text(expanded ? 'Show less' : 'See all'),
-          ),
-        ]),
-        LayoutBuilder(builder: (context, box) {
-          final min = MediaQuery.textScalerOf(context).scale(88);
-          final columns = (box.maxWidth / min).floor().clamp(1, 3);
-          final width = (box.maxWidth - 8 * (columns - 1)) / columns;
-          return Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final (id, label, route) in actions)
-              SizedBox(
-                width: width,
-                child: Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  elevation: 2,
-                  shadowColor: Colors.black26,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('home-action-$id'),
-                    onTap: () => context.push(route),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Column(children: [
-                        if (id == 'downloads')
-                          const Icon(Icons.download_rounded, size: 54)
-                        else
-                          CustomPaint(size: const Size.square(54), painter: ShortcutArt(id)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notes = ref.watch(
+      sectionEnabledProvider(LibraryKind.notes.sectionId),
+    );
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          for (final action in [
+            if (notes) ('notes', 'Open notes', 'Notes', '/study/notes'),
+            ('scan', 'Scan a document', 'Scan', '/create-pdf?source=camera'),
+            ('downloads', 'Open downloads', 'Downloads', '/downloads'),
+          ])
+            Expanded(
+              child: Tooltip(
+                message: action.$2,
+                child: InkWell(
+                  key: ValueKey('home-action-${action.$1}'),
+                  onTap: () => context.push(action.$4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 2,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(switch (action.$1) {
+                          'notes' => Iconsax.note_text_copy,
+                          'scan' => Iconsax.scan_copy,
+                          _ => Iconsax.document_download_copy,
+                        }, size: 24),
                         const SizedBox(height: 4),
-                        Text(label, style: Theme.of(context).textTheme.labelLarge,
-                            textAlign: TextAlign.center),
-                      ]),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            action.$3,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-          ]);
-        }),
-        if (expanded) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Your plan',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                  TextButton(
-                    key: const ValueKey('home-professional-badge'),
-                    onPressed: () => context.push('/profile'),
-                    child: Text(
-                      profile?.professionalYear == null
-                          ? 'Your year'
-                          : 'Year ${profile!.professionalYear}',
-                    ),
-                  ),
-                ],
-              ),
-          const _PlanCards(),
+            ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -372,56 +349,44 @@ class _StudyStats extends ConsumerWidget {
         'icon-rank',
       ),
     ];
-    final theme = Theme.of(context);
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final stacked = scale > 1.35;
-    final compact = MediaQuery.sizeOf(context).width < 390 * scale;
-    Widget metric((String, String, String, String) e) {
-      final icon = switch (e.$4) {
-        'icon-streak' => const Icon(Icons.local_fire_department_rounded, color: Colors.deepOrange),
-        'icon-time' => const Icon(Icons.bar_chart_rounded, color: Colors.blue),
-        _ => const Icon(Icons.emoji_events_rounded, color: Colors.amber),
-      };
-      final text = Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(e.$1, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        Text(e.$2, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-      ]);
-      return InkWell(
-        key: e.$2 == 'Streak' && !ref.watch(rewardProvider).claimedToday
-            ? const ValueKey('home-claim-streak') : null,
-        onTap: () => context.push(e.$3),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: compact && !stacked
-              ? Column(children: [icon, text])
-              : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  icon, const SizedBox(width: 4), Flexible(child: text),
-                ]),
-        ),
-      );
-    }
-
-    return Material(
-      key: const ValueKey('home-statistics'),
-      color: theme.colorScheme.surfaceContainerLow,
-      elevation: 2,
-      shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: stacked
-          ? Column(children: [
-              for (final entry in entries) ...[
-                if (entry != entries.first) const Divider(height: 1),
-                metric(entry),
-              ],
-            ])
-          : IntrinsicHeight(child: Row(children: [
-              for (final entry in entries) ...[
-                if (entry != entries.first)
-                  const VerticalDivider(width: 1, indent: 12, endIndent: 12),
-                Expanded(child: metric(entry)),
-              ],
-            ])),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final columns = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 1 : 3;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final e in entries)
+              SizedBox(
+                width: (c.maxWidth - (columns - 1) * 8) / columns,
+                child: HCard(
+                  radius: 22,
+                  outlineColor: const Color(0xFFD2CADF),
+                  shadow: false,
+                  onTap: () => context.push(e.$3),
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(switch (e.$4) {
+                        'icon-streak' => Iconsax.flash_copy,
+                        'icon-time' => Iconsax.timer_1_copy,
+                        _ => Iconsax.cup_copy,
+                      }, size: 24),
+                      const SizedBox(height: 6),
+                      Text(
+                        e.$1,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(e.$2, style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -537,36 +502,86 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!large)
-                    const Text('Assalamu Alaikum', maxLines: 1,
-                        overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12)),
-                  Row(children: [
-                    Flexible(child: Text(
-                      widget.name,
-                      key: const ValueKey('home-greeting'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700, height: 1.1,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: (large && MediaQuery.sizeOf(context).width < 480)
+                            ? Tooltip(
+                                message: widget.name,
+                                child: Text(
+                                  widget.name,
+                                  key: const ValueKey('home-greeting'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                'Hello, ${widget.name}',
+                                key: const ValueKey('home-greeting'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.4,
+                                ),
+                              ),
                       ),
-                    )),
-                    const AchievementBadge(),
-                  ]),
+                      const AchievementBadge(),
+                    ],
+                  ),
+                  if (showPoints)
+                    Row(
+                      children: [
+                        if (showPoints)
+                          Flexible(
+                            child: InkWell(
+                              onTap: () => setState(() => showPoints = false),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
+                                child: TweenAnimationBuilder<int>(
+                                  tween: IntTween(begin: 0, end: reward.points),
+                                  duration: HMotion.duration(
+                                    context,
+                                    HMotion.slow,
+                                  ),
+                                  curve: HMotion.curve,
+                                  builder: (context, points, _) => Text(
+                                    'My Points $points',
+                                    semanticsLabel:
+                                        'My Points ${reward.points}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color:
+                                              theme.brightness ==
+                                                  Brightness.dark
+                                              ? theme.colorScheme.primary
+                                              : const Color(0xFF704821),
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
-            if (showPoints)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .23),
-                child: TextButton(
-                  onPressed: () => setState(() => showPoints = false),
-                  child: FittedBox(
-                    child: Text('★ ${reward.points} pts',
-                        semanticsLabel: 'My Points ${reward.points}',
-                        style: theme.textTheme.labelLarge),
-                  ),
-                ),
-              ),
+            HGlassButton(
+              icon: 'icon-search',
+              label: 'Search academic resources',
+              onTap: () => context.go('/search', extra: true),
+            ),
             HGlassButton(
               key: homeNoticeBellKey,
               icon: 'icon-bell',

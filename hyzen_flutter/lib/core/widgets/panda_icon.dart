@@ -77,26 +77,14 @@ enum PandaMark {
 }
 
 class PandaIcon extends StatelessWidget {
-  const PandaIcon(this.mark, {super.key, this.size = 24, this.color, this.filled = false});
-  final bool filled;
+  const PandaIcon(this.mark, {super.key, this.size = 24, this.color});
   final PandaMark mark;
   final double size;
   final Color? color;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: filled ? Icon(
-      switch (mark) {
-        PandaMark.home => Icons.home_rounded,
-        PandaMark.study => Icons.menu_book_rounded,
-        PandaMark.workspace => Icons.folder_rounded,
-        PandaMark.shop => Icons.shopping_bag_rounded,
-        PandaMark.downloads => Icons.download_rounded,
-        _ => Icons.circle,
-      },
-      size: size,
-      color: color,
-    ) : switch (mark) {
+    child: switch (mark) {
       PandaMark.home => Icon(Iconsax.home_2_copy, size: size, color: color),
       PandaMark.study => Icon(Iconsax.book_1_copy, size: size, color: color),
       PandaMark.workspace => Icon(

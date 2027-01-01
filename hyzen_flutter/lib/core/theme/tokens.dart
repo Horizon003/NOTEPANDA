@@ -8,8 +8,6 @@ class HColors {
   HColors._();
   static const focusInk = Color(0xFF282444);
   // Brand
-  static const pandaYellow = Color(0xFFFFDA53);
-  static const pandaCharcoal = Color(0xFF242421);
   static const primary = Color(0xFF18181B);
   static const primaryDeep = Color(0xFF121216);
   static const primarySoft = Color(0xFFFFE8C3);

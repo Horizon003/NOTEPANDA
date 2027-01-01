@@ -689,6 +689,7 @@ class PdfStudioFileViewerScreen extends ConsumerStatefulWidget {
 
 class _PdfStudioFileViewerScreenState
     extends ConsumerState<PdfStudioFileViewerScreen> {
+  bool _recorded = false;
   final _tools = ReaderTools();
 
   void _tool(StudioTool tool, StudioFileItem file) =>
@@ -746,6 +747,14 @@ class _PdfStudioFileViewerScreenState
         slides: active.isPresentation,
         project: active,
       );
+    }
+    if (!_recorded) {
+      _recorded = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(pdfStudioHistoryProvider.notifier).recordOpen(active.id);
+        }
+      });
     }
     void edit() => Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
@@ -861,12 +870,6 @@ class _PdfStudioFileViewerScreenState
         path: active.internalFilePath,
         tools: _tools,
         initialPage: widget.initialPage,
-        onOpened: () => ref.read(pdfStudioHistoryProvider.notifier).recordOpen(active.id),
-        onPageChanged: (page) {
-          if (mounted && page != active.lastOpenedPage) {
-            ref.read(pdfStudioHistoryProvider.notifier).recordOpen(active.id, page: page);
-          }
-        },
       ),
     );
   }

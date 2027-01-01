@@ -8,8 +8,7 @@ import 'reader_chrome.dart';
 
 /// Android/iOS: isolated WebView ONLY for Google Drive preview (not an app shell).
 class PreviewFrame extends StatefulWidget {
-  const PreviewFrame({super.key, required this.url, this.tools, this.onOpened});
-  final VoidCallback? onOpened;
+  const PreviewFrame({super.key, required this.url, this.tools});
   final String url;
   final ReaderTools? tools;
   @override
@@ -70,7 +69,6 @@ class _PreviewFrameState extends State<PreviewFrame> {
                     page?.host == preview.host &&
                     page?.path == preview.path;
               });
-              if (_loaded) widget.onOpened?.call();
             }
             await _c.runJavaScript("""
               (function() {

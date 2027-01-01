@@ -154,7 +154,7 @@ class _DockState extends State<_ExpandingDock>
                       math.max(48.0, (width - 24) / n),
                     );
                     final spare = width - n * base;
-                    const icon = 28.0;
+                    final icon = width < 300 ? 21.0 : 23.0;
                     final scale = MediaQuery.textScalerOf(context);
                     final style = SoftPillBar._expandingLabelStyle(context)
                         .copyWith(
@@ -274,7 +274,7 @@ class _DockButtonState extends State<_DockButton> {
     final title = widget.item.label;
     final enabled = widget.item.onTap != null;
     final w = widget.weight;
-    final ink = widget.selected || w >= .5 ? HColors.pandaCharcoal : c.onSurface;
+    final ink = w < .5 ? c.onSurface : c.onInverseSurface;
     return Semantics(
       key: widget.item.key,
       label: title,
@@ -303,7 +303,7 @@ class _DockButtonState extends State<_DockButton> {
                   : 1,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: HColors.pandaYellow.withValues(alpha: w),
+                  color: c.inverseSurface.withValues(alpha: w),
                   shape: StadiumBorder(
                     side: enabled && _focused
                         ? BorderSide(
@@ -327,7 +327,7 @@ class _DockButtonState extends State<_DockButton> {
                             size: widget.iconSize,
                           ),
                           child: Transform.scale(
-                            scale: .87 + .13 * w,
+                            scale: .92 + .08 * w,
                             child: widget.item.icon,
                           ),
                         ),
