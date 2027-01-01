@@ -870,6 +870,11 @@ class _PdfStudioFileViewerScreenState
         path: active.internalFilePath,
         tools: _tools,
         initialPage: widget.initialPage,
+        onPageChanged: (page) {
+          if (mounted && page != active.lastOpenedPage) {
+            ref.read(pdfStudioHistoryProvider.notifier).recordOpen(active.id, page: page);
+          }
+        },
       ),
     );
   }

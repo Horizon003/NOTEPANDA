@@ -223,7 +223,17 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _findSaved());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final doc = widget.document;
+      if (doc == null) return;
+      if (ref.read(externalHistoryProvider).any((d) => d.id == doc.id)) {
+        ref.read(externalHistoryProvider.notifier).add(
+          ExternalDocument(doc.id, doc.title, doc.path, DateTime.now()),
+        );
+      }
+      _findSaved();
+    });
   }
 
   Future<void> _findSaved() async {
@@ -341,7 +351,13 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
           () => _tools.run('out', context),
         ),
       ],
-      child: OfflinePdf(path: doc.path, tools: _tools),
+      child: OfflinePdf(
+        path: doc.path,
+        tools: _tools,
+        initialPage: ref.read(sharedPrefsProvider).getInt('external_page_${doc.id}') ?? 1,
+        onPageChanged: (page) => ref.read(sharedPrefsProvider)
+            .setInt('external_page_${doc.id}', page),
+      ),
     );
   }
 }

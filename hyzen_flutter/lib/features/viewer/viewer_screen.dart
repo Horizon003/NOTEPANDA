@@ -176,6 +176,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final rec = ref.watch(downloadForUrlProvider(f.url));
     final ready = rec?.isReady == true && !kIsWeb;
     final showOffline = ready && !_preferOnline;
+    final prefs = ref.read(sharedPrefsProvider);
+    final pageKey = 'reading_page_${DriveLinks.offlineKey(f.url)}';
+    final page = prefs.getInt(pageKey) ?? 1;
+    void remember(int value) {
+      if (prefs.getInt(pageKey) != value) prefs.setInt(pageKey, value);
+    }
     final downloading = rec?.status == DownloadStatus.downloading;
     return ReaderScaffold(
       title: f.title,
@@ -295,6 +301,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
               key: ValueKey('${rec!.key}:${rec.savedAt}:${rec.localPath}'),
               path: rec.localPath!,
               tools: _tools,
+              initialPage: page,
+              onPageChanged: remember,
               onOpened: () => ref
                   .read(downloadsProvider.notifier)
                   .markOpened(
@@ -303,7 +311,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                     savedAt: rec.savedAt,
                   ),
             )
-          : NativePreview(key: ValueKey(f.url), url: f.url, tools: _tools),
+          : NativePreview(key: ValueKey(f.url), url: f.url, tools: _tools,
+              initialPage: page, onPageChanged: remember),
     );
   }
 }

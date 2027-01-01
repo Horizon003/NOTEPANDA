@@ -361,7 +361,7 @@ void main() {
       );
       expect(icon.mark, expected[i].$3);
       final size = tester.getSize(find.byWidget(icon));
-      expect(size.width, inInclusiveRange(21, 24));
+      expect(size.width, equals(28.0));
       expect(size.height, size.width);
       await tester.tap(_tab(destination));
       await tester.pumpAndSettle();

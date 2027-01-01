@@ -212,6 +212,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> expandHome(WidgetTester tester) async {
+    final toggle = find.byKey(const ValueKey('home-see-all'));
+    await tester.scrollUntilVisible(toggle, 150, scrollable: find.byType(Scrollable).first);
+    if (find.text('See all').evaluate().isNotEmpty) {
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  testWidgets('Curved calendar swipes a week and adds on the displayed date', (tester) async {
+    qaClock = DateTime(2026, 11, 18);
+    await open(tester, '/home');
+    final week = find.byKey(const ValueKey('home-week-carousel'));
+    await tester.scrollUntilVisible(week, 150, scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(week), alignment: .5);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('19')).dy, greaterThan(tester.getCenter(find.text('16')).dy));
+    await tester.drag(week, Offset(-tester.getSize(week).width * .8, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-add-event')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan 25/11'), findsOneWidget);
+  });
+
   testWidgets('Hidden Shop keeps Downloads selected at its original route', (
     tester,
   ) async {
@@ -273,6 +297,7 @@ void main() {
           );
     }
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Session 1'), 150, scrollable: find.byType(Scrollable).first);
     expect(find.text('Session 1'), findsOneWidget);
     expect(find.text('Session -30'), findsNothing);
     qaClock = qaClock.add(const Duration(minutes: 2));
@@ -467,6 +492,7 @@ void main() {
             .read(displayScaleProvider('ui_element_scale').notifier)
             .set(1.15);
         await open(tester, '/home');
+        await expandHome(tester);
         final title = find.text('Study library');
         await tester.scrollUntilVisible(
           title,
@@ -658,10 +684,10 @@ void main() {
         final greeting = tester.widget<Text>(
           find.byKey(const ValueKey('home-greeting')),
         );
-        expect(greeting.data, 'Hello, Ali');
+        expect(greeting.data, 'Ali');
         expect(find.text('Today 1 Jan'), findsNothing);
         expect(greeting.style!.color, isNot(HColors.mint));
-        expect(find.text('Hello, Ali'), findsOneWidget);
+        expect(find.text('Assalamu Alaikum'), findsOneWidget);
         final accountAction = tester.getSize(
           find.byTooltip('Profile & settings'),
         );
@@ -777,6 +803,7 @@ void main() {
         target = find.byTooltip(entry.key);
       } else if (entry.key == 'Study Library' ||
           entry.key == 'Office Workspace') {
+        await expandHome(tester);
         target = find.byWidgetPredicate(
           (w) => w is HCard && w.semanticLabel == entry.key,
         );
@@ -851,11 +878,11 @@ void main() {
         reason: 'Interrupted transfers restore as paused',
       );
       await tester.scrollUntilVisible(
-        find.text('Actual recent notes'),
+        find.descendant(of: find.byType(FileTile), matching: find.text('Actual recent notes')),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Actual recent notes'), findsOneWidget);
+      expect(find.text('Actual recent notes'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1660,6 +1687,7 @@ void main() {
       ('downloads', '/downloads', DownloadsScreen),
     ]) {
       await open(tester, '/home');
+      if (action.$1 == 'downloads') await expandHome(tester);
       final button = find.byKey(ValueKey('home-action-${action.$1}'));
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
@@ -1723,7 +1751,8 @@ void main() {
   ) async {
     qaClock = DateTime(2026, 11, 18);
     await open(tester, '/home');
-    await tester.ensureVisible(find.byType(StudyWeekRibbon));
+    await tester.scrollUntilVisible(find.byType(StudyWeekRibbon), 160, scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.byType(StudyWeekRibbon)), alignment: .5);
     await tester.tap(
       find.descendant(
         of: find.byType(StudyWeekRibbon),
@@ -1782,10 +1811,10 @@ void main() {
       'claimedMilestones': [5],
     });
     await tester.pumpAndSettle();
-    expect(find.text('My Points 950'), findsOneWidget);
-    await tester.tap(find.text('My Points 950'));
+    expect(find.text('★ 950 pts'), findsOneWidget);
+    await tester.tap(find.text('★ 950 pts'));
     await tester.pumpAndSettle();
-    expect(find.text('My Points 950'), findsNothing);
+    expect(find.text('★ 950 pts'), findsNothing);
     expect(container.read(rewardProvider).points, 950);
   });
   testWidgets(
@@ -1880,6 +1909,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     for (final name in ['Study Library', 'Office Workspace']) {
       await open(tester, '/home');
+      await expandHome(tester);
       final card = find.byWidgetPredicate(
         (w) => w is HCard && w.semanticLabel == name,
       );
@@ -1975,7 +2005,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await open(tester, '/home');
     expect(find.byKey(const ValueKey('home-hero-art')), findsOneWidget);
-    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('Quick access'), findsOneWidget);
     expect(
       tester.getRect(find.byTooltip('Profile & settings')).left,
       lessThan(40),
@@ -2670,6 +2700,7 @@ void main() {
                 find.byKey(const ValueKey('home-focus-card')),
               );
               final documentBottom = button.bottom + scrollable.position.pixels;
+              await expandHome(tester);
               await tester.scrollUntilVisible(
                 find.byKey(const ValueKey('home-professional-badge')),
                 250,
