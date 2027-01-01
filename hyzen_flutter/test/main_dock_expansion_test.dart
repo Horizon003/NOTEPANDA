@@ -157,6 +157,11 @@ void main() {
           }
           await tester.pumpAndSettle();
           _expectExpanded(tester, destination);
+          final selectedIcon = find.descendant(
+            of: _tab(destination), matching: find.byType(PandaIcon),
+          );
+          expect(tester.widget<PandaIcon>(selectedIcon).filled, isTrue);
+          expect(IconTheme.of(tester.element(selectedIcon)).color, const Color(0xFF242421));
           final label = find.descendant(
             of: _tab(destination),
             matching: find.byType(Text),

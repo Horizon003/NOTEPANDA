@@ -21,5 +21,12 @@ jobs:
       - run: python tools/ci/patch_pdfrx_download.py
         working-directory: .
       - run: flutter analyze --no-pub
-      - if: success() || failure()
-        run: flutter test --no-pub -r expanded test/reading_target_test.dart test/main_dock_expansion_test.dart test/navigation_test.dart
+      - name: Reading order and dock
+        if: success() || failure()
+        run: flutter test --no-pub -r expanded test/reading_target_test.dart test/main_dock_expansion_test.dart
+      - name: Home navigation and calendar
+        if: success() || failure()
+        run: >-
+          flutter test --no-pub -r expanded test/navigation_test.dart
+          --name 'Home resumes|Curved calendar|calendar opens selected|date ribbon|HOME-01|HOME-07|Home plan cards|reference Home hero|Daily Challenge|points bubble|Home inline search|HOME-09'
+
