@@ -8,11 +8,12 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/theme/tokens.dart';
 import 'study_coach.dart';
+import '../../../core/widgets/streak_art.dart';
 
 import '../../study_progress/study_tracker.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../study_progress/study_calendar.dart';
-import 'home_screen.dart' show homeClockProvider;
+import 'home_screen.dart' show homeClockProvider, homeGreeting;
 
 /// Keep the next appointment visible even when its date is outside the ribbon.
 PlannerEvent? nextAppointment(Iterable<PlannerEvent> events, DateTime now) {
@@ -89,15 +90,6 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
     _schedule(now, next);
     final local = MaterialLocalizations.of(context);
     const ink = HColors.primary;
-    final name =
-        ref.watch(profileProvider).valueOrNull?.firstName ??
-        ref
-            .watch(authStateProvider)
-            .valueOrNull
-            ?.displayName
-            ?.split(' ')
-            .first ??
-        '';
     final minutes = p.todaySeconds ~/ 60;
     final elapsed = p.todaySeconds > 0 && minutes == 0
         ? '${p.todaySeconds} sec'
@@ -116,98 +108,107 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             hint: 'View study progress',
             child: InkWell(
               onTap: () => context.push('/study-progress'),
-              child: Ink(
-                decoration: const BoxDecoration(
-                  image: DecorationImage(
-                    image: ResizeImage(
-                      AssetImage('assets/mascot/notebook.png'),
-                      width: 860,
-                    ),
-                    fit: BoxFit.cover,
-                    opacity: .22,
-                  ),
-                ),
+              child: CustomPaint(
+                painter: const StreakGrid(),
                 child: StudyCoach(
-                  name: name,
+                  greeting: homeGreeting(now),
                   progress: progress,
                   now: now,
                   animate: ref.watch(boolPrefProvider('pref_ambient_motion')),
                   compact: large,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(right: large ? 0 : 104),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        complete && large
+                            ? 'Goal reached'
+                            : 'Today’s study goal',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      TweenAnimationBuilder<int>(
+                        tween: IntTween(
+                          begin: 0,
+                          end: minutes == 0 ? p.todaySeconds : minutes,
+                        ),
+                        duration: HMotion.duration(context, HMotion.slow),
+                        curve: HMotion.curve,
+                        builder: (context, value, _) => Text.rich(
+                          TextSpan(
                             children: [
-                              Text(
-                                complete
-                                    ? 'Daily goal reached'
-                                    : 'Daily study goal',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontSize: large ? HType.body : HType.heading,
+                              TextSpan(
+                                text: p.todaySeconds > 0 && minutes == 0
+                                    ? '$value sec'
+                                    : '$value min',
+                                style: theme.textTheme.headlineMedium?.copyWith(
                                   color: ink,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 23,
+                                  height: 1.15,
+                                  letterSpacing: -.7,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              TweenAnimationBuilder<int>(
-                                tween: IntTween(
-                                  begin: 0,
-                                  end: minutes == 0 ? p.todaySeconds : minutes,
-                                ),
-                                duration: HMotion.duration(
-                                  context,
-                                  HMotion.slow,
-                                ),
-                                curve: HMotion.curve,
-                                builder: (context, value, _) => Text(
-                                  p.todaySeconds > 0 && minutes == 0
-                                      ? '$value sec'
-                                      : '$value min',
-                                  semanticsLabel: elapsed,
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        color: ink,
-                                        fontSize: 24,
-                                        height: 1.05,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -1,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'of ${p.dailyGoal} min  ·  ${(progress * 100).floor()}%',
-                                style: theme.textTheme.bodyMedium?.copyWith(
+                              TextSpan(
+                                text: ' / ${p.dailyGoal} min',
+                                style: theme.textTheme.bodySmall?.copyWith(
                                   color: ink,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
                           ),
+                          semanticsLabel: '$elapsed of ${p.dailyGoal} minutes',
                         ),
-                        const SizedBox(height: 5),
-                        TweenAnimationBuilder<double>(
-                          duration: HMotion.duration(context, HMotion.slow),
-                          curve: HMotion.curve,
-                          tween: Tween(begin: 0, end: progress),
-                          builder: (_, fraction, _) => LinearProgressIndicator(
-                            value: fraction,
-                            minHeight: 7,
-                            borderRadius: BorderRadius.circular(8),
-                            backgroundColor: Colors.white70,
-                            color: ink,
-                            semanticsLabel: 'Daily goal',
+                      ),
+                      const SizedBox(height: 9),
+                      TweenAnimationBuilder<double>(
+                        duration: HMotion.duration(context, HMotion.slow),
+                        curve: HMotion.curve,
+                        tween: Tween(begin: 0, end: progress),
+                        builder: (_, fraction, _) => LinearProgressIndicator(
+                          value: fraction,
+                          minHeight: 6,
+                          borderRadius: BorderRadius.circular(8),
+                          backgroundColor: Colors.white70,
+                          color: ink,
+                          semanticsLabel: 'Daily goal',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: ink,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 7,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'View progress',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: HColors.background,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 17,
+                                color: HColors.background,
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -231,11 +232,13 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
             Center(
               child: TextButton.icon(
                 key: const ValueKey('home-add-event'),
-                onPressed: () =>
-                    context.push('/study-calendar?date=${calendarDay(now)}'),
+                onPressed: () => context.push(
+                  '/study-calendar?date=${calendarDay(now)}&add=1',
+                ),
                 style: TextButton.styleFrom(
-                  backgroundColor: HColors.notebookYellow,
-                  foregroundColor: HColors.ink,
+                  backgroundColor: theme.colorScheme.surface,
+                  foregroundColor: theme.colorScheme.onSurface,
+                  side: BorderSide(color: theme.colorScheme.outlineVariant),
                   minimumSize: const Size(100, 32),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -244,7 +247,7 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
                   shape: const StadiumBorder(),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add Event'),
+                label: const Text('Add event'),
               ),
             ),
           ],

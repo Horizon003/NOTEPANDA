@@ -9,14 +9,14 @@ import '../../../core/theme/tokens.dart';
 class StudyCoach extends StatefulWidget {
   const StudyCoach({
     super.key,
-    required this.name,
+    required this.greeting,
     required this.progress,
     required this.now,
     required this.animate,
     required this.compact,
     required this.child,
   });
-  final String name;
+  final String greeting;
   final num progress;
   final DateTime now;
   final bool animate, compact;
@@ -78,44 +78,39 @@ class _CoachState extends State<StudyCoach> {
   @override
   Widget build(BuildContext context) {
     final hour = widget.now.hour;
-    final name = widget.name.trim().isEmpty ? '' : ', ${widget.name.trim()}';
     final pct = (widget.progress * 100).floor();
     final messages = [
-      if (pct >= 100)
-        ('Goal complete!', 4)
-      else if (pct > 0)
-        ('${100 - pct}% remaining', 3)
-      else if (hour < 5 || hour >= 21)
-        ('A little night study?', 5)
-      else
-        ('Ready to learn?', hour < 12 ? 1 : 0),
-      ('How are you$name?', 1),
-      if (pct >= 100)
-        ('Goal reached!', 4)
-      else if (pct > 0)
-        ('${100 - pct}% to go!', 4)
-      else
-        ('Ready to start?', 3),
-      ('One page at a time', 3),
-      ('What’s next$name?', 2),
-      ('Try a quick quiz', 0),
-      ('Time for a stretch?', 5),
-      ('Pick a topic', 2),
-      ('You’ve got this!', 4),
-      ('Review your notes', 3),
-      ('Take a deep breath', 0),
-      ('Let’s focus$name!', 1),
+      if (pct >= 100) ...[
+        ('Goal reached!', 4),
+        ('Nice work!', 4),
+        ('Take a break', 5),
+      ] else ...[
+        if (pct > 0)
+          ('${100 - pct}% to go', 3)
+        else
+          (widget.greeting, hour < 12 ? 1 : 0),
+        if (pct == 0) ('Try one page', 1),
+        ('Test yourself', 3),
+        ('Read a chapter', 3),
+        ('Try a quiz', 2),
+        if (pct > 0) ('Take a break', 5),
+        ('Pick a topic', 2),
+        if (pct > 0) ('Keep going!', 4),
+        ('Review notes', 3),
+        ('Stretch a little', 0),
+        ('Focus time', 1),
+      ],
     ];
     final (text, pose) = messages[page % messages.length];
     return LayoutBuilder(
       builder: (context, c) {
-        final size = widget.compact ? 0.0 : math.min(123.0, c.maxWidth * .36);
+        final size = widget.compact ? 0.0 : math.min(116.0, c.maxWidth * .36);
         return Stack(
           alignment: Alignment.centerRight,
           children: [
             Positioned(
-              right: 6,
-              bottom: 17,
+              right: 7,
+              bottom: 0,
               child: SizedBox.square(
                 key: const ValueKey('home-hero-art'),
                 dimension: size,
@@ -154,39 +149,50 @@ class _CoachState extends State<StudyCoach> {
                       ),
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(16, 10, size + 8, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: HColors.primary,
-                        borderRadius: BorderRadius.circular(24),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                17,
+                widget.compact ? 16 : size + 15,
+                17,
+              ),
+              child: widget.child,
+            ),
+            if (!widget.compact)
+              Positioned(
+                right: 7,
+                top: 7,
+                width: size,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: HColors.primarySoft,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 5,
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: motion ? HMotion.medium : Duration.zero,
+                      child: AnimatedSwitcher(
+                        duration: motion ? HMotion.medium : Duration.zero,
+                        child: FittedBox(
+                          key: ValueKey(text),
+                          fit: BoxFit.scaleDown,
                           child: Text(
                             text,
-                            key: ValueKey(text),
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: HColors.darkInk),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: HColors.ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                widget.child,
-              ],
-            ),
+              ),
           ],
         );
       },

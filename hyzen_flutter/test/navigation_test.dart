@@ -723,7 +723,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        for (final label in ['Past papers', 'More tools']) {
+        for (final label in ['Past papers', 'Workspace']) {
           final finder = find.text(label);
           await tester.ensureVisible(finder);
           final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -903,10 +903,10 @@ void main() {
         final greeting = tester.widget<Text>(
           find.byKey(const ValueKey('home-greeting')),
         );
-        expect(greeting.data, 'Good evening, Ali');
+        expect(greeting.data, 'Ali');
         expect(find.text('Today 1 Jan'), findsNothing);
         expect(greeting.style!.color, isNot(HColors.mint));
-        expect(find.text('Good evening, Ali'), findsOneWidget);
+        expect(find.text('Good evening'), findsOneWidget);
         final accountAction = tester.getSize(
           find.byTooltip('Profile & settings'),
         );
@@ -2046,6 +2046,19 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Home Add event opens the editor once and Cancel returns to calendar',
+    (tester) async {
+      await open(tester, '/home');
+      await tester.tap(find.byKey(const ValueKey('home-add-event')));
+      await tester.pumpAndSettle();
+      expect(find.text('Event name'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(StudyCalendarScreen), findsOneWidget);
+      expect(find.text('Event name'), findsNothing);
+    },
+  );
   testWidgets('calendar opens selected Home date and colors its event pill', (
     tester,
   ) async {
@@ -2178,7 +2191,7 @@ void main() {
       'claimedMilestones': [5],
     });
     await tester.pumpAndSettle();
-    expect(find.text('My Points 950'), findsOneWidget);
+    expect(find.text('950 pts'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('home-claim-streak')),
@@ -2186,9 +2199,9 @@ void main() {
       ),
       findsNothing,
     );
-    await tester.tap(find.text('My Points 950'));
+    await tester.tap(find.text('950 pts'));
     await tester.pumpAndSettle();
-    expect(find.text('My Points 950'), findsNothing);
+    expect(find.text('950 pts'), findsNothing);
     expect(find.text('Your daily streak'), findsOneWidget);
     expect(container.read(rewardProvider).points, 950);
   });

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import '../../../core/widgets/rhythm.dart';
 import '../../../core/widgets/main_dock.dart';
 import 'package:hyzen_pharmd/core/widgets/spot.dart';
-import '../../../core/widgets/streak_art.dart';
+
 import '../../study_progress/achievement_badge.dart';
 import '../../auth/presentation/privacy_policy.dart';
 import '../../study_progress/reward_controller.dart';
@@ -45,8 +45,13 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
     final user = ref.watch(authStateProvider).valueOrNull;
-    final name =
-        profile?.firstName ?? user?.displayName?.split(' ').first ?? 'there';
+    final firstName = profile?.firstName ?? '';
+    final fallback = user?.displayName?.trim().split(' ').first ?? '';
+    final name = firstName.isNotEmpty
+        ? firstName
+        : fallback.isNotEmpty
+        ? fallback
+        : 'Student';
     final settings = ref.watch(siteSettingsProvider);
     final recent = ref
         .watch(recentProvider)
@@ -67,8 +72,8 @@ class HomeScreen extends ConsumerWidget {
     ];
     return TabPage(
       title: 'Home',
-      headerExtent: (58 + MediaQuery.textScalerOf(context).scale(42)).clamp(
-        68.0,
+      headerExtent: (24 + MediaQuery.textScalerOf(context).scale(44)).clamp(
+        64.0,
         200.0,
       ),
       integratedHeader: true,
@@ -89,9 +94,9 @@ class HomeScreen extends ConsumerWidget {
               const HomeDashboardTop(),
               const SizedBox(height: 6),
               const HomeSearch(),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               const _StudyStats(),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               Text(
                 'Quick access',
                 style: Theme.of(context).textTheme.titleLarge,
@@ -286,7 +291,7 @@ class _HomeQuickActions extends ConsumerWidget {
         '/downloads',
         Spot.downloads,
       ),
-      ('tools', 'More tools', 'More tools', '/pdf-studio', Spot.pdf),
+      ('tools', 'Open workspace', 'Workspace', '/pdf-studio', Spot.workspace),
     ];
     final t = Theme.of(context);
     return LayoutBuilder(
@@ -393,14 +398,16 @@ class _StudyStats extends ConsumerWidget {
         'icon-streak',
       ),
       (
-        '${p.weekSeconds ~/ 3600}h ${(p.weekSeconds ~/ 60) % 60}m',
+        p.weekSeconds < 3600
+            ? '${p.weekSeconds ~/ 60} min'
+            : '${p.weekSeconds ~/ 3600}h ${(p.weekSeconds ~/ 60) % 60}m',
         'This week',
         '/study-progress',
         'icon-time',
       ),
       (
         board?.mine?.rank == null ? '—' : '#${board!.mine!.rank}',
-        'Overall rank',
+        'Rank',
         '/campus-rank',
         'icon-rank',
       ),
@@ -417,7 +424,9 @@ class _StudyStats extends ConsumerWidget {
         height: 50,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: pending ? HColors.notebookYellow : theme.colorScheme.surface,
+          color: pending
+              ? HColors.notebookYellow
+              : theme.scaffoldBackgroundColor,
           border: Border.all(
             color: pending
                 ? HColors.deepYellow
@@ -513,15 +522,24 @@ class _StudyStats extends ConsumerWidget {
       );
     }
 
-    return large
-        ? Column(children: [for (var i = 0; i < entries.length; i++) metric(i)])
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < entries.length; i++)
-                Expanded(child: metric(i)),
-            ],
-          );
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: large
+            ? Column(
+                children: [for (var i = 0; i < entries.length; i++) metric(i)],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < entries.length; i++)
+                    Expanded(child: metric(i)),
+                ],
+              ),
+      ),
+    );
   }
 }
 
@@ -592,17 +610,12 @@ class LegalScreen extends StatelessWidget {
   }
 }
 
-class _HomeHeader extends ConsumerStatefulWidget {
+class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({required this.name, this.photoUrl});
   final String name;
   final String? photoUrl;
   @override
-  ConsumerState<_HomeHeader> createState() => _HomeHeaderState();
-}
-
-class _HomeHeaderState extends ConsumerState<_HomeHeader> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final reward = ref.watch(rewardProvider);
     final theme = Theme.of(context);
     final large =
@@ -611,96 +624,57 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
-            SizedBox(
-              width: 92,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Tooltip(
-                    message: 'Profile & settings',
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => showAccountMenu(context),
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: Center(
-                          child: AvatarRing(
-                            child: ProfileAvatar(
-                              photoUrl: widget.photoUrl,
-                              radius: 20,
-                              fallback: widget.name,
-                            ),
-                          ),
-                        ),
+            Tooltip(
+              message: 'Profile & settings',
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => showAccountMenu(context),
+                child: SizedBox.square(
+                  dimension: 48,
+                  child: Center(
+                    child: AvatarRing(
+                      child: ProfileAvatar(
+                        photoUrl: photoUrl,
+                        radius: 20,
+                        fallback: name,
                       ),
                     ),
                   ),
-                  Tooltip(
-                    message: 'View points and rewards',
-                    child: InkWell(
-                      onTap: () => context.push('/study-streak'),
-                      child: SizedBox(
-                        height: 48,
-                        child: Center(
-                          child: CustomPaint(
-                            painter: const _PointCloud(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 9,
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'My Points ${reward.points}',
-                                  style: const TextStyle(
-                                    color: HColors.ink,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: HType.caption,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (!large)
                     Text(
                       'Assalamu Alaikum',
-                      textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: MediaQuery.sizeOf(context).width < 350
+                            ? 12
+                            : 14,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   Flexible(
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Flexible(
                           child: Tooltip(
-                            message: widget.name,
+                            message: name,
                             child: Text(
-                              large
-                                  ? widget.name
-                                  : '${homeGreeting(ref.watch(homeClockProvider)())}, ${widget.name}',
+                              name,
                               key: const ValueKey('home-greeting'),
-                              textAlign: TextAlign.center,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                height: 1.25,
                               ),
                             ),
                           ),
@@ -712,50 +686,72 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                 ],
               ),
             ),
-            SizedBox(
-              width: MediaQuery.sizeOf(context).width > 370 ? 92 : 56,
-              child: Center(
-                child: HGlassButton(
-                  key: homeNoticeBellKey,
-                  icon: 'icon-bell',
-                  label: 'Notifications',
-                  badge: ref
-                      .watch(notificationsProvider)
-                      .where((m) => m['read'] != true)
-                      .length,
-                  onTap: () => context.push('/notifications'),
+            Tooltip(
+              message: 'View points and rewards',
+              child: InkWell(
+                onTap: () => context.push('/study-streak'),
+                borderRadius: BorderRadius.circular(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    minWidth: 48,
+                    maxWidth: 92,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: HColors.notebookYellow,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 18,
+                              color: HColors.ink,
+                            ),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${reward.points} pts',
+                                  semanticsLabel: '${reward.points} points',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: HColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
+            ),
+            HGlassButton(
+              key: homeNoticeBellKey,
+              icon: 'icon-bell',
+              label: 'Notifications',
+              badge: ref
+                  .watch(notificationsProvider)
+                  .where((m) => m['read'] != true)
+                  .length,
+              onTap: () => context.push('/notifications'),
             ),
           ],
         ),
       ),
     );
   }
-}
-
-class _PointCloud extends CustomPainter {
-  const _PointCloud();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final shape = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, h * .17, w, h * .77),
-          Radius.circular(h * .38),
-        ),
-      )
-      ..addOval(Rect.fromLTWH(w * .14, h * .06, w * .3, h * .51))
-      ..addOval(Rect.fromLTWH(w * .33, 0, w * .34, h * .5))
-      ..addOval(Rect.fromLTWH(w * .59, h * .07, w * .28, h * .51));
-    canvas.drawPath(shape, Paint()..color = HColors.notebookYellow);
-    canvas.save();
-    canvas.clipPath(shape);
-    const StreakGrid().paint(canvas, size);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_PointCloud oldDelegate) => false;
 }
