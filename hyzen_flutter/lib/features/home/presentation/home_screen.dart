@@ -1,3 +1,6 @@
+import '../../viewer/external_files.dart';
+import '../../pdf_studio/data/pdf_studio_repository.dart';
+import '../../pdf_studio/presentation/office_file_actions.dart';
 import 'dart:math' as math;
 import '../../../core/widgets/rhythm.dart';
 import '../../../core/widgets/main_dock.dart';
@@ -57,6 +60,44 @@ class HomeScreen extends ConsumerWidget {
         .watch(recentProvider)
         .where((item) => settings.sectionEnabled(item.file.kind.sectionId));
 
+    final lastRead = recent.firstOrNull;
+    final clearedAt = DateTime.tryParse(
+      ref.watch(sharedPrefsProvider).getString(resumeCutoffKey) ?? '',
+    );
+    final workspace = ref.watch(pdfStudioHistoryProvider).where((file) {
+      final opened = file.lastOpenedAt;
+      return opened != null &&
+          (clearedAt == null || opened.isAfter(clearedAt)) &&
+          !file.internalFilePath.toLowerCase().endsWith('.zip');
+    }).firstOrNull;
+    final device = ref
+        .watch(externalHistoryProvider)
+        .where((file) => file.confirmed)
+        .firstOrNull;
+    String? resumeTitle;
+    VoidCallback? resume;
+    DateTime? latest = clearedAt;
+    if (lastRead != null) {
+      latest = lastRead.openedAt;
+      resumeTitle = lastRead.file.title;
+      resume = () => context.push('/viewer', extra: lastRead.file);
+    }
+    if (workspace != null &&
+        (latest == null || workspace.lastOpenedAt!.isAfter(latest))) {
+      latest = workspace.lastOpenedAt;
+      resumeTitle = workspace.visibleTitle;
+      resume = () => openStudioReader(context, workspace, resume: true);
+    }
+    if (device != null &&
+        device.openedAt.millisecondsSinceEpoch > 0 &&
+        (latest == null || device.openedAt.isAfter(latest))) {
+      resumeTitle = device.title;
+      resume = () => context.push(
+        '/imported-viewer?id=${Uri.encodeQueryComponent(device.id)}',
+        extra: device,
+      );
+    }
+
     final downloads = ref.watch(downloadsProvider).values;
     final saved = downloads.where((r) => r.isAvailableOffline).length;
     final fresh = downloads
@@ -91,17 +132,26 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
-              const HomeDashboardTop(),
+              HomeDashboardTop(resumeTitle: resumeTitle, onResume: resume),
               const SizedBox(height: 6),
               const HomeSearch(),
               const SizedBox(height: 10),
               const _StudyStats(),
-              const SizedBox(height: 12),
-              Text(
-                'Quick access',
-                style: Theme.of(context).textTheme.titleLarge,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Quick access',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('home-see-all'),
+                    onPressed: () => context.go('/study'),
+                    child: const Text('See all'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
             ],
           ),
         ),
@@ -111,8 +161,8 @@ class HomeScreen extends ConsumerWidget {
             final available =
                 constraints.viewportMainAxisExtent -
                 constraints.precedingScrollExtent -
-                MainDock.contentInset(context) +
-                8;
+                MainDock.contentInset(context) -
+                124;
             return SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -125,6 +175,8 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
+              const SizedBox(height: 8),
+              const HomeDashboardTop.calendar(),
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -158,7 +210,7 @@ class HomeScreen extends ConsumerWidget {
                                 'Only recently opened history will be cleared. Your files stay saved.',
                             confirm: 'Clear history',
                           )) {
-                            await ref.read(recentProvider.notifier).clear();
+                            await clearReadingHistory(ref);
                           }
                         },
                       ),
@@ -305,7 +357,7 @@ class _HomeQuickActions extends ConsumerWidget {
         final width = (box.maxWidth - gap * (n - 1)) / n;
         final rows = (items.length / n).ceil();
         final height = ((available - gap * (rows - 1)) / rows)
-            .clamp(80.0, math.max(80.0, math.min(width * 1.1, 160.0)))
+            .clamp(94.0, math.max(94.0, math.min(width * 1.1, 160.0)))
             .toDouble();
         final iconSize = (height * .51).clamp(44.0, 76.0);
         return Wrap(

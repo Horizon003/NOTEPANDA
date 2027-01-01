@@ -148,11 +148,11 @@ class _DockState extends State<_ExpandingDock>
                       math.max(HLayout.touchTarget, (width - 24) / n),
                     );
                     final spare = width - n * base;
-                    final icon = width < 300 ? 21.0 : 23.0;
+                    final icon = width < 310 ? 24.0 : 27.0;
                     final scale = MediaQuery.textScalerOf(context);
                     final style = SoftPillBar._expandingLabelStyle(context)
                         .copyWith(
-                          fontSize: HType.caption,
+                          fontSize: width < 310 ? 12.0 : 14.0,
                           fontWeight: MediaQuery.boldTextOf(context)
                               ? FontWeight.bold
                               : FontWeight.w600,
@@ -171,7 +171,7 @@ class _DockState extends State<_ExpandingDock>
                         )..layout();
                         final textWidth = painter.width.ceilToDouble() + 8;
                         final fits =
-                            textWidth + icon + 16 <= spare + base &&
+                            textWidth + icon + 10 <= spare + base &&
                             painter.height <= height - 8;
                         painter.dispose();
                         if (fits) return (label, textWidth);
@@ -183,7 +183,10 @@ class _DockState extends State<_ExpandingDock>
                     final longest = metrics
                         .map((item) => item.$2)
                         .reduce(math.max);
-                    final budget = math.min(spare, math.max(32.0, longest + 8));
+                    final budget = math.min(
+                      spare,
+                      math.max(32.0, longest + 16),
+                    );
                     final row = SizedBox(
                       width: width,
                       child: AnimatedBuilder(

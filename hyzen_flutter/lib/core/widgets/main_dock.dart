@@ -72,7 +72,7 @@ class MainDock extends ConsumerWidget {
                     DockDestination.office => PandaMark.workspace,
                     DockDestination.shop => PandaMark.shop,
                     DockDestination.downloads => PandaMark.downloads,
-                  }),
+                  }, selected: d.matches(path)),
                   shortLabel: d == DockDestination.office ? 'Workspace' : null,
                   onTap: () => onSelected(d),
                   key: ValueKey('dock-${d.name}'),

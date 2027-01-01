@@ -126,17 +126,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final f = widget.file;
-    if (f != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        ref.read(recentProvider.notifier).touch(f);
+  Future<void>? _opened;
+  // A failed load or cancelled download must not replace the last readable item.
+  Future<void> _remember(FileRef file) => _opened ??= ref
+      .read(recentProvider.notifier)
+      .touch(file)
+      .catchError((Object _) {
+        // Losing local history must not block a reader.
       });
-    }
-  }
 
   Future<void> _save(FileRef f) async {
     try {
@@ -307,6 +304,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                   ? null
                   : (page, total) async {
                       try {
+                        await _remember(f);
                         await history.record(
                           f,
                           PdfPosition(
@@ -321,15 +319,23 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                       }
                     },
               tools: _tools,
-              onOpened: () => ref
-                  .read(downloadsProvider.notifier)
-                  .markOpened(
-                    rec.key,
-                    path: rec.localPath!,
-                    savedAt: rec.savedAt,
-                  ),
+              onOpened: () {
+                _remember(f);
+                ref
+                    .read(downloadsProvider.notifier)
+                    .markOpened(
+                      rec.key,
+                      path: rec.localPath!,
+                      savedAt: rec.savedAt,
+                    );
+              },
             )
-          : NativePreview(key: ValueKey(f.url), url: f.url, tools: _tools),
+          : NativePreview(
+              onOpened: () => _remember(f),
+              key: ValueKey(f.url),
+              url: f.url,
+              tools: _tools,
+            ),
     );
   }
 }

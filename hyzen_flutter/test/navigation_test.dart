@@ -1,3 +1,5 @@
+import 'package:hyzen_pharmd/features/pdf_studio/presentation/pdf_studio_screen.dart';
+import 'package:hyzen_pharmd/features/viewer/viewer_screen.dart';
 import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:hyzen_pharmd/core/widgets/streak_art.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_cloud.dart';
@@ -440,7 +442,7 @@ void main() {
     },
   );
   testWidgets(
-    'Home places calendar below goal, then search, metrics and six shortcuts',
+    'Home places search and metrics above six shortcuts and calendar below',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -457,7 +459,7 @@ void main() {
       );
       final calendar = find.byType(StudyWeekRibbon);
       expect(
-        tester.getBottomLeft(calendar).dy,
+        tester.getBottomLeft(goal).dy,
         lessThan(tester.getTopLeft(search).dy),
       );
       final stats = find.byKey(const ValueKey('icon-time'));
@@ -486,6 +488,10 @@ void main() {
         expect(
           tester.getBottomLeft(stats).dy,
           lessThan(tester.getTopLeft(tile).dy),
+        );
+        expect(
+          tester.getBottomLeft(tile).dy,
+          lessThan(tester.getTopLeft(calendar).dy),
         );
         rows.add(tester.getTopLeft(tile).dy);
         expect(tester.getSize(tile).height, greaterThanOrEqualTo(94));
@@ -517,6 +523,12 @@ void main() {
           );
     }
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('home-next-event')),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Session 1'), findsOneWidget);
     expect(find.text('Session -30'), findsNothing);
     qaClock = qaClock.add(const Duration(minutes: 2));
@@ -536,6 +548,111 @@ void main() {
       calendarDay(qaClock),
     );
   });
+
+  testWidgets(
+    'Home Resume reading compares real opens, skips imports and restores Workspace page',
+    (tester) async {
+      await tester.runAsync(() async {
+        await container
+            .read(recentProvider.notifier)
+            .touch(
+              const FileRef(
+                kind: LibraryKind.notes,
+                title: 'Earlier',
+                url: 'https://example.org/notes.pdf',
+              ),
+            );
+        for (final id in ['book', 'unread', 'archive']) {
+          final now = DateTime.now()
+              .add(Duration(minutes: id == 'book' ? 1 : 2))
+              .toIso8601String();
+          await JsonBox(Boxes.pdfStudioHistory).put(id, {
+            'id': id,
+            'display_name': id,
+            'internal_file_path':
+                '${temp.path}/$id.${id == "archive" ? "zip" : "pdf"}',
+            'created_at': now,
+            'updated_at': now,
+            if (id != 'unread') 'last_opened_at': now,
+            'last_opened_page': 7,
+          });
+        }
+      });
+      await open(tester, '/home');
+      expect(find.text('Resume reading'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-resume')));
+      await tester.pumpAndSettle();
+      final screen = tester.widget<PdfStudioFileViewerScreen>(
+        find.byType(PdfStudioFileViewerScreen),
+      );
+      expect(screen.fileId, 'book');
+      expect(screen.initialPage, 7);
+    },
+  );
+
+  testWidgets('Home Resume reading opens the latest library item', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (final title in ['Earlier', 'Latest']) {
+        await container
+            .read(recentProvider.notifier)
+            .touch(
+              FileRef(
+                kind: LibraryKind.notes,
+                title: title,
+                url: 'https://example.org/$title.pdf',
+              ),
+            );
+      }
+    });
+    await open(tester, '/home');
+    await tester.tap(find.byKey(const ValueKey('home-resume')));
+    // The remote document can still be loading while the route is active.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.widget<ViewerScreen>(find.byType(ViewerScreen)).file?.title,
+      'Latest',
+    );
+  });
+
+  testWidgets(
+    'Home Resume reading restores an incoming document and See all opens Study',
+    (tester) async {
+      await tester.runAsync(
+        () => container
+            .read(externalHistoryProvider.notifier)
+            .add(
+              ExternalDocument(
+                'sample',
+                'Device file.pdf',
+                '${temp.path}/device.pdf',
+                DateTime.now(),
+                page: 3,
+              ),
+            ),
+      );
+      await open(tester, '/home');
+      await tester.tap(find.byKey(const ValueKey('home-resume')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ImportedViewerScreen>(find.byType(ImportedViewerScreen))
+            .document
+            ?.page,
+        3,
+      );
+      container.read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-see-all')));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/study',
+      );
+    },
+  );
 
   testWidgets('Study resumes the last file and responds to cleared history', (
     tester,
@@ -2050,6 +2167,16 @@ void main() {
     'Home Add event opens the editor once and Cancel returns to calendar',
     (tester) async {
       await open(tester, '/home');
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('home-add-event')),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const ValueKey('home-add-event'))),
+        alignment: .5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('home-add-event')));
       await tester.pumpAndSettle();
       expect(find.text('Event name'), findsOneWidget);
@@ -2059,11 +2186,48 @@ void main() {
       expect(find.text('Event name'), findsNothing);
     },
   );
+  testWidgets('Home Add event stays centered and uses the swiped week', (
+    tester,
+  ) async {
+    await open(tester, '/home');
+    final ribbon = find.byType(StudyWeekRibbon);
+    await tester.scrollUntilVisible(
+      ribbon,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(tester.element(ribbon), alignment: .5);
+    await tester.pumpAndSettle();
+    final add = find.byKey(const ValueKey('home-add-event'));
+    final pager = find.descendant(of: ribbon, matching: find.byType(PageView));
+    final center = tester.getCenter(add);
+    expect(center.dx, closeTo(tester.getCenter(pager).dx, 1));
+    await tester.drag(pager, Offset(-tester.getSize(pager).width * .8, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(add), center);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<StudyCalendarScreen>(
+            find.byType(StudyCalendarScreen, skipOffstage: false),
+          )
+          .initialDate,
+      DateTime(2026, 1, 8),
+    );
+    expect(find.text('Event name'), findsOneWidget);
+  });
+
   testWidgets('calendar opens selected Home date and colors its event pill', (
     tester,
   ) async {
     qaClock = DateTime(2026, 11, 18);
     await open(tester, '/home');
+    await tester.scrollUntilVisible(
+      find.byType(StudyWeekRibbon),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await Scrollable.ensureVisible(
       tester.element(find.byType(StudyWeekRibbon)),
       alignment: .5,
@@ -3239,10 +3403,7 @@ void main() {
                 find.byKey(const ValueKey('home-focus-card')),
               );
               final documentBottom = button.bottom + scrollable.position.pixels;
-              final event = tester.getRect(
-                find.byKey(const ValueKey('home-add-event')),
-              );
-              final eventBottom = event.bottom + scrollable.position.pixels;
+
               final claim = find.byKey(const ValueKey('home-claim-streak'));
               if (claim.evaluate().isEmpty) {
                 await tester.scrollUntilVisible(
@@ -3251,11 +3412,21 @@ void main() {
                   scrollable: find.byType(Scrollable).first,
                 );
               }
-              final rewardTop =
-                  tester.getRect(claim).top + scrollable.position.pixels;
+              final rewardBottom =
+                  tester.getRect(claim).bottom + scrollable.position.pixels;
+              final add = find.byKey(const ValueKey('home-add-event'));
+              await tester.scrollUntilVisible(
+                add,
+                180,
+                scrollable: find.byType(Scrollable).first,
+              );
+              final eventTop =
+                  tester.getRect(add).top + scrollable.position.pixels;
+              scrollable.position.jumpTo(scrollable.position.minScrollExtent);
+              await tester.pumpAndSettle();
               expect(
-                eventBottom,
-                lessThanOrEqualTo(rewardTop),
+                rewardBottom,
+                lessThanOrEqualTo(eventTop),
                 reason: 'Claim and Add Event overlap at $width / $scale',
               );
               await tester.scrollUntilVisible(

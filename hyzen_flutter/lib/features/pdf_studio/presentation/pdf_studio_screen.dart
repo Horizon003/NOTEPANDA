@@ -690,7 +690,6 @@ class PdfStudioFileViewerScreen extends ConsumerStatefulWidget {
 
 class _PdfStudioFileViewerScreenState
     extends ConsumerState<PdfStudioFileViewerScreen> {
-  bool _recorded = false;
   final _tools = ReaderTools();
 
   void _tool(StudioTool tool, StudioFileItem file) =>
@@ -749,14 +748,7 @@ class _PdfStudioFileViewerScreenState
         project: active,
       );
     }
-    if (!_recorded) {
-      _recorded = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(pdfStudioHistoryProvider.notifier).recordOpen(active.id);
-        }
-      });
-    }
+    final repository = ref.read(pdfStudioHistoryProvider.notifier);
     void edit() => Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => StudioAnnotationScreen(file: active),
@@ -871,6 +863,10 @@ class _PdfStudioFileViewerScreenState
         path: active.internalFilePath,
         tools: _tools,
         initialPage: widget.initialPage,
+        onOpened: isStudioPdf(active)
+            ? null
+            : () => repository.recordOpen(active.id),
+        onPosition: (page, _) => repository.recordOpen(active.id, page: page),
       ),
     );
   }

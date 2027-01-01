@@ -16,7 +16,16 @@ import 'document_flow.dart';
 import '../pdf_studio/data/pdf_studio_repository.dart';
 
 class ExternalDocument {
-  const ExternalDocument(this.id, this.title, this.path, this.openedAt);
+  const ExternalDocument(
+    this.id,
+    this.title,
+    this.path,
+    this.openedAt, {
+    this.page = 1,
+    this.confirmed = true,
+  });
+  final int page;
+  final bool confirmed;
   final String id, title, path;
   final DateTime openedAt;
 
@@ -25,6 +34,8 @@ class ExternalDocument {
     'title': title,
     'path': path,
     'openedAt': openedAt.toIso8601String(),
+    'page': page,
+    'confirmed': confirmed,
   };
 
   static ExternalDocument? fromMap(Map<String, dynamic> map) {
@@ -34,7 +45,10 @@ class ExternalDocument {
       id,
       map['title'] as String? ?? 'Document',
       path,
-      DateTime.tryParse('${map['openedAt']}') ?? DateTime.now(),
+      DateTime.tryParse('${map['openedAt']}') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      page: (map['page'] as num?)?.toInt() ?? 1,
+      confirmed: map['confirmed'] != false,
     );
   }
 }
@@ -141,7 +155,13 @@ class _ExternalOpenGateState extends ConsumerState<ExternalOpenGate>
         }
         final id = item['id'], path = item['path'], title = item['title'];
         if (id is! String || path is! String || title is! String) continue;
-        final document = ExternalDocument(id, title, path, DateTime.now());
+        final document = ExternalDocument(
+          id,
+          title,
+          path,
+          DateTime.now(),
+          confirmed: false,
+        );
         await ref.read(externalHistoryProvider.notifier).add(document);
         if (mounted) {
           ref
@@ -297,6 +317,19 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
     if (doc == null) {
       return const Scaffold(body: Center(child: Text('Document unavailable')));
     }
+    final history = ref.read(externalHistoryProvider.notifier);
+    void remember(int page) {
+      history.add(
+        ExternalDocument(
+          doc.id,
+          doc.title,
+          doc.path,
+          DateTime.now(),
+          page: page,
+        ),
+      );
+    }
+
     return ReaderScaffold(
       title: doc.title,
       banner: _saving ? const LinearProgressIndicator(minHeight: 2) : null,
@@ -341,7 +374,15 @@ class _ImportedViewerScreenState extends ConsumerState<ImportedViewerScreen> {
           () => _tools.run('out', context),
         ),
       ],
-      child: OfflinePdf(path: doc.path, tools: _tools),
+      child: OfflinePdf(
+        path: doc.path,
+        tools: _tools,
+        initialPage: doc.page,
+        onPosition: (page, _) => remember(page),
+        onOpened: doc.path.toLowerCase().endsWith('.pdf')
+            ? null
+            : () => remember(1),
+      ),
     );
   }
 }

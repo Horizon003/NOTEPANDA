@@ -1,3 +1,4 @@
+import '../../../app/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/local_store.dart';
@@ -121,3 +122,13 @@ class RecentController extends Notifier<List<RecentItem>> {
 final recentProvider = NotifierProvider<RecentController, List<RecentItem>>(
   RecentController.new,
 );
+
+// Workspace files keep their own page positions even when Home history is cleared.
+const resumeCutoffKey = 'home_resume_cleared_at';
+Future<void> clearReadingHistory(WidgetRef ref) async {
+  final recent = ref.read(recentProvider.notifier);
+  await ref
+      .read(sharedPrefsProvider)
+      .setString(resumeCutoffKey, DateTime.now().toIso8601String());
+  await recent.clear();
+}

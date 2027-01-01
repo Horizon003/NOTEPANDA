@@ -1218,7 +1218,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsRow(
                 title: 'Clear history',
                 onTap: () async {
-                  await ref.read(recentProvider.notifier).clear();
+                  await clearReadingHistory(ref);
                   if (context.mounted) showHSnack(context, 'History cleared');
                 },
               ),

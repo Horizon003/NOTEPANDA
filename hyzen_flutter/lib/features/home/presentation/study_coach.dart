@@ -92,7 +92,7 @@ class _CoachState extends State<StudyCoach> {
         if (pct == 0) ('Try one page', 1),
         ('Test yourself', 3),
         ('Read a chapter', 3),
-        ('Try a quiz', 2),
+        ('Recall a fact', 2),
         if (pct > 0) ('Take a break', 5),
         ('Pick a topic', 2),
         if (pct > 0) ('Keep going!', 4),

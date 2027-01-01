@@ -28,7 +28,15 @@ PlannerEvent? nextAppointment(Iterable<PlannerEvent> events, DateTime now) {
 }
 
 class HomeDashboardTop extends ConsumerStatefulWidget {
-  const HomeDashboardTop({super.key});
+  const HomeDashboardTop({super.key, this.onResume, this.resumeTitle})
+    : calendar = false;
+  const HomeDashboardTop.calendar({super.key})
+    : calendar = true,
+      onResume = null,
+      resumeTitle = null;
+  final bool calendar;
+  final VoidCallback? onResume;
+  final String? resumeTitle;
   @override
   ConsumerState<HomeDashboardTop> createState() => _HomeDashboardTopState();
 }
@@ -76,205 +84,181 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
   @override
   Widget build(BuildContext context) {
     final p = ref.watch(studyTrackerProvider);
-    final reward = ref.watch(rewardProvider);
+
     final theme = Theme.of(context);
     final progress = (p.todaySeconds / (p.dailyGoal * 60)).clamp(0.0, 1.0);
     final complete = progress == 1;
     final large = MediaQuery.textScalerOf(context).scale(16) > 21;
     final now = ref.watch(homeClockProvider)();
-    final events = ref.watch(calendarProvider).events;
-    final next = nextAppointment(
-      events,
-      DateTime(now.year, now.month, now.day, now.hour, now.minute),
-    );
-    _schedule(now, next);
-    final local = MaterialLocalizations.of(context);
+    if (widget.calendar) {
+      final reward = ref.watch(rewardProvider);
+      final events = ref.watch(calendarProvider).events;
+      final next = nextAppointment(
+        events,
+        DateTime(now.year, now.month, now.day, now.hour, now.minute),
+      );
+      _schedule(now, next);
+      final local = MaterialLocalizations.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 4),
+          StudyWeekRibbon(
+            now: now,
+            days: p.days,
+            goalSeconds: p.dailyGoal * 60,
+            events: events,
+            claimed: reward.days.toSet(),
+            showAddEvent: true,
+          ),
+          if (next != null) ...[
+            const SizedBox(height: HSpace.xs),
+            Material(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                key: const ValueKey('home-next-event'),
+                leading: Icon(
+                  Iconsax.calendar_1_copy,
+                  color: Color(next.color),
+                ),
+                title: Text(
+                  next.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  'Next · ${local.formatShortMonthDay(next.at)} · ${TimeOfDay.fromDateTime(next.at).format(context)}',
+                ),
+                trailing: const Icon(Iconsax.arrow_right_3_copy),
+                onTap: () => context.push('/study-calendar?date=${next.day}'),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    _schedule(now, null);
     const ink = HColors.primary;
     final minutes = p.todaySeconds ~/ 60;
     final elapsed = p.todaySeconds > 0 && minutes == 0
         ? '${p.todaySeconds} sec'
         : '$minutes min';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          key: const ValueKey('home-focus-card'),
-          borderRadius: BorderRadius.circular(26),
-          clipBehavior: Clip.antiAlias,
-          color: HColors.notebookYellow,
-          child: Semantics(
-            button: true,
-            hint: 'View study progress',
-            child: InkWell(
-              onTap: () => context.push('/study-progress'),
-              child: CustomPaint(
-                painter: const StreakGrid(),
-                child: StudyCoach(
-                  greeting: homeGreeting(now),
-                  progress: progress,
-                  now: now,
-                  animate: ref.watch(boolPrefProvider('pref_ambient_motion')),
-                  compact: large,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        complete && large
-                            ? 'Goal reached'
-                            : 'Today’s study goal',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: ink,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      TweenAnimationBuilder<int>(
-                        tween: IntTween(
-                          begin: 0,
-                          end: minutes == 0 ? p.todaySeconds : minutes,
-                        ),
-                        duration: HMotion.duration(context, HMotion.slow),
-                        curve: HMotion.curve,
-                        builder: (context, value, _) => Text.rich(
+    return Material(
+      key: const ValueKey('home-focus-card'),
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      color: HColors.notebookYellow,
+      child: Semantics(
+        button: true,
+        hint: 'View study progress',
+        child: InkWell(
+          onTap: () => context.push('/study-progress'),
+          child: CustomPaint(
+            painter: const StreakGrid(),
+            child: StudyCoach(
+              greeting: homeGreeting(now),
+              progress: progress,
+              now: now,
+              animate: ref.watch(boolPrefProvider('pref_ambient_motion')),
+              compact: large,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    complete && large ? 'Goal reached' : 'Today’s study goal',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  TweenAnimationBuilder<int>(
+                    tween: IntTween(
+                      begin: 0,
+                      end: minutes == 0 ? p.todaySeconds : minutes,
+                    ),
+                    duration: HMotion.duration(context, HMotion.slow),
+                    curve: HMotion.curve,
+                    builder: (context, value, _) => Text.rich(
+                      TextSpan(
+                        children: [
                           TextSpan(
-                            children: [
-                              TextSpan(
-                                text: p.todaySeconds > 0 && minutes == 0
-                                    ? '$value sec'
-                                    : '$value min',
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  color: ink,
-                                  fontSize: 23,
-                                  height: 1.15,
-                                  letterSpacing: -.7,
-                                ),
-                              ),
-                              TextSpan(
-                                text: ' / ${p.dailyGoal} min',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: ink,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                            text: p.todaySeconds > 0 && minutes == 0
+                                ? '$value sec'
+                                : '$value min',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              color: ink,
+                              fontSize: 23,
+                              height: 1.15,
+                              letterSpacing: -.7,
+                            ),
                           ),
-                          semanticsLabel: '$elapsed of ${p.dailyGoal} minutes',
-                        ),
-                      ),
-                      const SizedBox(height: 9),
-                      TweenAnimationBuilder<double>(
-                        duration: HMotion.duration(context, HMotion.slow),
-                        curve: HMotion.curve,
-                        tween: Tween(begin: 0, end: progress),
-                        builder: (_, fraction, _) => LinearProgressIndicator(
-                          value: fraction,
-                          minHeight: 6,
-                          borderRadius: BorderRadius.circular(8),
-                          backgroundColor: Colors.white70,
-                          color: ink,
-                          semanticsLabel: 'Daily goal',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: ink,
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 7,
+                          TextSpan(
+                            text: ' / ${p.dailyGoal} min',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'View progress',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: HColors.background,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 17,
-                                color: HColors.background,
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                      semanticsLabel: '$elapsed of ${p.dailyGoal} minutes',
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 9),
+                  TweenAnimationBuilder<double>(
+                    duration: HMotion.duration(context, HMotion.slow),
+                    curve: HMotion.curve,
+                    tween: Tween(begin: 0, end: progress),
+                    builder: (_, fraction, _) => LinearProgressIndicator(
+                      value: fraction,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(8),
+                      backgroundColor: Colors.white70,
+                      color: ink,
+                      semanticsLabel: 'Daily goal',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Tooltip(
+                    message: widget.resumeTitle ?? 'Study progress',
+                    child: TextButton.icon(
+                      key: ValueKey(
+                        widget.onResume == null
+                            ? 'home-progress'
+                            : 'home-resume',
+                      ),
+                      onPressed:
+                          widget.onResume ??
+                          () => context.push('/study-progress'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: HColors.background,
+                        backgroundColor: ink,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        minimumSize: const Size(0, 34),
+                        shape: const StadiumBorder(),
+                      ),
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                      label: Text(
+                        widget.onResume == null
+                            ? 'View progress'
+                            : 'Resume reading',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Stack(
-          alignment: Alignment.topCenter,
-          children: [
-            Padding(
-              padding: EdgeInsets.only(top: large ? 56 : 25),
-              child: StudyWeekRibbon(
-                now: now,
-                days: p.days,
-                goalSeconds: p.dailyGoal * 60,
-                events: events,
-                claimed: reward.days.toSet(),
-              ),
-            ),
-            Center(
-              child: TextButton.icon(
-                key: const ValueKey('home-add-event'),
-                onPressed: () => context.push(
-                  '/study-calendar?date=${calendarDay(now)}&add=1',
-                ),
-                style: TextButton.styleFrom(
-                  backgroundColor: theme.colorScheme.surface,
-                  foregroundColor: theme.colorScheme.onSurface,
-                  side: BorderSide(color: theme.colorScheme.outlineVariant),
-                  minimumSize: const Size(100, 32),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 5,
-                  ),
-                  shape: const StadiumBorder(),
-                ),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add event'),
-              ),
-            ),
-          ],
-        ),
-        if (next != null) ...[
-          const SizedBox(height: HSpace.xs),
-          Material(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              key: const ValueKey('home-next-event'),
-              leading: Icon(Iconsax.calendar_1_copy, color: Color(next.color)),
-              title: Text(
-                next.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                'Next · ${local.formatShortMonthDay(next.at)} · ${TimeOfDay.fromDateTime(next.at).format(context)}',
-              ),
-              trailing: const Icon(Iconsax.arrow_right_3_copy),
-              onTap: () => context.push('/study-calendar?date=${next.day}'),
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -287,10 +271,12 @@ class StudyWeekRibbon extends StatelessWidget {
     this.events = const [],
     this.claimed = const {},
     this.goalSeconds = 3600,
+    this.showAddEvent = false,
   });
   final List<PlannerEvent> events;
   final Set<String> claimed;
   final int goalSeconds;
+  final bool showAddEvent;
   final DateTime now;
   final Map<String, int> days;
   @override
@@ -299,6 +285,7 @@ class StudyWeekRibbon extends StatelessWidget {
 
     return _WeekPager(
       extraDots: events.isNotEmpty,
+      showAddEvent: showAddEvent,
       now: now,
       builder: (delta) {
         final monday = DateTime(
@@ -474,8 +461,9 @@ class _WeekPager extends StatefulWidget {
     required this.now,
     required this.builder,
     required this.extraDots,
+    required this.showAddEvent,
   });
-  final bool extraDots;
+  final bool extraDots, showAddEvent;
   final DateTime now;
   final Widget Function(int) builder;
   @override
@@ -508,6 +496,9 @@ class _WeekPagerState extends State<_WeekPager> {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context);
+    final theme = Theme.of(context);
+    final visibleDate = DateUtils.addDaysToDate(widget.now, 7 * week);
+    final large = scale.scale(16) > 21;
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -516,26 +507,59 @@ class _WeekPagerState extends State<_WeekPager> {
       onDecrease: () => moveTo(259 + week),
       child: Column(
         children: [
-          if (week != 0) const SizedBox(height: 24),
+          Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  top: widget.showAddEvent ? (large ? 56 : 25) : 0,
+                ),
+                child: SizedBox(
+                  height:
+                      (widget.extraDots ? 57 : 51) +
+                      scale.scale(HType.body) * 1.6 +
+                      scale.scale(HType.caption) * 1.6,
+                  child: PageView.builder(
+                    controller: controller,
+                    itemCount: 521,
+                    onPageChanged: (i) => setState(() => week = i - 260),
+                    itemBuilder: (_, i) =>
+                        Center(child: widget.builder(i - 260)),
+                  ),
+                ),
+              ),
+              if (widget.showAddEvent)
+                Center(
+                  child: TextButton.icon(
+                    key: const ValueKey('home-add-event'),
+                    onPressed: () => context.push(
+                      '/study-calendar?date=${calendarDay(visibleDate)}&add=1',
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: theme.colorScheme.surface,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                      minimumSize: const Size(100, 32),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 5,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add event'),
+                  ),
+                ),
+            ],
+          ),
           if (week != 0)
-            TextButton(
+            TextButton.icon(
               onPressed: () => moveTo(260),
-              child: Text(
-                '${MaterialLocalizations.of(context).formatMonthYear(DateUtils.addDaysToDate(widget.now, 7 * week))} · Today',
+              icon: const Icon(Icons.today_rounded, size: 18),
+              label: Text(
+                '${MaterialLocalizations.of(context).formatMonthYear(visibleDate)} · Back to today',
               ),
             ),
-          SizedBox(
-            height:
-                (widget.extraDots ? 57 : 51) +
-                scale.scale(HType.body) * 1.6 +
-                scale.scale(HType.caption) * 1.6,
-            child: PageView.builder(
-              controller: controller,
-              itemCount: 521,
-              onPageChanged: (i) => setState(() => week = i - 260),
-              itemBuilder: (_, i) => Center(child: widget.builder(i - 260)),
-            ),
-          ),
         ],
       ),
     );

@@ -10,7 +10,13 @@ import 'preview_frame.dart';
 
 /// PDFium reads byte ranges. Offline save is a separate explicit operation.
 class NativePreview extends StatefulWidget {
-  const NativePreview({super.key, required this.url, this.tools});
+  const NativePreview({
+    super.key,
+    required this.url,
+    this.tools,
+    this.onOpened,
+  });
+  final VoidCallback? onOpened;
   final String url;
   final ReaderTools? tools;
   @override
@@ -36,6 +42,7 @@ class _NativePreviewState extends State<NativePreview> {
   Widget build(BuildContext context) => _onlinePreview
       ? PreviewFrame(
           url: DriveLinks.previewUrl(widget.url),
+          onOpened: widget.onOpened,
           tools: widget.tools,
         )
       : FutureBuilder<DocumentRequest>(
@@ -100,6 +107,7 @@ class _NativePreviewState extends State<NativePreview> {
             if (data.publicFallback) {
               return PreviewFrame(
                 url: DriveLinks.previewUrl(widget.url),
+                onOpened: widget.onOpened,
                 tools: widget.tools,
               );
             }
@@ -111,7 +119,11 @@ class _NativePreviewState extends State<NativePreview> {
                   (_, __) {},
                 ),
                 builder: (context, file) => file.hasData
-                    ? OfflinePdf(path: file.data!.path, tools: widget.tools)
+                    ? OfflinePdf(
+                        path: file.data!.path,
+                        onOpened: widget.onOpened,
+                        tools: widget.tools,
+                      )
                     : file.hasError
                     ? const Center(
                         child: Text(
@@ -122,6 +134,7 @@ class _NativePreviewState extends State<NativePreview> {
               );
             }
             return OfflinePdf(
+              onOpened: widget.onOpened,
               tools: widget.tools,
               uri: data.uri,
               headers: data.headers,
