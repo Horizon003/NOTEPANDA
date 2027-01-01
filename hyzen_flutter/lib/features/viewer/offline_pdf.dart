@@ -78,7 +78,6 @@ class OfflinePdf extends StatefulWidget {
     this.onTools,
     this.tools,
     this.initialPage = 1,
-    this.onPageChanged,
     this.onOpened,
   });
   final VoidCallback? onOpened;
@@ -89,7 +88,6 @@ class OfflinePdf extends StatefulWidget {
   final VoidCallback? onTools;
   final ReaderTools? tools;
   final int initialPage;
-  final ValueChanged<int>? onPageChanged;
 
   @override
   State<OfflinePdf> createState() => _OfflinePdfState();
@@ -293,11 +291,6 @@ class _OfflinePdfState extends State<OfflinePdf> {
       maxScale: 12,
       margin: 4,
       maxImageBytesCachedOnMemory: 64 * 1024 * 1024,
-      onPageChanged: (page) {
-        if (mounted && _ready && page != null && page > 0) {
-          widget.onPageChanged?.call(page);
-        }
-      },
       onViewerReady: (document, controller) {
         _opened();
         if (mounted) {

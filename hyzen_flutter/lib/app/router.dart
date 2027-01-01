@@ -171,7 +171,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/study-calendar',
         builder: (_, s) => StudyCalendarScreen(
           initialDate: DateTime.tryParse(s.uri.queryParameters['date'] ?? ''),
-          createEvent: s.uri.queryParameters['add'] == '1',
         ),
       ),
       GoRoute(

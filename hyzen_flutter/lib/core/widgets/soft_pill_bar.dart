@@ -52,7 +52,7 @@ class SoftPillBar extends StatelessWidget {
       locale: Localizations.maybeLocaleOf(context),
     )..layout();
     final height = math.max(
-      math.max(52.0, 52 * UiDensity.of(context)),
+      math.max(48.0, 48 * UiDensity.of(context)),
       painter.height + 16,
     );
     painter.dispose();
