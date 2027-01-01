@@ -144,6 +144,7 @@ class StudyWeekRibbon extends StatelessWidget {
           now.day - now.weekday + 1 + 7 * delta,
         );
         return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < 7; i++) ...[
               if (i > 0) const SizedBox(width: 2),

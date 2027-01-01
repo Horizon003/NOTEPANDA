@@ -33,7 +33,7 @@ ReadingTarget? latestReading(
       continue;
     }
     consider(ReadingTarget(
-      file.displayName,
+      file.visibleTitle,
       opened,
       '/pdf-studio/viewer/${Uri.encodeComponent(file.id)}?page=${file.lastOpenedPage}',
     ));

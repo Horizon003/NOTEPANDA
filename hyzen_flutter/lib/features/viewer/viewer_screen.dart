@@ -126,16 +126,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final f = widget.file;
-    if (f != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        ref.read(recentProvider.notifier).touch(f);
-      });
-    }
+  bool _recorded = false;
+  void _recordOpen() {
+    final file = widget.file;
+    if (_recorded || file == null || !mounted) return;
+    _recorded = true;
+    ref.read(recentProvider.notifier).touch(file);
   }
 
   Future<void> _save(FileRef f) async {
@@ -303,16 +299,19 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
               tools: _tools,
               initialPage: page,
               onPageChanged: remember,
-              onOpened: () => ref
+              onOpened: () {
+                _recordOpen();
+                ref
                   .read(downloadsProvider.notifier)
                   .markOpened(
                     rec.key,
                     path: rec.localPath!,
                     savedAt: rec.savedAt,
-                  ),
+                  );
+              },
             )
           : NativePreview(key: ValueKey(f.url), url: f.url, tools: _tools,
-              initialPage: page, onPageChanged: remember),
+              initialPage: page, onPageChanged: remember, onOpened: _recordOpen),
     );
   }
 }

@@ -6,7 +6,8 @@ import 'reader_chrome.dart';
 
 /// Web preview: same Drive /preview iframe the website uses.
 class PreviewFrame extends StatefulWidget {
-  const PreviewFrame({super.key, required this.url, this.tools});
+  const PreviewFrame({super.key, required this.url, this.tools, this.onOpened});
+  final VoidCallback? onOpened;
   final String url;
   final ReaderTools? tools;
   @override
@@ -27,6 +28,9 @@ class _PreviewFrameState extends State<PreviewFrame> {
         ..style.border = '0'
         ..style.width = '100%'
         ..style.height = '100%';
+      f.onLoad.first.then((_) {
+        if (mounted) widget.onOpened?.call();
+      });
       return f;
     });
   }

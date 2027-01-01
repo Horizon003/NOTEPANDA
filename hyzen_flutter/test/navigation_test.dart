@@ -236,6 +236,32 @@ void main() {
     expect(find.text('Plan 25/11'), findsOneWidget);
   });
 
+  testWidgets('Home resumes a saved Workspace document at its last page', (tester) async {
+    final path = '${temp.path}/reading.txt';
+    await tester.runAsync(() async {
+      await File(path).writeAsString('Workspace reading test body');
+      await JsonBox(Boxes.pdfStudioHistory).put('resume-fixture', {
+        'id': 'resume-fixture',
+        'internal_file_path': path,
+        'display_name': 'Latest reading',
+        'last_opened_page': 7,
+        'last_opened_at': '2026-12-31T10:00:00Z',
+        'created_at': '2026-11-01T00:00:00Z',
+        'updated_at': '2026-11-01T00:00:00Z',
+      });
+    });
+    await open(tester, '/home');
+    expect(find.text('Resume reading'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-resume')));
+    await tester.pumpAndSettle();
+    final reader = tester.widget<OfflinePdf>(find.byType(OfflinePdf));
+    expect(reader.path, path);
+    expect(reader.initialPage, 7);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+    await tester.pumpAndSettle();
+    expect(find.text('Workspace reading test body'), findsOneWidget);
+  });
+
   testWidgets('Hidden Shop keeps Downloads selected at its original route', (
     tester,
   ) async {
