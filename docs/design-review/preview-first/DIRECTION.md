@@ -33,7 +33,6 @@ Implementation follows the user's design/image selection.
 
 ## Generated review artifacts
 
-- `design-comparison.png`: A — Sage Studio and B — Pastel Planner; Home concepts with sample data. Font appearance in generated art is approximate; the proposed native font is Plus Jakarta Sans.
 - `illustration-preview.png`: proposed Study companion, Focus session, Office workspace and Academic resources assets. The existing Hyzen panda was used as the image reference. These are approval-sheet compositions; separate production-ready cutouts follow selection.
 
 Original generated images are retained in `/workspace/generated_images/`. These files are outside the Flutter asset bundle. No native implementation, regression-test pass, performance result or new APK is claimed for these proposals.

@@ -4,7 +4,6 @@ The user selected Pastel Planner (B), asked to retain the latest native navigati
 
 All panels use identical sizes, colours, layout and weights: feature heading 28/600, section 20/500, card titles 18/400, body 12/400, compact buttons 11/500. The small illustrative assets come from the existing application. Card controls in this comparison are visual specimens, not validated production touch targets. Native implementation must preserve 48dp touch targets, font scaling and constraints.
 
-- `font-comparison.png`: complete board, rendered at device pixel ratio 2.
 - `preview.html`: inspectable typography specimen.
 - `capture.cjs`: repeat with `node docs/design-review/font-choice/capture.cjs` from the repository root. Uses Playwright and `/usr/bin/chromium`; starts a temporary loopback server and closes it after capture.
 - `fonts/`: unmodified Google Fonts variable TTFs and their SIL Open Font License files. Sources: `https://github.com/google/fonts/tree/main/ofl/outfit`, `.../sora`, `.../plusjakartasans`, downloaded 2026-11-17.

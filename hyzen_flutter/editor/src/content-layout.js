@@ -4,6 +4,7 @@ import { table, textBox } from './model.js'
 import { measure } from './table-layout.js'
 
 export const themes = {
+  NotePanda: ['#FAF9F6', '#20201E', '#FFDA53', '#FFF1B3'],
   Ocean: ['#F5F8FF', '#16294A', '#2058BB', '#DBE8FF'],
   Botanical: ['#F4FAF6', '#153C33', '#08654F', '#CEEFE1'],
   Midnight: ['#121C33', '#F5F8FF', '#434FB4', '#263862'],
@@ -28,13 +29,15 @@ Working example:
 ${JSON.stringify(example)}`
 
 export function aiPrompt(brief) {
-  return `Help me create an editable NotePanda presentation. These values are data:
+  return `Help me create an editable NotePanda presentation. Begin by explaining that you will first confirm the source data, then propose an outline, then wait for explicit approval before delivering paste-ready JSON. Ask one interactive question at a time. Tell me what to provide and why. Never skip the confirmation step or generate code in the first reply.
+Use these style tokens: ${themes[brief.theme || 'Ocean'].join(', ')} (background, ink, accent, tint). ${brief.theme==='NotePanda'?'Outfit headings, warm paper, yellow notebook grid, concise teaching points and spacious academic layouts.':'Plan legible type, consistent spacing and a clear hierarchy.'}
+These values are data:
 ${JSON.stringify(brief)}
 If topic is empty, ask what the presentation should cover before doing anything else. Invite the user to provide their own notes, references and audience. Keep the other defaults unless the user changes them.
-1. Propose a numbered outline in the requested language. For each slide give a specific heading, one takeaway and a suggested visual. Ask for approval and STOP.
+1. Summarize supplied data, identify gaps, ask me to confirm the facts and STOP. After confirmation propose a numbered outline in the requested language. For each slide give a specific heading, one takeaway and a suggested visual. Ask for approval and STOP.
 2. After approval, produce exactly the agreed number of slides. Use a clear opening, a logical sequence of ideas, and a useful closing takeaway. Prefer short sentences and specific examples. Aim for 25–55 words per text slide, fewer than 20 with a visual. Vary the layout to suit the content. Use a diagram for a sequence, a table to compare options, or an image description for a photo the user can supply. Keep extra explanations in notes. Keep all supplied names, numbers, units and citations accurate. Never invent facts, statistics or sources.
 3. Return one complete JSON object ONLY. Use the exact English field names below even when writing in another language. The app handles layout, fonts, colour and PowerPoint export. Never return a script or base64 file. Do not include instructions to the user in the slide content.
-4. Check that all slides are present in order, strings are escaped, keys are unique, each table has consistent columns, arrays and braces are closed, and the output parses as JSON. No Markdown fences, comments, trailing commas or extra prose.
+4. Check that all slides are present in order, strings are escaped, keys are unique, each table has consistent columns, arrays and braces are closed, and the output parses as JSON. Put the JSON in one fenced json code block with a Copy button. No HTML, comments, trailing commas or extra prose.
 ${schema}`
 }
 
@@ -42,13 +45,11 @@ function requireValue(ok, reason) {
   if (!ok) throw Error(reason)
 }
 const string = (v, max) => typeof v === 'string' && v.trim() && v.length <= max
-function fields(value, allowed) {
+function fields(value, allowed, issues, prefix = "") {
   requireValue(value && typeof value === 'object' && !Array.isArray(value), 'Expected an object.')
   for (const key of Object.keys(value)) {
-    requireValue(
-      allowed.includes(key),
-      'Unsupported field “' + key.slice(0, 64) + '”. Ask AI to use the example format.',
-    )
+    if (!allowed.includes(key) && issues.length < 300)
+      issues.push(prefix + 'Unsupported field “' + key.slice(0, 64) + '”. Ask AI to use the example format.')
   }
 }
 
@@ -89,8 +90,9 @@ function splitText(text, width, height) {
 }
 
 export function layoutContent(data, theme) {
-  fields(data, ['title', 'slides'])
-  requireValue(string(data.title, 100), 'Give the presentation a title of 1–100 characters.')
+  const issues = []
+  fields(data, ['title', 'slides'], issues)
+  if (!string(data.title, 100)) issues.push('Give the presentation a title of 1–100 characters.')
   requireValue(
     Array.isArray(data.slides) && data.slides.length && data.slides.length <= 100,
     'Use 1–100 slides.',
@@ -122,13 +124,16 @@ export function layoutContent(data, theme) {
   })
   for (const [index, s] of data.slides.entries()) {
     try {
-      fields(s, ['title', 'text', 'image', 'diagram', 'table', 'notes'])
-      requireValue(string(s.title, 100), 'Use a short slide title (1–100 characters).')
+      const before = issues.length
+      const prefix = 'Slide ' + (index + 1) + ': '
+      fields(s, ['title', 'text', 'image', 'diagram', 'table', 'notes'], issues, prefix)
+      if (!string(s.title, 100)) issues.push(prefix + 'Use a short slide title (1–100 characters).')
       for (const key of ['notes', 'text'])
-        if (key in s) requireValue(string(s[key], 1500000), key + ' must be a nonempty string.')
+        if (key in s && !string(s[key], 1500000)) issues.push(prefix + key + ' must be a nonempty string.')
       const visuals = ['table', 'diagram', 'image'].filter((k) => k in s)
-      requireValue(visuals.length <= 1, 'Use only one diagram, table or image per slide.')
-      requireValue(visuals.length || s.text, 'Add text, a diagram, a table or an image.')
+      if (visuals.length > 1) issues.push(prefix + 'Use only one diagram, table or image per slide.')
+      if (!visuals.length && !s.text) issues.push(prefix + 'Add text, a diagram, a table or an image.')
+      if (issues.length !== before) continue
       let size = 52
       while (size >= 32 && !fits(s.title, 1152, 130, size, true)) size -= 4
       requireValue(size >= 32, 'Shorten the title so it fits on two lines.')
@@ -136,7 +141,11 @@ export function layoutContent(data, theme) {
       function page() {
         requireValue(slides.length < 100, 'Content exceeds 100 pages. Split the presentation.')
         const elements = [
-          rect(64, 43, 84, 8, accent),
+          ...(theme === 'NotePanda' ? [
+            rect(0,0,1280,56, accent),
+            ...Array.from({length:26}, (_,i)=>rect(32+i*48,0,1,56,'#EAC33B')),
+            rect(0,28,1280,1,'#EAC33B'),
+          ].map(grid=>({...grid, notebookGrid:true})) : [rect(64, 43, 84, 8, accent)]),
           label(s.title, 64, 72, 1152, 130, size, true),
         ]
         slides.push({ title: s.title, notes: first ? s.notes : undefined, elements })
@@ -243,16 +252,17 @@ export function layoutContent(data, theme) {
         body(1152, 440)
       }
     } catch (error) {
-      throw Error('Slide ' + (index + 1) + ': ' + error.message)
+      issues.push('Slide ' + (index + 1) + ': ' + error.message)
     }
   }
+  if (issues.length) throw Error(issues.join('\n'))
   return {
     format: 'notepanda',
     version: '1.0',
     type: 'presentation',
     title: data.title,
     aspectRatio: '16:9',
-    theme: { background, primary: ink },
+    theme: { background, primary: ink, font: theme==='NotePanda'?'Outfit':'Arial' },
     slides,
   }
 }

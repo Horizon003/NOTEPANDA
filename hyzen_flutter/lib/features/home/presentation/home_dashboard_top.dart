@@ -7,12 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/theme/tokens.dart';
-import '../../../core/widgets/polish_ui.dart';
-import '../../../core/widgets/reward_art.dart';
+import 'study_coach.dart';
+import '../../../core/widgets/streak_art.dart';
+
 import '../../study_progress/study_tracker.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../study_progress/study_calendar.dart';
-import 'home_screen.dart' show homeClockProvider;
+import 'home_screen.dart' show homeClockProvider, homeGreeting;
 
 /// Keep the next appointment visible even when its date is outside the ribbon.
 PlannerEvent? nextAppointment(Iterable<PlannerEvent> events, DateTime now) {
@@ -27,7 +28,15 @@ PlannerEvent? nextAppointment(Iterable<PlannerEvent> events, DateTime now) {
 }
 
 class HomeDashboardTop extends ConsumerStatefulWidget {
-  const HomeDashboardTop({super.key});
+  const HomeDashboardTop({super.key, this.onResume, this.resumeTitle})
+    : calendar = false;
+  const HomeDashboardTop.calendar({super.key})
+    : calendar = true,
+      onResume = null,
+      resumeTitle = null;
+  final bool calendar;
+  final VoidCallback? onResume;
+  final String? resumeTitle;
   @override
   ConsumerState<HomeDashboardTop> createState() => _HomeDashboardTopState();
 }
@@ -62,10 +71,11 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
   void _schedule(DateTime now, PlannerEvent? event) {
     _refresh?.cancel();
     if (!_active || !TickerMode.of(context)) return;
-    final midnight = DateTime(now.year, now.month, now.day + 1);
-    final deadline = event != null && event.at.isBefore(midnight)
+    final boundary = [5, 12, 17, 21, 24].firstWhere((h) => h > now.hour);
+    final greetingChange = DateTime(now.year, now.month, now.day, boundary);
+    final deadline = event != null && event.at.isBefore(greetingChange)
         ? event.at.add(const Duration(minutes: 1))
-        : midnight;
+        : greetingChange;
     _refresh = Timer(deadline.difference(now), () {
       if (mounted) setState(() {});
     });
@@ -74,298 +84,181 @@ class _HomeDashboardTopState extends ConsumerState<HomeDashboardTop> {
   @override
   Widget build(BuildContext context) {
     final p = ref.watch(studyTrackerProvider);
-    final reward = ref.watch(rewardProvider);
+
     final theme = Theme.of(context);
     final progress = (p.todaySeconds / (p.dailyGoal * 60)).clamp(0.0, 1.0);
     final complete = progress == 1;
     final large = MediaQuery.textScalerOf(context).scale(16) > 21;
     final now = ref.watch(homeClockProvider)();
-    final events = ref.watch(calendarProvider).events;
-    final next = nextAppointment(
-      events,
-      DateTime(now.year, now.month, now.day, now.hour, now.minute),
-    );
-    _schedule(now, next);
-    final local = MaterialLocalizations.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final accent = dark ? const Color(0xFFE4DCFF) : const Color(0xff473967);
-    final ink = dark ? Colors.white : HColors.focusInk;
+    if (widget.calendar) {
+      final reward = ref.watch(rewardProvider);
+      final events = ref.watch(calendarProvider).events;
+      final next = nextAppointment(
+        events,
+        DateTime(now.year, now.month, now.day, now.hour, now.minute),
+      );
+      _schedule(now, next);
+      final local = MaterialLocalizations.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 4),
+          StudyWeekRibbon(
+            now: now,
+            days: p.days,
+            goalSeconds: p.dailyGoal * 60,
+            events: events,
+            claimed: reward.days.toSet(),
+            showAddEvent: true,
+          ),
+          if (next != null) ...[
+            const SizedBox(height: HSpace.xs),
+            Material(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                key: const ValueKey('home-next-event'),
+                leading: Icon(
+                  Iconsax.calendar_1_copy,
+                  color: Color(next.color),
+                ),
+                title: Text(
+                  next.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  'Next · ${local.formatShortMonthDay(next.at)} · ${TimeOfDay.fromDateTime(next.at).format(context)}',
+                ),
+                trailing: const Icon(Iconsax.arrow_right_3_copy),
+                onTap: () => context.push('/study-calendar?date=${next.day}'),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    _schedule(now, null);
+    const ink = HColors.primary;
     final minutes = p.todaySeconds ~/ 60;
     final elapsed = p.todaySeconds > 0 && minutes == 0
         ? '${p.todaySeconds} sec'
         : '$minutes min';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          key: const ValueKey('home-focus-card'),
-          borderRadius: BorderRadius.circular(26),
-          clipBehavior: Clip.antiAlias,
-          color: HColors.focusInk,
-          child: Semantics(
-            button: true,
-            hint: 'View study progress',
-            child: InkWell(
-              onTap: () => context.push('/study-progress'),
-              child: Ink(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: dark
-                        ? const [Color(0xff342922), Color(0xff564234)]
-                        : const [
-                            Color(0xffffdfae),
-                            Color(0xffffebcd),
-                            Color(0xfff8dbca),
-                          ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Stack(
-                  children: [
-                    if (!large)
-                      const Positioned(
-                        top: -30,
-                        right: -26,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0x22E8DAFF),
-                          ),
-                          child: SizedBox.square(dimension: 176),
-                        ),
-                      ),
-                    Positioned.fill(
-                      child: Align(
-                        alignment: const Alignment(.95, -.44),
-                        child: HSoftArt(
-                          key: const ValueKey('home-hero-art'),
-                          loop: true,
-                          enabled:
-                              !large &&
-                              ref.watch(
-                                boolPrefProvider('pref_ambient_motion'),
-                              ),
-                          child: large
-                              ? const SizedBox.shrink()
-                              : Rhythm(
-                                  effect: (t, child) => CustomPaint(
-                                    painter: _StudyBurst(t),
-                                    child: child,
-                                  ),
-                                  child: RewardArt(complete ? 2 : 0, size: 119),
-                                ),
-                        ),
-                      ),
+    return Material(
+      key: const ValueKey('home-focus-card'),
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      color: HColors.notebookYellow,
+      child: Semantics(
+        button: true,
+        hint: 'View study progress',
+        child: InkWell(
+          onTap: () => context.push('/study-progress'),
+          child: CustomPaint(
+            painter: const StreakGrid(),
+            child: StudyCoach(
+              greeting: homeGreeting(now),
+              progress: progress,
+              now: now,
+              animate: ref.watch(boolPrefProvider('pref_ambient_motion')),
+              compact: large,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    complete && large ? 'Goal reached' : 'Today’s study goal',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w700,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 17),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  const SizedBox(height: 4),
+                  TweenAnimationBuilder<int>(
+                    tween: IntTween(
+                      begin: 0,
+                      end: minutes == 0 ? p.todaySeconds : minutes,
+                    ),
+                    duration: HMotion.duration(context, HMotion.slow),
+                    curve: HMotion.curve,
+                    builder: (context, value, _) => Text.rich(
+                      TextSpan(
                         children: [
-                          Padding(
-                            padding: EdgeInsets.only(right: large ? 0 : 102),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  complete
-                                      ? 'Daily goal reached'
-                                      : 'Daily study goal',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: accent,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                TweenAnimationBuilder<int>(
-                                  tween: IntTween(
-                                    begin: 0,
-                                    end: minutes == 0
-                                        ? p.todaySeconds
-                                        : minutes,
-                                  ),
-                                  duration: HMotion.duration(
-                                    context,
-                                    HMotion.slow,
-                                  ),
-                                  curve: HMotion.curve,
-                                  builder: (context, value, _) => Text(
-                                    p.todaySeconds > 0 && minutes == 0
-                                        ? '$value sec'
-                                        : '$value min',
-                                    semanticsLabel: elapsed,
-                                    style: theme.textTheme.headlineMedium
-                                        ?.copyWith(
-                                          color: ink,
-                                          fontSize: 34,
-                                          height: 1.1,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: -1,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'of ${p.dailyGoal} min  ·  ${(progress * 100).floor()}%',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: ink,
-                                  ),
-                                ),
-                              ],
+                          TextSpan(
+                            text: p.todaySeconds > 0 && minutes == 0
+                                ? '$value sec'
+                                : '$value min',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              color: ink,
+                              fontSize: 23,
+                              height: 1.15,
+                              letterSpacing: -.7,
                             ),
                           ),
-                          const SizedBox(height: 19),
-                          TweenAnimationBuilder<double>(
-                            duration: HMotion.duration(context, HMotion.slow),
-                            curve: HMotion.curve,
-                            tween: Tween(begin: 0, end: progress),
-                            builder: (_, fraction, _) =>
-                                LinearProgressIndicator(
-                                  value: fraction,
-                                  minHeight: 7,
-                                  borderRadius: BorderRadius.circular(8),
-                                  backgroundColor: dark
-                                      ? Colors.white24
-                                      : Colors.white70,
-                                  color: dark
-                                      ? const Color(0xFFACF1CE)
-                                      : const Color(0xff59429c),
-                                  semanticsLabel: 'Daily goal',
-                                ),
+                          TextSpan(
+                            text: ' / ${p.dailyGoal} min',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Material(
-          color: theme.brightness == Brightness.dark
-              ? const Color(0xff3d2d29)
-              : const Color(0xFFFFEADA),
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: reward.claimedToday
-                ? null
-                : const ValueKey('home-claim-streak'),
-            onTap: () => context.push('/study-streak'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              child: Row(
-                children: [
-                  const RewardArt(3, size: 32),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      reward.streak == 0
-                          ? 'Start a streak'
-                          : '${reward.streak}-day streak',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      semanticsLabel: '$elapsed of ${p.dailyGoal} minutes',
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        reward.claimedToday ? 'Claimed today' : 'Claim reward',
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.brightness == Brightness.dark
-                              ? HColors.nudePeach
-                              : const Color(0xFF823D19),
+                  const SizedBox(height: 9),
+                  TweenAnimationBuilder<double>(
+                    duration: HMotion.duration(context, HMotion.slow),
+                    curve: HMotion.curve,
+                    tween: Tween(begin: 0, end: progress),
+                    builder: (_, fraction, _) => LinearProgressIndicator(
+                      value: fraction,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(8),
+                      backgroundColor: Colors.white70,
+                      color: ink,
+                      semanticsLabel: 'Daily goal',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Tooltip(
+                    message: widget.resumeTitle ?? 'Study progress',
+                    child: TextButton.icon(
+                      key: ValueKey(
+                        widget.onResume == null
+                            ? 'home-progress'
+                            : 'home-resume',
+                      ),
+                      onPressed:
+                          widget.onResume ??
+                          () => context.push('/study-progress'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: HColors.background,
+                        backgroundColor: ink,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
+                        minimumSize: const Size(0, 34),
+                        shape: const StadiumBorder(),
+                      ),
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                      label: Text(
+                        widget.onResume == null
+                            ? 'View progress'
+                            : 'Resume reading',
                       ),
                     ),
-                  ),
-                  Icon(
-                    Iconsax.arrow_right_3_copy,
-                    size: 20,
-                    color: theme.brightness == Brightness.dark
-                        ? HColors.nudePeach
-                        : const Color(0xFF823D19),
                   ),
                 ],
               ),
             ),
           ),
         ),
-        Row(
-          children: [
-            Expanded(
-              child: Text('This week', style: theme.textTheme.titleLarge),
-            ),
-            Flexible(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () =>
-                      context.push('/study-calendar?date=${calendarDay(now)}'),
-                  style: TextButton.styleFrom(
-                    backgroundColor: theme.colorScheme.surface,
-                    shape: const StadiumBorder(),
-                  ),
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Iconsax.calendar_1_copy, size: 19),
-                  label: const FittedBox(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Add Event'),
-                        Rhythm(
-                          shift: true,
-                          child: Icon(Iconsax.arrow_right_3_copy, size: 15),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        StudyWeekRibbon(
-          now: now,
-          days: p.days,
-          goalSeconds: p.dailyGoal * 60,
-          events: events,
-          claimed: reward.days.toSet(),
-        ),
-        if (next != null) ...[
-          const SizedBox(height: 10),
-          Material(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              key: const ValueKey('home-next-event'),
-              leading: Icon(Iconsax.calendar_1_copy, color: Color(next.color)),
-              title: Text(
-                next.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                'Next · ${local.formatShortMonthDay(next.at)} · ${TimeOfDay.fromDateTime(next.at).format(context)}',
-              ),
-              trailing: const Icon(Iconsax.arrow_right_3_copy),
-              onTap: () => context.push('/study-calendar?date=${next.day}'),
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -378,10 +271,12 @@ class StudyWeekRibbon extends StatelessWidget {
     this.events = const [],
     this.claimed = const {},
     this.goalSeconds = 3600,
+    this.showAddEvent = false,
   });
   final List<PlannerEvent> events;
   final Set<String> claimed;
   final int goalSeconds;
+  final bool showAddEvent;
   final DateTime now;
   final Map<String, int> days;
   @override
@@ -389,6 +284,8 @@ class StudyWeekRibbon extends StatelessWidget {
     final t = Theme.of(context);
 
     return _WeekPager(
+      extraDots: events.isNotEmpty,
+      showAddEvent: showAddEvent,
       now: now,
       builder: (delta) {
         final monday = DateTime(
@@ -416,7 +313,7 @@ class StudyWeekRibbon extends StatelessWidget {
                     final color = dayEvents.isNotEmpty
                         ? Color(dayEvents.first.color)
                         : today
-                        ? scheme.onSurface
+                        ? scheme.primaryFixed
                         : scheme.brightness == Brightness.dark
                         ? scheme.surface
                         : Colors.white.withValues(alpha: .6);
@@ -440,13 +337,13 @@ class StudyWeekRibbon extends StatelessWidget {
                         borderRadius: BorderRadius.circular(24),
                         child: Padding(
                           padding: EdgeInsets.only(
-                            top: 9 - (i - 3) * (i - 3).toDouble(),
-                            bottom: (i - 3) * (i - 3).toDouble(),
+                            top: 27 - 3 * (i - 3) * (i - 3).toDouble(),
+                            bottom: 3 * (i - 3) * (i - 3).toDouble(),
                           ),
                           child: Container(
                             clipBehavior: Clip.antiAlias,
                             padding: const EdgeInsets.symmetric(
-                              vertical: 7,
+                              vertical: 4,
                               horizontal: 1,
                             ),
                             decoration: BoxDecoration(
@@ -504,7 +401,7 @@ class StudyWeekRibbon extends StatelessWidget {
                                     maxLines: 1,
                                     style: t.textTheme.labelSmall?.copyWith(
                                       color: ink,
-                                      fontSize: 10,
+                                      fontSize: HType.caption,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
@@ -514,7 +411,7 @@ class StudyWeekRibbon extends StatelessWidget {
                                       '${date.day}',
                                       style: t.textTheme.titleMedium?.copyWith(
                                         color: ink,
-                                        fontSize: 15,
+                                        fontSize: HType.body,
                                       ),
                                     ),
                                   ),
@@ -560,7 +457,13 @@ class StudyWeekRibbon extends StatelessWidget {
 }
 
 class _WeekPager extends StatefulWidget {
-  const _WeekPager({required this.now, required this.builder});
+  const _WeekPager({
+    required this.now,
+    required this.builder,
+    required this.extraDots,
+    required this.showAddEvent,
+  });
+  final bool extraDots, showAddEvent;
   final DateTime now;
   final Widget Function(int) builder;
   @override
@@ -568,53 +471,99 @@ class _WeekPager extends StatefulWidget {
 }
 
 class _WeekPagerState extends State<_WeekPager> {
+  final controller = PageController(initialPage: 260);
   int week = 0;
-  double drag = 0;
-  void move(int step) => setState(() => week = (week + step).clamp(-260, 260));
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Study week',
-    onIncrease: () => move(1),
-    onDecrease: () => move(-1),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) => drag = 0,
-      onHorizontalDragUpdate: (e) => drag += e.delta.dx,
-      onHorizontalDragEnd: (e) {
-        if (drag.abs() > 34 || e.velocity.pixelsPerSecond.dx.abs() > 230) {
-          move(drag < 0 ? 1 : -1);
-        }
-      },
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void moveTo(int page) {
+    final target = page.clamp(0, 520);
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (target - 260 - week).abs() > 3) {
+      controller.jumpToPage(target);
+      return;
+    }
+    controller.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context);
+    final theme = Theme.of(context);
+    final visibleDate = DateUtils.addDaysToDate(widget.now, 7 * week);
+    final large = scale.scale(16) > 21;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Study week',
+      onIncrease: () => moveTo(261 + week),
+      onDecrease: () => moveTo(259 + week),
       child: Column(
         children: [
-          if (week != 0)
-            TextButton(
-              onPressed: () => setState(() => week = 0),
-              child: Text(
-                '${MaterialLocalizations.of(context).formatMonthYear(DateUtils.addDaysToDate(widget.now, 7 * week))} · Today',
+          Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  top: widget.showAddEvent ? (large ? 56 : 25) : 0,
+                ),
+                child: SizedBox(
+                  height:
+                      (widget.extraDots ? 57 : 51) +
+                      scale.scale(HType.body) * 1.6 +
+                      scale.scale(HType.caption) * 1.6,
+                  child: PageView.builder(
+                    controller: controller,
+                    itemCount: 521,
+                    onPageChanged: (i) => setState(() => week = i - 260),
+                    itemBuilder: (_, i) =>
+                        Center(child: widget.builder(i - 260)),
+                  ),
+                ),
               ),
-            ),
-          AnimatedSwitcher(
-            duration: HMotion.duration(context, HMotion.medium),
-            transitionBuilder: (child, a) => FadeTransition(
-              opacity: a,
-              child: SlideTransition(
-                position: Tween(
-                  begin: const Offset(.09, 0),
-                  end: Offset.zero,
-                ).animate(a),
-                child: child,
-              ),
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(week),
-              child: widget.builder(week),
-            ),
+              if (widget.showAddEvent)
+                Center(
+                  child: TextButton.icon(
+                    key: const ValueKey('home-add-event'),
+                    onPressed: () => context.push(
+                      '/study-calendar?date=${calendarDay(visibleDate)}&add=1',
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: theme.colorScheme.surface,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                      minimumSize: const Size(100, 32),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 5,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add event'),
+                  ),
+                ),
+            ],
           ),
+          if (week != 0)
+            TextButton.icon(
+              onPressed: () => moveTo(260),
+              icon: const Icon(Icons.today_rounded, size: 18),
+              label: Text(
+                '${MaterialLocalizations.of(context).formatMonthYear(visibleDate)} · Back to today',
+              ),
+            ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Water extends CustomPainter {
@@ -633,19 +582,16 @@ class _Water extends CustomPainter {
     path.lineTo(w, h);
     path.close();
     canvas.clipPath(path);
-    canvas.drawPaint(
-      Paint()
-        ..color =
-            (ink == Colors.white
-                    ? const Color(0xffffd267)
-                    : const Color(0xff149f93))
-                .withValues(alpha: .30),
-    );
-    for (int i = 0; i < 4; i++) {
+    canvas.drawPaint(Paint()..color = const Color(0xff48a6ff));
+    for (int i = 0; i < 10; i++) {
+      final progress = (phase + i * .137) % 1;
       canvas.drawCircle(
-        Offset(w * (.14 + i * .22), h - (h - y) * ((phase + i * .27) % 1)),
-        1.6,
-        Paint()..color = ink.withValues(alpha: .32),
+        Offset(
+          w * (.18 + .63 * ((i * .381) % 1)) + math.sin(progress * 7 + i) * 1.4,
+          h - (h - y) * progress,
+        ),
+        .8 + i % 3 * .35,
+        Paint()..color = Colors.white.withValues(alpha: .9 - progress * .45),
       );
     }
   }
@@ -653,35 +599,4 @@ class _Water extends CustomPainter {
   @override
   bool shouldRepaint(_Water old) =>
       level != old.level || phase != old.phase || ink != old.ink;
-}
-
-class _StudyBurst extends CustomPainter {
-  _StudyBurst(this.t);
-  final double t;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (t == 0 || t == 1) return;
-    for (int i = 0; i < 17; i++) {
-      final a = i * 2 * math.pi / 17;
-      final d = size.shortestSide * (.24 + .42 * Curves.easeOut.transform(t));
-      final p =
-          size.center(Offset.zero) +
-          Offset(math.cos(a) * d, math.sin(a) * d + 14 * t * t);
-      canvas.drawLine(
-        p,
-        p + Offset(4 * math.sin(a), 5 * math.cos(a)),
-        Paint()
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round
-          ..color = const [
-            Color(0xff26927e),
-            Color(0xffec703f),
-            Color(0xffffbd24),
-          ][i % 3].withValues(alpha: math.sin(math.pi * t)),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StudyBurst old) => old.t != t;
 }

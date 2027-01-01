@@ -103,8 +103,14 @@ flutter:
     - assets/editor/
     - assets/fonts/Poppins-OFL.txt
     - assets/fonts/Outfit-OFL.txt
+    - assets/fonts/Unbounded-OFL.txt
+    - assets/fonts/Manrope-OFL.txt
 
   fonts:
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded-700.ttf
+          weight: 700
     - family: Outfit
       fonts:
         - asset: assets/fonts/Outfit-400.ttf

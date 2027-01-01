@@ -1,3 +1,4 @@
+import 'transfer_controls.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   LibraryKind? _kind;
+  LibraryStatus _status = LibraryStatus.all;
   String _q = '';
   int _searchGeneration = 0;
   _Sort _sort = _Sort.newest;
@@ -39,17 +41,20 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final opened = external
         .where(
           (item) =>
-              _kind == null &&
+              (all.isEmpty || _status == LibraryStatus.all && _kind == null) &&
               (_q.isEmpty ||
                   item.title.toLowerCase().contains(_q.toLowerCase())),
         )
         .toList();
-    final saved = all.where((r) => r.isReady).length;
+    final saved = all.where((r) => r.isAvailableOffline).length;
     final empty = all.isEmpty && external.isEmpty;
-    final used = all.where((r) => r.isReady).fold(0, (s, r) => s + r.sizeBytes);
+    final used = all
+        .where((r) => r.isAvailableOffline)
+        .fold(0, (s, r) => s + r.sizeBytes);
     var list = all
         .where(
           (r) =>
+              _status.accepts(r) &&
               (_kind == null || r.kind == _kind) &&
               (_q.isEmpty ||
                   '${r.title} ${r.subtitle}'.toLowerCase().contains(
@@ -103,24 +108,55 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   onChanged: (v) => setState(() => _q = v),
                 ),
                 const Gap(HSpace.sm),
-                if (all.isNotEmpty)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final k in [null, ...LibraryKind.values])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(k == null ? 'All' : k.shortTitle),
-                              selected: _kind == k,
-                              onSelected: (_) => setState(() => _kind = k),
-                            ),
+                if (all.isNotEmpty) ...[
+                  DownloadFilters(
+                    value: _status,
+                    onChanged: (v) => setState(() => _status = v),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: PopupMenuButton<int>(
+                      tooltip: 'Filter by category',
+                      initialValue: _kind?.index ?? -1,
+                      onSelected: (index) => setState(
+                        () => _kind = index == -1
+                            ? null
+                            : LibraryKind.values[index],
+                      ),
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: -1,
+                          child: Text('All categories'),
+                        ),
+                        for (final kind in LibraryKind.values)
+                          PopupMenuItem(
+                            value: kind.index,
+                            child: Text(kind.shortTitle),
                           ),
                       ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Iconsax.filter_copy, size: 18),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  _kind?.shortTitle ?? 'All categories',
+                                  style: t.textTheme.labelLarge,
+                                ),
+                              ),
+                              const Icon(Icons.expand_more),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                const Gap(HSpace.md),
+                ],
               ],
               if (empty) ...[
                 EmptyState(
@@ -136,18 +172,40 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               if (list.isEmpty && opened.isEmpty && !empty)
                 EmptyState(
                   icon: Iconsax.cloud_change_copy,
-                  title: 'No matches',
+                  title: _q.isNotEmpty || _kind != null
+                      ? 'No matches'
+                      : switch (_status) {
+                          LibraryStatus.failed => 'No failed downloads',
+                          LibraryStatus.pending => 'No transfers in progress',
+                          LibraryStatus.saved => 'No saved downloads yet',
+                          LibraryStatus.all => 'No matches',
+                        },
                   action: TextButton.icon(
                     icon: const Icon(Iconsax.refresh_left_square_copy),
                     label: const Text('Reset search and filters'),
                     onPressed: () => setState(() {
                       _q = '';
                       _kind = null;
+                      _status = LibraryStatus.all;
                       _searchGeneration++;
                     }),
                   ),
                 ),
-              for (final r in list) _DownloadRow(r: r),
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
+          sliver: SliverList.builder(
+            itemCount: list.length,
+            itemBuilder: (_, index) =>
+                _DownloadRow(key: ValueKey(list[index].key), r: list[index]),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
+          sliver: SliverList.list(
+            children: [
               if (opened.isNotEmpty) ...[
                 const Gap(HSpace.lg),
                 Text('Opened with NotePanda', style: t.textTheme.titleMedium),
@@ -193,7 +251,10 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     ),
                   ),
               ],
-              if (all.isNotEmpty) ...[
+              if (all.isNotEmpty &&
+                  _status == LibraryStatus.all &&
+                  _kind == null &&
+                  _q.isEmpty) ...[
                 const Gap(HSpace.md),
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: HColors.error),
@@ -218,7 +279,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   ),
                 ),
               ],
-              if (opened.isNotEmpty)
+              if (opened.isNotEmpty && _q.isEmpty)
                 TextButton.icon(
                   onPressed: () async {
                     if (await confirmDialog(
@@ -250,7 +311,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
 }
 
 class _DownloadRow extends ConsumerWidget {
-  const _DownloadRow({required this.r});
+  const _DownloadRow({super.key, required this.r});
   final DownloadRecord r;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -264,8 +325,16 @@ class _DownloadRow extends ConsumerWidget {
     Future<void> resume() async {
       try {
         await ref.read(downloadsProvider.notifier).save(file);
-      } catch (e) {
-        if (context.mounted) showHSnack(context, '$e', error: true);
+      } catch (_) {
+        if (context.mounted &&
+            ref.read(downloadsProvider)[r.key]?.status !=
+                DownloadStatus.paused) {
+          showHSnack(
+            context,
+            'Download interrupted. Check your connection and try again.',
+            error: true,
+          );
+        }
       }
     }
 
@@ -273,39 +342,28 @@ class _DownloadRow extends ConsumerWidget {
       icon: kindIcon(r.kind),
       color: kindColor(r.kind),
       title: r.title,
-      subtitle: r.isReady
+      subtitle: r.isAvailableOffline
           ? '${r.kind.shortTitle} · ${formatBytes(r.sizeBytes)}'
-          : r.transferDetail,
-      badge: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (downloading) ...[
-            LinearProgressIndicator(
-              value: r.progress > 0 ? r.progress : null,
-              minHeight: 5,
-              borderRadius: BorderRadius.circular(8),
+          : null,
+      badge: r.isReady
+          ? Text(
+              r.isAvailableOffline
+                  ? 'Available offline'
+                  : 'Checking local file…',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: r.isAvailableOffline
+                    ? adaptiveAccent(context, HColors.success)
+                    : null,
+              ),
+            )
+          : TransferDetails(
+              record: r,
+              onPause: () => ref.read(downloadsProvider.notifier).cancel(r.key),
+              onRetry: resume,
             ),
-            const SizedBox(height: 6),
-          ],
-          Text(
-            r.isReady
-                ? 'Downloaded · Offline'
-                : downloading
-                ? 'Downloading ${r.progress > 0 ? '${(r.progress * 100).round()}%' : ''}'
-                : r.status == DownloadStatus.paused
-                ? 'Paused · tap to resume'
-                : 'Interrupted · tap to retry',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: r.isReady
-                  ? HColors.success
-                  : Theme.of(context).colorScheme.primary,
-            ),
-          ),
-        ],
-      ),
-      onTap: r.isReady
+      onTap: r.isAvailableOffline
           ? () => context.push('/viewer', extra: file)
-          : downloading
+          : downloading || r.isReady
           ? null
           : resume,
       trailing: IconButton(
@@ -322,7 +380,7 @@ class _DownloadRow extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (r.isReady)
+                  if (r.isAvailableOffline)
                     ListTile(
                       leading: const Icon(Iconsax.share_copy),
                       title: const Text('Share'),

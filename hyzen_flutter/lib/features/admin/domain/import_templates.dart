@@ -78,14 +78,21 @@ String importTemplateCsv() => tableCsv([
 ]);
 String importTemplateJson() =>
     const JsonEncoder.withIndent('  ').convert(importTemplateRows);
-Uint8List importTemplateXlsx({bool blank = false}) {
+Uint8List importTemplateXlsx({bool blank = false}) => _workbook(blank: blank);
+
+Uint8List chapterTemplateXlsx(List<List<String>> table) =>
+    _workbook(blank: true, chapterTable: table);
+
+Uint8List _workbook({required bool blank, List<List<String>>? chapterTable}) {
   final zip = Archive();
   void put(String path, String text) {
     final bytes = utf8.encode(text);
     zip.addFile(ArchiveFile(path, bytes.length, bytes));
   }
 
-  final names = blank
+  final names = chapterTable != null
+      ? const ["Chapters"]
+      : blank
       ? const ["Resources"]
       : const [
           'Notes',
@@ -123,16 +130,18 @@ Uint8List importTemplateXlsx({bool blank = false}) {
           },
         )
         .toList();
-    final table = [
-      importTemplateRows.first.keys.toList(),
-      if (!blank)
-        for (final row in rows) row.values.toList(),
-    ];
+    final table =
+        chapterTable ??
+        [
+          importTemplateRows.first.keys.toList(),
+          if (!blank)
+            for (final row in rows) row.values.toList(),
+        ];
     put(
       'xl/worksheets/sheet${i + 1}.xml',
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="6" width="23" customWidth="1"/><col min="7" max="8" width="45" customWidth="1"/><col min="9" max="9" width="14" customWidth="1"/></cols><sheetData>${[
         for (var y = 0; y < table.length; y++) '<row r="${y + 1}">${[for (var x = 0; x < table[y].length; x++) '<c r="${String.fromCharCode(65 + x)}${y + 1}" t="inlineStr"><is><t xml:space="preserve">${esc(table[y][x])}</t></is></c>'].join()}</row>',
-      ].join()}</sheetData><autoFilter ref="A1:I1"/><dataValidations count="2"><dataValidation type="list" allowBlank="1" sqref="A2:A2001"><formula1>"Notes,Books,Slides,Special Books,MCQs,Past Papers,Lectures"</formula1></dataValidation><dataValidation type="list" allowBlank="1" sqref="I2:I2001"><formula1>"true,false"</formula1></dataValidation></dataValidations></worksheet>',
+      ].join()}</sheetData>${chapterTable == null ? '<autoFilter ref="A1:I1"/><dataValidations count="2"><dataValidation type="list" allowBlank="1" sqref="A2:A2001"><formula1>"Notes,Books,Slides,Special Books,MCQs,Past Papers,Lectures"</formula1></dataValidation><dataValidation type="list" allowBlank="1" sqref="I2:I2001"><formula1>"true,false"</formula1></dataValidation></dataValidations>' : '<autoFilter ref="A1:L1"/>'}</worksheet>',
     );
   }
   return Uint8List.fromList(ZipEncoder().encode(zip)!);

@@ -137,7 +137,7 @@ class HButton extends StatelessWidget {
                 strokeWidth: 2.4,
                 color: outlined
                     ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.onPrimary,
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             )
           : Row(
@@ -148,7 +148,7 @@ class HButton extends StatelessWidget {
                   Icon(icon, size: 16),
                   const SizedBox(width: 8),
                 ],
-                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(label, textAlign: TextAlign.center)),
               ],
             ),
     );
@@ -218,7 +218,7 @@ class HTopBar extends StatelessWidget implements PreferredSizeWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.titleMedium,
+                      style: t.textTheme.titleMedium?.copyWith(height: 1.15),
                     ),
                     if (subtitle != null && subtitle!.isNotEmpty)
                       Text(
@@ -268,7 +268,11 @@ class EmptyState extends StatelessWidget {
                 color: t.colorScheme.primaryContainer,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 32, color: t.colorScheme.primary),
+              child: Icon(
+                icon,
+                size: 32,
+                color: t.colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(height: HSpace.md),
             Text(
@@ -374,7 +378,7 @@ class SectionHeader extends StatelessWidget {
             child: Text(
               title,
               style: t.textTheme.titleLarge?.copyWith(
-                fontSize: 16,
+                fontSize: HType.body,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -.2,
               ),

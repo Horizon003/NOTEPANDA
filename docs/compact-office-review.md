@@ -12,16 +12,7 @@ Branch: `codex/scanner-compact-office` · PR #6
 
 ## Review evidence
 
-These are actual Flutter widget renders with a sample page and mocked native channel, not camera photographs. Large-text toolbars scroll horizontally so labels remain readable.
-
-| Screen | Light | Dark |
-| --- | --- | --- |
-| Review | [390px](../hyzen_flutter/qa/compact-office/light-review-390-1.0.png) | [390px](../hyzen_flutter/qa/compact-office/dark-review-390-1.0.png) |
-| Free corners | [Crop](../hyzen_flutter/qa/compact-office/light-corners.png) | [Crop](../hyzen_flutter/qa/compact-office/dark-corners.png) |
-| Narrow / 200% text | [320px](../hyzen_flutter/qa/compact-office/light-review-320-2.0.png) | [320px](../hyzen_flutter/qa/compact-office/dark-review-320-2.0.png) |
-| Office | [Office](../hyzen_flutter/qa/compact-office/light-office.png) | [Office](../hyzen_flutter/qa/compact-office/dark-office.png) |
-| Notes | [Notes](../hyzen_flutter/qa/compact-office/light-notes.png) | [Notes](../hyzen_flutter/qa/compact-office/dark-notes.png) |
-| Downloads | [Downloads](../hyzen_flutter/qa/compact-office/light-downloads.png) | [Downloads](../hyzen_flutter/qa/compact-office/dark-downloads.png) |
+The scanner review uses a sample page and mocked native channel. Large-text toolbars scroll horizontally.
 
 Run `flutter analyze --no-pub` and `flutter test --no-pub -r expanded --timeout 90s` in `hyzen_flutter`. The scanner workflow also compiles Android Kotlin and builds the web review entrypoint. To regenerate scan renders, run `flutter test --no-pub test/scan_layout_test.dart --dart-define=HYZEN_CAPTURE_QA=true --update-goldens`.
 

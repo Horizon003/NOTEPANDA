@@ -1,3 +1,4 @@
+import 'notice_canvas.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -22,9 +23,13 @@ class ImageNotice extends StatefulWidget {
     required this.url,
     required this.description,
     this.onShown,
+    this.design,
+    this.title = '',
+    this.subtitle = '',
     this.closeTarget,
   });
-  final String url, description;
+  final String url, description, title, subtitle;
+  final Map? design;
   final VoidCallback? onShown;
   final GlobalKey? closeTarget;
   @override
@@ -80,6 +85,11 @@ class _ImageNoticeState extends State<ImageNotice> {
     setState(() => closing = true);
   }
 
+  double axis(String key) {
+    final n = widget.design?[key];
+    return n is num && n.isFinite ? n.clamp(-1, 1).toDouble() : 0;
+  }
+
   Widget failure() => Material(
     borderRadius: BorderRadius.circular(24),
     child: Padding(
@@ -132,7 +142,10 @@ class _ImageNoticeState extends State<ImageNotice> {
                   : Image.network(
                       noticeSource(widget.url),
                       key: ValueKey(attempt),
-                      fit: BoxFit.contain,
+                      fit: widget.design == null
+                          ? BoxFit.contain
+                          : BoxFit.cover,
+                      alignment: Alignment(axis('x'), axis('y')),
                       semanticLabel: widget.description,
                       cacheWidth: 1440,
                       errorBuilder: (_, _, _) => failure(),
@@ -155,7 +168,14 @@ class _ImageNoticeState extends State<ImageNotice> {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(18),
-                              child: child,
+                              child: widget.design == null
+                                  ? child
+                                  : NoticeCanvas(
+                                      picture: child,
+                                      design: widget.design!,
+                                      title: widget.title,
+                                      subtitle: widget.subtitle,
+                                    ),
                             ),
                             Positioned(
                               top: 4,

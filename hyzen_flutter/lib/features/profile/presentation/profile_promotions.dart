@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,16 +122,9 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
                           ),
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                overlay ? Colors.transparent : Colors.white,
-                                overlay
-                                    ? Colors.black.withValues(alpha: .78)
-                                    : const Color(0xFFF0F2F3),
-                              ],
-                            ),
+                            color: overlay
+                                ? Colors.black.withValues(alpha: .58)
+                                : theme.colorScheme.surfaceContainer,
                           ),
                         ),
                         Padding(
@@ -144,7 +138,7 @@ class _ProfilePromotionsState extends ConsumerState<ProfilePromotions> {
                                   'FEATURED',
                                   style: TextStyle(
                                     color: Colors.white70,
-                                    fontSize: 10,
+                                    fontSize: HType.caption,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 1.2,
                                   ),

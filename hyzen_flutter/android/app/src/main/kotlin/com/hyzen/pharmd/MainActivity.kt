@@ -45,11 +45,18 @@ class MainActivity : FlutterActivity() {
             getSystemService(android.app.NotificationManager::class.java)?.createNotificationChannel(channel)
         }
         study.hide()
+        fileWorker.execute { study.loadAvatar() }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hyzen.pharmd/study")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "show" -> study.show((call.arguments as? Number)?.toLong() ?: 0)
                     "hide" -> study.hide()
+                    "promotionAvailable" -> return@setMethodCallHandler result.success(study.promotionAvailable())
+                    "settings" -> return@setMethodCallHandler result.success(study.settings())
+                    "countdown" -> return@setMethodCallHandler result.success(study.countdown(
+                        call.argument<Int>("id") ?: 0, call.argument<String>("title") ?: "NotePanda",
+                        call.argument<Long>("due") ?: 0L, call.argument<String>("route") ?: "/study-calendar"
+                    ))
                     else -> return@setMethodCallHandler result.notImplemented()
                 }
                 result.success(null)

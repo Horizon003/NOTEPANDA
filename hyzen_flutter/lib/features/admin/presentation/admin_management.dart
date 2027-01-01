@@ -206,7 +206,7 @@ List<AdminField> documentFields(String section) => switch (section) {
     AdminField('imageAlt', 'Image description'),
     AdminField(
       'repeat',
-      'Display frequency · once per user or every launch',
+      'Show on Home',
       type: 'choice',
       options: ['once', 'session'],
       fallback: 'once',
@@ -278,7 +278,7 @@ List<AdminField> documentFields(String section) => switch (section) {
   _ => const [],
 };
 String sectionTitle(String section) => switch (section) {
-  'notice' => 'Full-screen notifications',
+  'notice' => 'On-screen notifications',
   'about' => 'About & Blog',
   'blogs' => 'Blog posts',
   'connection' => 'Connection',
@@ -495,7 +495,16 @@ class _AdminFormState extends State<AdminForm> {
                               },
                             ]
                             .map(
-                              (v) => DropdownMenuItem(value: v, child: Text(v)),
+                              (v) => DropdownMenuItem(
+                                value: v,
+                                child: Text(
+                                  f.key == 'repeat'
+                                      ? (v == 'session'
+                                            ? 'Every app launch'
+                                            : 'Once per user')
+                                      : v,
+                                ),
+                              ),
                             )
                             .toList(),
                     onChanged: (v) => setState(() {
@@ -1858,7 +1867,7 @@ class _ThemeState extends ConsumerState<AdminThemeScreen> {
                         brandPalettes[selected]!.$1,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 20,
+                          fontSize: HType.heading,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

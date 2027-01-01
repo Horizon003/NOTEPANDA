@@ -1,6 +1,13 @@
+import '../../viewer/external_files.dart';
+import '../../pdf_studio/data/pdf_studio_repository.dart';
+import '../../pdf_studio/presentation/office_file_actions.dart';
+import 'dart:math' as math;
+import '../../../core/widgets/rhythm.dart';
+import '../../../core/widgets/main_dock.dart';
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
+
 import '../../study_progress/achievement_badge.dart';
 import '../../auth/presentation/privacy_policy.dart';
-import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../study_progress/reward_controller.dart';
 import '../../../core/widgets/polish_ui.dart';
 import '../../search/presentation/home_search.dart';
@@ -17,7 +24,7 @@ import '../../../core/widgets/profile_avatar.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../academics/domain/models.dart';
 import '../../academics/presentation/library_screens.dart';
-import '../../academics/presentation/discovery_widgets.dart';
+
 import '../../content/data/content_providers.dart';
 import '../../downloads/data/downloads_controller.dart';
 import '../../downloads/domain/download_record.dart';
@@ -26,7 +33,6 @@ import '../../study_progress/study_tracker.dart';
 import '../../study_progress/campus_rank_screen.dart';
 import '../data/recent_controller.dart';
 import 'home_dashboard_top.dart';
-import 'announcement_carousel.dart';
 
 final homeClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 String homeGreeting(DateTime time) {
@@ -42,13 +48,56 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
     final user = ref.watch(authStateProvider).valueOrNull;
-    final name =
-        profile?.firstName ?? user?.displayName?.split(' ').first ?? 'there';
+    final firstName = profile?.firstName ?? '';
+    final fallback = user?.displayName?.trim().split(' ').first ?? '';
+    final name = firstName.isNotEmpty
+        ? firstName
+        : fallback.isNotEmpty
+        ? fallback
+        : 'Student';
     final settings = ref.watch(siteSettingsProvider);
     final recent = ref
         .watch(recentProvider)
         .where((item) => settings.sectionEnabled(item.file.kind.sectionId));
-    final slides = ref.watch(announcementSlidesProvider);
+
+    final lastRead = recent.firstOrNull;
+    final clearedAt = DateTime.tryParse(
+      ref.watch(sharedPrefsProvider).getString(resumeCutoffKey) ?? '',
+    );
+    final workspace = ref.watch(pdfStudioHistoryProvider).where((file) {
+      final opened = file.lastOpenedAt;
+      return opened != null &&
+          (clearedAt == null || opened.isAfter(clearedAt)) &&
+          !file.internalFilePath.toLowerCase().endsWith('.zip');
+    }).firstOrNull;
+    final device = ref
+        .watch(externalHistoryProvider)
+        .where((file) => file.confirmed)
+        .firstOrNull;
+    String? resumeTitle;
+    VoidCallback? resume;
+    DateTime? latest = clearedAt;
+    if (lastRead != null) {
+      latest = lastRead.openedAt;
+      resumeTitle = lastRead.file.title;
+      resume = () => context.push('/viewer', extra: lastRead.file);
+    }
+    if (workspace != null &&
+        (latest == null || workspace.lastOpenedAt!.isAfter(latest))) {
+      latest = workspace.lastOpenedAt;
+      resumeTitle = workspace.visibleTitle;
+      resume = () => openStudioReader(context, workspace, resume: true);
+    }
+    if (device != null &&
+        device.openedAt.millisecondsSinceEpoch > 0 &&
+        (latest == null || device.openedAt.isAfter(latest))) {
+      resumeTitle = device.title;
+      resume = () => context.push(
+        '/imported-viewer?id=${Uri.encodeQueryComponent(device.id)}',
+        extra: device,
+      );
+    }
+
     final downloads = ref.watch(downloadsProvider).values;
     final saved = downloads.where((r) => r.isAvailableOffline).length;
     final fresh = downloads
@@ -64,8 +113,8 @@ class HomeScreen extends ConsumerWidget {
     ];
     return TabPage(
       title: 'Home',
-      headerExtent: (26 + MediaQuery.textScalerOf(context).scale(42)).clamp(
-        68.0,
+      headerExtent: (24 + MediaQuery.textScalerOf(context).scale(44)).clamp(
+        64.0,
         200.0,
       ),
       integratedHeader: true,
@@ -83,34 +132,51 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
-              const HEntrance(child: HomeDashboardTop()),
-              const SizedBox(height: 16),
+              HomeDashboardTop(resumeTitle: resumeTitle, onResume: resume),
+              const SizedBox(height: 6),
               const HomeSearch(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              const _StudyStats(),
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'Your plan',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w500),
+                      'Quick access',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                   TextButton(
-                    key: const ValueKey('home-professional-badge'),
-                    onPressed: () => context.push('/profile'),
-                    child: Text(
-                      profile?.professionalYear == null
-                          ? 'Your year'
-                          : 'Year ${profile!.professionalYear}',
-                    ),
+                    key: const ValueKey('home-see-all'),
+                    onPressed: () => context.go('/study'),
+                    child: const Text('See all'),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              const HEntrance(order: 2, child: _PlanCards()),
-              const SizedBox(height: 14),
-              const HEntrance(order: 3, child: _StudyStats()),
+            ],
+          ),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            // Scroll offset must not affect card sizing while the user scrolls.
+            final available =
+                constraints.viewportMainAxisExtent -
+                constraints.precedingScrollExtent -
+                MainDock.contentInset(context) -
+                124;
+            return SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _HomeQuickActions(available: available),
+              ),
+            );
+          },
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.list(
+            children: [
+              const SizedBox(height: 8),
+              const HomeDashboardTop.calendar(),
               if (downloadLabels.isNotEmpty)
                 Wrap(
                   spacing: 4,
@@ -120,42 +186,39 @@ class HomeScreen extends ConsumerWidget {
                         onPressed: () => context.go('/downloads'),
                         child: Text(
                           label,
-                          style: const TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: HType.caption),
                         ),
                       ),
                   ],
                 ),
-              if (ref.watch(boolPrefProvider('pref_announcements')) &&
-                  slides.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                AnnouncementCarousel(slides: slides),
-                const SizedBox(height: 8),
-              ],
               if (recent.isNotEmpty) ...[
-                SectionHeader(
-                  title: 'Recently opened',
-                  action: 'Clear',
-                  onAction: () async {
-                    if (await confirmDialog(
-                      context,
-                      title: 'Clear recent history?',
-                      message:
-                          'Only recently opened history will be cleared. Your files stay saved.',
-                      confirm: 'Clear history',
-                    )) {
-                      await ref.read(recentProvider.notifier).clear();
-                    }
-                  },
-                ),
-                for (final item in recent.take(3))
-                  FileTile(
-                    file: item.file,
-                    color: HColors.notes,
-                    compact: true,
+                const SizedBox(height: 16),
+                HCard(
+                  shadow: false,
+                  radius: 24,
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      SectionHeader(
+                        title: 'Continue reading',
+                        action: 'Clear',
+                        onAction: () async {
+                          if (await confirmDialog(
+                            context,
+                            title: 'Clear recent history?',
+                            message:
+                                'Only recently opened history will be cleared. Your files stay saved.',
+                            confirm: 'Clear history',
+                          )) {
+                            await clearReadingHistory(ref);
+                          }
+                        },
+                      ),
+                      _ReadingList(items: recent.toList(), owner: user?.uid),
+                    ],
                   ),
+                ),
               ],
-              const SizedBox(height: 14),
-              const SubjectDiscovery(compact: true),
               const SizedBox(height: 16),
             ],
           ),
@@ -165,159 +228,208 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _PlanCards extends StatelessWidget {
-  const _PlanCards();
+class _ReadingList extends StatefulWidget {
+  const _ReadingList({required this.items, required this.owner});
+  final String? owner;
+  final List<RecentItem> items;
   @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final large = MediaQuery.textScalerOf(context).scale(22) > 22 * 1.3;
-    Widget planCard({required bool library, bool paired = false}) {
-      final title = library ? 'Study library' : 'Office workspace';
-      final semantic = library ? 'Study Library' : 'Office Workspace';
-      final route = library ? '/study' : '/pdf-studio';
-      final color = library ? HColors.apricot : HColors.blue;
-      return HCard(
-        color: color,
-        radius: 24,
-        shadow: false,
-        semanticLabel: semantic,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: t.brightness == Brightness.dark
-              ? (library
-                    ? const [Color(0xff473429), Color(0xff352c2c)]
-                    : const [Color(0xff303b56), Color(0xff272c3b)])
-              : library
-              ? [const Color(0xffd9d1ff), const Color(0xffeee6fc)]
-              : [const Color(0xffc5e8df), const Color(0xffe7f5f1)],
-        ),
-        padding: const EdgeInsets.all(14),
-        onTap: () => context.go(route),
-        onLongPress: () => showCardPreview(
-          context,
-          title: semantic,
-          description: library
-              ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
-              : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
-          asset: library ? 'action-notes' : 'action-scan',
-          color: color,
-          onOpen: () => context.go(route),
-        ),
-        child: Column(
+  State<_ReadingList> createState() => _ReadingListState();
+}
+
+class _ReadingListState extends State<_ReadingList> {
+  bool expanded = false;
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final item in widget.items.take(expanded ? widget.items.length : 3))
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: t.textTheme.headlineSmall?.copyWith(
-                fontSize: 17,
-                height: 1.18,
-                fontWeight: FontWeight.w700,
+            FileTile(
+              file: item.file,
+              color: kindColor(item.file.kind),
+              compact: true,
+            ),
+            if (item.position case final PdfPosition pos)
+              Consumer(
+                builder: (context, ref, _) {
+                  final record = ref.watch(
+                    downloadForUrlProvider(item.file.url),
+                  );
+                  if (record?.isReady != true ||
+                      !pos.matches(widget.owner, record?.savedAt)) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: pos.page / pos.total,
+                            semanticsLabel: 'Reading position',
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: TextButton(
+                            onPressed: () =>
+                                context.push('/viewer', extra: item.file),
+                            child: Text('Resume · ${pos.page}/${pos.total}'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              library
-                  ? 'Notes, MCQs & past papers'
-                  : 'Scan, edit & create PDFs',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-            ),
-            if (paired) const Spacer(),
-            Align(
-              alignment: Alignment.centerRight,
-              child: HAssetIcon(library ? 'study-kit' : 'office-kit', size: 70),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Text(
+                '${item.file.kind.title} · ${MaterialLocalizations.of(context).formatShortDate(item.openedAt.toLocal())}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           ],
         ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, box) {
-        final stack =
-            large || box.maxWidth < MediaQuery.textScalerOf(context).scale(326);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (stack) ...[
-              planCard(library: true),
-              const SizedBox(height: 12),
-              planCard(library: false),
-            ] else
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: planCard(library: true, paired: true)),
-                    const SizedBox(width: 12),
-                    Expanded(child: planCard(library: false, paired: true)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 12),
-            const _HomeQuickActions(),
-          ],
-        );
-      },
-    );
-  }
+      if (widget.items.length > 3)
+        TextButton(
+          onPressed: () => setState(() => expanded = !expanded),
+          child: Text(
+            expanded ? 'Show less' : 'View all (${widget.items.length})',
+          ),
+        ),
+    ],
+  );
 }
 
 class _HomeQuickActions extends ConsumerWidget {
-  const _HomeQuickActions();
+  const _HomeQuickActions({required this.available});
+  final double available;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notes = ref.watch(
       sectionEnabledProvider(LibraryKind.notes.sectionId),
     );
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+    final items = [
+      if (notes) ('notes', 'Open notes', 'Notes', '/study/notes', Spot.notes),
+      if (ref.watch(sectionEnabledProvider('special')))
+        (
+          'books',
+          'Open special books and notes',
+          'Books',
+          '/study/special',
+          Spot.books,
+        ),
+      if (ref.watch(sectionEnabledProvider('papers')))
+        (
+          'papers',
+          'Open past papers',
+          'Past papers',
+          '/study/papers',
+          Spot.papers,
+        ),
+      (
+        'scan',
+        'Scan a document',
+        'Scan',
+        '/create-pdf?source=camera',
+        Spot.scan,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          for (final action in [
-            if (notes) ('notes', 'Open notes', 'Notes', '/study/notes'),
-            ('scan', 'Scan a document', 'Scan', '/create-pdf?source=camera'),
-            ('downloads', 'Open downloads', 'Downloads', '/downloads'),
-          ])
-            Expanded(
-              child: Tooltip(
-                message: action.$2,
-                child: InkWell(
-                  key: ValueKey('home-action-${action.$1}'),
-                  onTap: () => context.push(action.$4),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 2,
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(switch (action.$1) {
-                          'notes' => Iconsax.note_text_copy,
-                          'scan' => Iconsax.scan_copy,
-                          _ => Iconsax.document_download_copy,
-                        }, size: 24),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            action.$3,
-                            style: Theme.of(context).textTheme.labelLarge,
+      (
+        'downloads',
+        'Open downloads',
+        'Downloads',
+        '/downloads',
+        Spot.downloads,
+      ),
+      ('tools', 'Open workspace', 'Workspace', '/pdf-studio', Spot.workspace),
+    ];
+    final t = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final n =
+            box.maxWidth < 280 ||
+                MediaQuery.textScalerOf(context).scale(14) > 17
+            ? 2
+            : 3;
+        const gap = 8.0;
+        final width = (box.maxWidth - gap * (n - 1)) / n;
+        final rows = (items.length / n).ceil();
+        final height = ((available - gap * (rows - 1)) / rows)
+            .clamp(94.0, math.max(94.0, math.min(width * 1.1, 160.0)))
+            .toDouble();
+        final iconSize = (height * .51).clamp(44.0, 76.0);
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final a in items)
+              SizedBox(
+                width: width,
+                child: Tooltip(
+                  message: a.$2,
+                  child: Material(
+                    color: t.colorScheme.surface,
+                    clipBehavior: Clip.antiAlias,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      key: ValueKey('home-action-${a.$1}'),
+                      onLongPress: a.$1 == 'notes' || a.$1 == 'tools'
+                          ? () {
+                              final library = a.$1 == 'notes';
+                              final semantic = library
+                                  ? 'Study Library'
+                                  : 'Office Workspace';
+                              final route = library ? '/study' : '/pdf-studio';
+
+                              showCardPreview(
+                                context,
+                                title: semantic,
+                                description: library
+                                    ? 'Explore professional-year notes, practice MCQs, past papers and guide books. Continue with your subjects at your own pace.'
+                                    : 'Scan pages, import PDFs, crop and organise documents, annotate files and search recognised text.',
+                                asset: library ? 'action-notes' : 'action-scan',
+                                color: t.colorScheme.surface,
+                                onOpen: () => context.go(route),
+                              );
+                            }
+                          : null,
+                      onTap: () => a.$1 == 'tools'
+                          ? context.go(a.$4)
+                          : context.push(a.$4),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: height),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 3,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SpotArt(a.$5, size: iconSize),
+                              const SizedBox(height: 5),
+                              Text(
+                                a.$3,
+                                textAlign: TextAlign.center,
+                                style: t.textTheme.labelMedium?.copyWith(
+                                  color: t.colorScheme.onSurface,
+                                  fontSize: width < 98 ? 13 : 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
@@ -327,7 +439,8 @@ class _StudyStats extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(studyTrackerProvider);
-    final streak = ref.watch(rewardProvider).streak;
+    final reward = ref.watch(rewardProvider);
+    final streak = reward.streak;
     final board = ref.watch(campusBoardProvider('semester')).valueOrNull;
     final entries = [
       (
@@ -337,56 +450,147 @@ class _StudyStats extends ConsumerWidget {
         'icon-streak',
       ),
       (
-        '${p.weekSeconds ~/ 3600}h ${(p.weekSeconds ~/ 60) % 60}m',
+        p.weekSeconds < 3600
+            ? '${p.weekSeconds ~/ 60} min'
+            : '${p.weekSeconds ~/ 3600}h ${(p.weekSeconds ~/ 60) % 60}m',
         'This week',
         '/study-progress',
         'icon-time',
       ),
       (
         board?.mine?.rank == null ? '—' : '#${board!.mine!.rank}',
-        'Overall rank',
+        'Rank',
         '/campus-rank',
         'icon-rank',
       ),
     ];
-    return LayoutBuilder(
-      builder: (context, c) {
-        final columns = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 1 : 3;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
+    final theme = Theme.of(context);
+    final claim = !reward.claimedToday;
+    final animate = ref.watch(boolPrefProvider('pref_ambient_motion'));
+    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+    Widget metric(int i) {
+      final item = entries[i];
+      final pending = i == 0 && claim;
+      final art = Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: pending
+              ? HColors.notebookYellow
+              : theme.scaffoldBackgroundColor,
+          border: Border.all(
+            color: pending
+                ? HColors.deepYellow
+                : theme.colorScheme.outlineVariant,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (final e in entries)
+            SpotArt(
+              const [Spot.streak, Spot.progress, Spot.rank][i],
+              size: pending ? 30 : 36,
+            ),
+            if (pending)
               SizedBox(
-                width: (c.maxWidth - (columns - 1) * 8) / columns,
-                child: HCard(
-                  radius: 22,
-                  outlineColor: const Color(0xFFD2CADF),
-                  shadow: false,
-                  onTap: () => context.push(e.$3),
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(switch (e.$4) {
-                        'icon-streak' => Iconsax.flash_copy,
-                        'icon-time' => Iconsax.timer_1_copy,
-                        _ => Iconsax.cup_copy,
-                      }, size: 24),
-                      const SizedBox(height: 6),
-                      Text(
-                        e.$1,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(e.$2, style: Theme.of(context).textTheme.bodySmall),
-                    ],
+                height: 13,
+                width: 34,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Claim',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: HColors.ink,
+                      fontWeight: FontWeight.w800,
+                      height: 1,
+                    ),
                   ),
                 ),
               ),
           ],
-        );
-      },
+        ),
+      );
+      final mark = pending && animate
+          ? Rhythm(
+              effect: (phase, child) {
+                final pulse = math.sin(math.pi * phase);
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: HColors.notebookYellow.withValues(
+                          alpha: .48 * pulse,
+                        ),
+                        blurRadius: 10 * pulse,
+                        spreadRadius: 4 * pulse,
+                      ),
+                    ],
+                  ),
+                  child: child,
+                );
+              },
+              child: art,
+            )
+          : art;
+      final labels = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            item.$1,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              height: 1.25,
+            ),
+          ),
+          Text(
+            item.$2,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.25),
+          ),
+        ],
+      );
+      return Semantics(
+        button: true,
+        child: InkWell(
+          key: ValueKey(pending ? 'home-claim-streak' : item.$4),
+          onTap: () => context.push(item.$3),
+          borderRadius: BorderRadius.circular(18),
+          child: large
+              ? Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    children: [
+                      mark,
+                      const SizedBox(width: 8),
+                      Expanded(child: labels),
+                    ],
+                  ),
+                )
+              : Column(children: [mark, const SizedBox(height: 3), labels]),
+        ),
+      );
+    }
+
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: large
+            ? Column(
+                children: [for (var i = 0; i < entries.length; i++) metric(i)],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < entries.length; i++)
+                    Expanded(child: metric(i)),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -458,21 +662,17 @@ class LegalScreen extends StatelessWidget {
   }
 }
 
-class _HomeHeader extends ConsumerStatefulWidget {
+class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({required this.name, this.photoUrl});
   final String name;
   final String? photoUrl;
   @override
-  ConsumerState<_HomeHeader> createState() => _HomeHeaderState();
-}
-
-class _HomeHeaderState extends ConsumerState<_HomeHeader> {
-  bool showPoints = true;
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final reward = ref.watch(rewardProvider);
     final theme = Theme.of(context);
-    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+    final large =
+        MediaQuery.textScalerOf(context).scale(14) > 20 &&
+        MediaQuery.sizeOf(context).width < 480;
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -487,10 +687,12 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                 child: SizedBox.square(
                   dimension: 48,
                   child: Center(
-                    child: ProfileAvatar(
-                      photoUrl: widget.photoUrl,
-                      radius: 21,
-                      fallback: widget.name,
+                    child: AvatarRing(
+                      child: ProfileAvatar(
+                        photoUrl: photoUrl,
+                        radius: 20,
+                        fallback: name,
+                      ),
                     ),
                   ),
                 ),
@@ -502,85 +704,92 @@ class _HomeHeaderState extends ConsumerState<_HomeHeader> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: (large && MediaQuery.sizeOf(context).width < 480)
-                            ? Tooltip(
-                                message: widget.name,
-                                child: Text(
-                                  widget.name,
-                                  key: const ValueKey('home-greeting'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              )
-                            : Text(
-                                'Hello, ${widget.name}',
-                                key: const ValueKey('home-greeting'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -.4,
-                                ),
-                              ),
+                  if (!large)
+                    Text(
+                      'Assalamu Alaikum',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: MediaQuery.sizeOf(context).width < 350
+                            ? 12
+                            : 14,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      const AchievementBadge(),
-                    ],
-                  ),
-                  if (showPoints)
-                    Row(
+                    ),
+                  Flexible(
+                    child: Row(
                       children: [
-                        if (showPoints)
-                          Flexible(
-                            child: InkWell(
-                              onTap: () => setState(() => showPoints = false),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 3,
-                                ),
-                                child: TweenAnimationBuilder<int>(
-                                  tween: IntTween(begin: 0, end: reward.points),
-                                  duration: HMotion.duration(
-                                    context,
-                                    HMotion.slow,
-                                  ),
-                                  curve: HMotion.curve,
-                                  builder: (context, points, _) => Text(
-                                    'My Points $points',
-                                    semanticsLabel:
-                                        'My Points ${reward.points}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                          color:
-                                              theme.brightness ==
-                                                  Brightness.dark
-                                              ? theme.colorScheme.primary
-                                              : const Color(0xFF704821),
-                                        ),
+                        Flexible(
+                          child: Tooltip(
+                            message: name,
+                            child: Text(
+                              name,
+                              key: const ValueKey('home-greeting'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const AchievementBadge(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Tooltip(
+              message: 'View points and rewards',
+              child: InkWell(
+                onTap: () => context.push('/study-streak'),
+                borderRadius: BorderRadius.circular(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    minWidth: 48,
+                    maxWidth: 92,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: HColors.notebookYellow,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 18,
+                              color: HColors.ink,
+                            ),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${reward.points} pts',
+                                  semanticsLabel: '${reward.points} points',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: HColors.ink,
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                          ],
+                        ),
+                      ),
                     ),
-                ],
+                  ),
+                ),
               ),
-            ),
-            HGlassButton(
-              icon: 'icon-search',
-              label: 'Search academic resources',
-              onTap: () => context.go('/search', extra: true),
             ),
             HGlassButton(
               key: homeNoticeBellKey,

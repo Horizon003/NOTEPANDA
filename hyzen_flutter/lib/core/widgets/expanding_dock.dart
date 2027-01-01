@@ -31,10 +31,9 @@ class _DockState extends State<_ExpandingDock>
       }
       final position = _scroll.position;
       final offset =
-          (48 * (widget.selected + .5) - position.viewportDimension / 2).clamp(
-            0.0,
-            position.maxScrollExtent,
-          );
+          (HLayout.touchTarget * (widget.selected + .5) -
+                  position.viewportDimension / 2)
+              .clamp(0.0, position.maxScrollExtent);
       if (_reduced || !animate) {
         _scroll.jumpTo(offset);
       } else {
@@ -112,18 +111,7 @@ class _DockState extends State<_ExpandingDock>
     return DecoratedBox(
       decoration: const ShapeDecoration(
         shape: StadiumBorder(),
-        shadows: [
-          BoxShadow(
-            color: Color(0x171B1734),
-            blurRadius: 22,
-            offset: Offset(0, 7),
-          ),
-          BoxShadow(
-            color: Color(0x0A1B1734),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
+        shadows: HShadow.lifted,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2 + 6),
@@ -143,22 +131,28 @@ class _DockState extends State<_ExpandingDock>
                 height: height,
                 child: LayoutBuilder(
                   builder: (context, box) {
-                    final width = math.max(n * 48.0, box.maxWidth);
+                    final width = math.max(
+                      n * HLayout.touchTarget,
+                      box.maxWidth,
+                    );
                     // Allocate the same total space for every active item. The
                     // icon row stays stable even when labels differ in length.
                     final base = math.min(
                       (width / n - 30).clamp(
-                        (48 * density).clamp(48.0, 56.0),
+                        (HLayout.touchTarget * density).clamp(
+                          HLayout.touchTarget,
+                          56.0,
+                        ),
                         56.0,
                       ),
-                      math.max(48.0, (width - 24) / n),
+                      math.max(HLayout.touchTarget, (width - 24) / n),
                     );
                     final spare = width - n * base;
-                    final icon = width < 300 ? 21.0 : 23.0;
+                    final icon = width < 310 ? 24.0 : 27.0;
                     final scale = MediaQuery.textScalerOf(context);
                     final style = SoftPillBar._expandingLabelStyle(context)
                         .copyWith(
-                          fontSize: width < 310 ? 12 : 13,
+                          fontSize: width < 310 ? 12.0 : 14.0,
                           fontWeight: MediaQuery.boldTextOf(context)
                               ? FontWeight.bold
                               : FontWeight.w600,
@@ -177,7 +171,7 @@ class _DockState extends State<_ExpandingDock>
                         )..layout();
                         final textWidth = painter.width.ceilToDouble() + 8;
                         final fits =
-                            textWidth + icon + 16 <= spare + base &&
+                            textWidth + icon + 10 <= spare + base &&
                             painter.height <= height - 8;
                         painter.dispose();
                         if (fits) return (label, textWidth);
@@ -189,7 +183,10 @@ class _DockState extends State<_ExpandingDock>
                     final longest = metrics
                         .map((item) => item.$2)
                         .reduce(math.max);
-                    final budget = math.min(spare, math.max(32.0, longest + 8));
+                    final budget = math.min(
+                      spare,
+                      math.max(32.0, longest + 16),
+                    );
                     final row = SizedBox(
                       width: width,
                       child: AnimatedBuilder(
@@ -274,7 +271,12 @@ class _DockButtonState extends State<_DockButton> {
     final title = widget.item.label;
     final enabled = widget.item.onTap != null;
     final w = widget.weight;
-    final ink = w < .5 ? c.onSurface : c.onInverseSurface;
+    final highlight = c.primaryFixed.withValues(alpha: w);
+    final background = Color.alphaBlend(highlight, c.surface);
+    final ink =
+        ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+        ? c.onSurface
+        : c.onPrimaryFixed;
     return Semantics(
       key: widget.item.key,
       label: title,
@@ -303,7 +305,7 @@ class _DockButtonState extends State<_DockButton> {
                   : 1,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: c.inverseSurface.withValues(alpha: w),
+                  color: highlight,
                   shape: StadiumBorder(
                     side: enabled && _focused
                         ? BorderSide(

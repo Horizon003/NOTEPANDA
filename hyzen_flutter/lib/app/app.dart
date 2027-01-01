@@ -1,3 +1,4 @@
+import '../features/study_progress/live_pill.dart';
 import '../features/content/data/content_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,14 +62,21 @@ class HyzenApp extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1080),
+                  constraints: const BoxConstraints(
+                    maxWidth: HLayout.pageMaxWidth,
+                  ),
                   child: Listener(
                     onPointerDown: (_) =>
                         ref.read(studyTrackerProvider).interaction(),
                     onPointerSignal: (_) =>
                         ref.read(studyTrackerProvider).interaction(),
                     child: ExternalOpenGate(
-                      child: child ?? const SizedBox.shrink(),
+                      child: Column(
+                        children: [
+                          const ReadingActivity(),
+                          Expanded(child: child ?? const SizedBox.shrink()),
+                        ],
+                      ),
                     ),
                   ),
                 ),

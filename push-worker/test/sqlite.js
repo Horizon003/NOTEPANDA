@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-export function fixture() {
-  const sql=new DatabaseSync(':memory:');
+export function fixture(path=':memory:') {
+  const sql=new DatabaseSync(path);
   sql.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));
   function prepare(query,args=[]) {
     return {bind(...values){return prepare(query,values);},

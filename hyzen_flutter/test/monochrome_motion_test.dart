@@ -19,7 +19,11 @@ void main() {
     );
     expect(AppTheme.dark(Colors.blue).colorScheme, AppTheme.dark().colorScheme);
     expect(AppTheme.dark().brightness, Brightness.dark);
-    expect(AppTheme.light().textTheme.bodyMedium?.fontFamily, 'Outfit');
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Manrope');
+      expect(theme.textTheme.titleLarge?.fontFamily, 'Unbounded');
+      expect(theme.textTheme.headlineMedium?.fontFamily, 'Unbounded');
+    }
     for (final theme in [AppTheme.light(), AppTheme.dark()]) {
       final scheme = theme.colorScheme;
       for (final surface in [
@@ -33,6 +37,11 @@ void main() {
           greaterThanOrEqualTo(4.5),
         );
       }
+      expect(scheme.primaryFixed, const Color(0xFFFFDA53));
+      expect(
+        contrast(scheme.onPrimaryFixed, scheme.primaryFixed),
+        greaterThanOrEqualTo(4.5),
+      );
       expect(
         contrast(scheme.primary, scheme.onPrimary),
         greaterThanOrEqualTo(4.5),

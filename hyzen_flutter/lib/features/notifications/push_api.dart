@@ -8,7 +8,7 @@ Uri pushEndpoint(String base, String path) {
   const origin = 'https://hyzen-onesignal-sender.harisaslam003.workers.dev';
   if ((base != origin && base != '$origin/') ||
       !RegExp(
-        r'^/(send|audiences|history|inbox|(?:inbox|status)/[a-zA-Z0-9_-]{1,128})$',
+        r'^/(v1/(?:admin/)?study|v1/admin/collaborations|send|audiences|history|inbox|(?:inbox|status)/[a-zA-Z0-9_-]{1,128})$',
       ).hasMatch(path)) {
     throw StateError('Untrusted push server or destination.');
   }
@@ -45,6 +45,7 @@ class PushApi {
       final headers = {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
+        if (path == '/v1/study') 'Accept': 'application/json; sizes=1',
       };
       final request = http.Request(body == null ? 'GET' : 'POST', uri)
         ..followRedirects = false

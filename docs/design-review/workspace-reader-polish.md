@@ -18,7 +18,7 @@ The owner requested smaller circular controls, floating PDF actions, matching ge
 
 Final source verification: Flutter 3.35.4 analyzer clean; all 178 tests passed, including the final global button-size adjustment. Six visual/capture cases also passed and refreshed the screenshots. Regression coverage includes reader actions not toggling chrome, fixed document geometry across header visibility, pinch/pan, all annotation tools at 320dp/2× text, a 48dp glass target, scanner crop/capture persistence, navigation, and the six-width responsive matrix.
 
-Actual Flutter widget screenshots are in qa/reference/after/: light_study.png, light_pdf-studio.png, reader-glass.png, account-choice.png, editor-dock-large-text.png, light_settings.png, and other refreshed representative screens. Scanner review/crop captures are in qa/compact-office/. Reader chrome screenshot uses a placeholder document; editor and scanner use a sample-page image and mocked native rendering/camera channels. These are UI verification, not proof of live Drive/network/camera operation on a physical device.
+The reader review used a sample document. The editor and scanner used a sample-page image and mocked native channels.
 
 The actual Flutter review entrypoint built successfully for web in release mode. No new signed APK or release is published for this revision. Physical-device camera, live Drive/WebView frost, Android GPU frame timing and screen-reader testing remain pending. No 60 FPS claim is made from widget tests or browser builds.
 

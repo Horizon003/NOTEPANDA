@@ -1,4 +1,8 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
+import '../../core/widgets/notebook.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/streak_art.dart';
+import '../../core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -28,12 +32,10 @@ class StudyStreakScreen extends ConsumerWidget {
       );
       return;
     }
-    final index = milestone == null
-        ? 2
-        : 10 + rewardMilestones.indexOf(milestone);
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         content: TweenAnimationBuilder<double>(
           duration: Duration(
             milliseconds: MediaQuery.disableAnimationsOf(c) ? 0 : 420,
@@ -45,7 +47,19 @@ class StudyStreakScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Transform.scale(scale: v, child: RewardArt(index, size: 128)),
+                Transform.scale(
+                  scale: v,
+                  child: milestone == null
+                      ? const SceneArt(
+                          PandaScene.celebrate,
+                          size: 148,
+                          key: ValueKey('streak-celebration'),
+                        )
+                      : RewardArt(
+                          10 + rewardMilestones.indexOf(milestone),
+                          size: 148,
+                        ),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   milestone == null
@@ -53,7 +67,7 @@ class StudyStreakScreen extends ConsumerWidget {
                       : '$milestone-day achievement',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: HType.heading,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -83,6 +97,7 @@ class StudyStreakScreen extends ConsumerWidget {
     final r = ref.watch(rewardProvider),
         study = ref.watch(studyTrackerProvider);
     final rank = ref.watch(campusBoardProvider('semester')).valueOrNull?.mine;
+    final claimedDays = r.days.toSet();
     final today = DateTime.parse(r.today);
     final first = r.days.isEmpty ? today : DateTime.parse(r.days.first);
     final elapsed = today.difference(first).inDays;
@@ -115,15 +130,7 @@ class StudyStreakScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  gradient: Theme.of(context).brightness == Brightness.dark
-                      ? darkStudyGradient
-                      : const LinearGradient(
-                          colors: [Color(0xffffe2d0), Color(0xfff3d9ea)],
-                        ),
-                  borderRadius: BorderRadius.circular(26),
-                ),
+              Notebook(
                 padding: const EdgeInsets.all(16),
                 child: LayoutBuilder(
                   builder: (context, c) => Row(
@@ -135,7 +142,7 @@ class StudyStreakScreen extends ConsumerWidget {
                             Text(
                               'A little every day.',
                               style: TextStyle(
-                                fontSize: 25,
+                                fontSize: HType.display,
                                 fontWeight: FontWeight.w700,
                                 height: 1.08,
                               ),
@@ -153,136 +160,44 @@ class StudyStreakScreen extends ConsumerWidget {
                         enabled: ref.watch(
                           boolPrefProvider('pref_ambient_motion'),
                         ),
-                        child: RewardArt(2, size: c.maxWidth < 300 ? 100 : 136),
+                        child: CoachPose(
+                          r.claimedToday ? 4 : 1,
+                          size: c.maxWidth < 300 ? 100 : 136,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Chip(
-                    avatar: const Icon(Iconsax.flash_1_copy),
-                    label: Text('${r.streak} day streak'),
+                  Expanded(
+                    child: _PandaBadge(
+                      label: 'Day streak',
+                      value: '${r.streak}',
+                      pose: 0,
+                    ),
                   ),
-                  Chip(
-                    avatar: const Icon(Iconsax.coin_1_copy),
-                    label: Text('My Points · ${r.points}'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PandaBadge(
+                      label: 'My Points',
+                      value: '${r.points}',
+                      pose: 4,
+                    ),
                   ),
-                  ActionChip(
-                    avatar: const Icon(Iconsax.cup_copy),
-                    onPressed: () => context.push('/campus-rank'),
-                    label: Text(
-                      'My Rank · ${rank == null ? 'View' : '#${rank.rank}'}',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PandaBadge(
+                      label: 'My Rank',
+                      value: rank == null ? '—' : '#${rank.rank}',
+                      pose: 3,
+                      onTap: () => context.push('/campus-rank'),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Your next 30 days',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      '100 points a day. An extra 200 every full week.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    const SizedBox(height: 16),
-                    LayoutBuilder(
-                      builder: (context, c) {
-                        final columns =
-                            MediaQuery.textScalerOf(context).scale(1) > 1.35
-                            ? 4
-                            : 7;
-                        return GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: 30,
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                mainAxisExtent:
-                                    MediaQuery.textScalerOf(context).scale(32) +
-                                    46,
-                                crossAxisSpacing: 4,
-                                mainAxisSpacing: 8,
-                              ),
-                          itemBuilder: (context, i) {
-                            final date = start.add(Duration(days: i)),
-                                key = studyDayKey(date),
-                                claimed = r.days.contains(key),
-                                isToday = key == r.today;
-                            return Semantics(
-                              label:
-                                  '${date.day}/${date.month}, ${claimed
-                                      ? 'claimed'
-                                      : isToday
-                                      ? 'today'
-                                      : 'not claimed'}',
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: isToday
-                                      ? studyTint(
-                                          context,
-                                          const Color(0xffffeee3),
-                                        )
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: isToday
-                                      ? Border.all(
-                                          color: const Color(0xffcc9274),
-                                        )
-                                      : null,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    RewardArt(
-                                      3 + i % 7,
-                                      size: 32,
-                                      claimed: claimed,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      [
-                                        'Mo',
-                                        'Tu',
-                                        'We',
-                                        'Th',
-                                        'Fr',
-                                        'Sa',
-                                        'Su',
-                                      ][date.weekday - 1],
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${date.day}/${date.month}',
-                                      style: const TextStyle(fontSize: 10),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 12),
               Align(
@@ -291,7 +206,7 @@ class StudyStreakScreen extends ConsumerWidget {
                   onPressed: r.busy || r.claimedToday
                       ? null
                       : () => _claim(context, ref),
-                  icon: const RewardArt(3, size: 24),
+                  icon: const StreakFlame(size: 24),
                   label: Text(
                     r.claimedToday
                         ? 'Today’s points claimed'
@@ -312,16 +227,93 @@ class StudyStreakScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
+                      'Your next 30 days',
+                      style: TextStyle(
+                        fontSize: HType.heading,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${MaterialLocalizations.of(context).formatShortMonthDay(start)} – ${MaterialLocalizations.of(context).formatShortMonthDay(start.add(const Duration(days: 29)))}',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      '100 points a day. An extra 200 every full week.',
+                      style: TextStyle(fontSize: HType.caption),
+                    ),
+                    const SizedBox(height: 16),
+                    LayoutBuilder(
+                      builder: (context, c) {
+                        final scaler = MediaQuery.textScalerOf(context);
+                        // Reserve the widest caption, including letter spacing and
+                        // the inter-cell gap, before sizing the panda artwork.
+                        final label = TextPainter(
+                          text: TextSpan(
+                            text: 'Today',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          textScaler: scaler,
+                          textDirection: Directionality.of(context),
+                        )..layout(maxWidth: c.maxWidth);
+                        final columns =
+                            ((c.maxWidth + 4) /
+                                    (math.max(46, label.width.ceil()) + 4))
+                                .floor()
+                                .clamp(1, 7);
+                        final captionHeight = label.height.ceilToDouble();
+                        label.dispose();
+                        final diameter = math.min(
+                          74.0,
+                          (c.maxWidth - 4 * (columns - 1)) / columns,
+                        );
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          primary: false,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: 30,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisExtent: diameter + captionHeight + 5,
+                                crossAxisSpacing: 4,
+                                mainAxisSpacing: 8,
+                              ),
+                          itemBuilder: (context, i) {
+                            final date = start.add(Duration(days: i));
+                            final key = studyDayKey(date);
+                            return StreakDay(
+                              key: ValueKey('streak-day-$key'),
+                              date: date,
+                              claimed: claimedDays.contains(key),
+                              today: key == r.today,
+                              diameter: diameter,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
                       'Achievements',
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: HType.heading,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Claim a badge and 50 extra points at each milestone.',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: HType.caption),
                     ),
                     const SizedBox(height: 12),
                     LayoutBuilder(
@@ -369,8 +361,8 @@ class StudyStreakScreen extends ConsumerWidget {
                                         Opacity(
                                           opacity: r.best >= rewardMilestones[i]
                                               ? 1
-                                              : .4,
-                                          child: RewardArt(10 + i, size: 56),
+                                              : .65,
+                                          child: RewardArt(10 + i, size: 80),
                                         ),
                                         Text(
                                           '${rewardMilestones[i]} days',
@@ -387,7 +379,9 @@ class StudyStreakScreen extends ConsumerWidget {
                                             'Ultimate',
                                             'Mythic',
                                           ][i],
-                                          style: const TextStyle(fontSize: 11),
+                                          style: const TextStyle(
+                                            fontSize: HType.caption,
+                                          ),
                                         ),
                                         Text(
                                           r.badges.contains(rewardMilestones[i])
@@ -395,7 +389,9 @@ class StudyStreakScreen extends ConsumerWidget {
                                               : r.best >= rewardMilestones[i]
                                               ? 'Claim +50'
                                               : 'Locked',
-                                          style: const TextStyle(fontSize: 10),
+                                          style: const TextStyle(
+                                            fontSize: HType.caption,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -417,7 +413,7 @@ class StudyStreakScreen extends ConsumerWidget {
                     const Text(
                       'Recent breaks',
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: HType.heading,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -491,4 +487,84 @@ class _Celebration extends CustomPainter {
 
   @override
   bool shouldRepaint(_Celebration old) => old.value != value;
+}
+
+class _PandaBadge extends StatelessWidget {
+  const _PandaBadge({
+    required this.label,
+    required this.value,
+
+    required this.pose,
+    this.onTap,
+  });
+  final String label, value;
+
+  final int pose;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    value: value == '—' ? 'Unavailable' : value,
+    button: onTap != null,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: Column(
+        children: [
+          LayoutBuilder(
+            builder: (context, c) {
+              final d = math.min(c.maxWidth, 128.0);
+              return SizedBox.square(
+                dimension: d,
+                child: ClipOval(
+                  child: Notebook(
+                    radius: 0,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SceneArt(switch (pose) {
+                          0 => PandaScene.flame,
+                          4 => PandaScene.points,
+                          _ => PandaScene.rank,
+                        }, size: d * .94),
+                        Positioned(
+                          top: d * .65,
+                          left: d * .34,
+                          right: d * .235,
+                          height: d * .19,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              value,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: HColors.ink,
+                                fontSize: d * .19,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: HType.body,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

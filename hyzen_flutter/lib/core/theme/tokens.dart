@@ -8,51 +8,55 @@ class HColors {
   HColors._();
   static const focusInk = Color(0xFF282444);
   // Brand
-  static const primary = Color(0xFF18181B);
-  static const primaryDeep = Color(0xFF121216);
-  static const primarySoft = Color(0xFFFFE8C3);
+  static const notebookYellow = Color(0xFFFFDA53);
+  static const primary = Color(0xFF242421);
+  static const primaryDeep = Color(0xFF20201E);
+  static const primarySoft = Color(0xFFFFF1B8);
+  static const deepYellow = Color(0xFFF5C928);
+  static const darkDivider = Color(0xFF343438);
+  static const darkSecondary = Color(0xFF2B2B2F);
   static const slate = Color(0xFF25252B);
   static const slateDeep = Color(0xFF17171C);
   static const teal = Color(0xFF66717B);
-  static const mint = Color(0xFFBEE8D4);
+  static const mint = Color(0xFFDFEDE7);
   static const onPrimary = Colors.white;
 
   // Ink
-  static const ink = Color(0xFF121216);
-  static const ink2 = Color(0xFF68686F);
-  static const ink3 = Color(0xFF76767C);
+  static const ink = Color(0xFF20201E);
+  static const ink2 = Color(0xFF62625D);
+  static const ink3 = Color(0xFF6B6B66);
 
   // Surfaces (light)
-  static const background = Color(0xFFFAF7F2);
+  static const background = Color(0xFFF8F8F6);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceAlt = Color(0xFFF5EEE5);
-  static const outline = Color(0xFFE7E7EB);
+  static const outline = Color(0xFFEAE8E2);
   static const outlineStrong = Color(0xFFC5C5CC);
 
   // Warm nude accents: confined to content surfaces, never text on pale ink.
-  static const nudePeach = Color(0xFFFFCD89);
+  static const nudePeach = Color(0xFFF6E5D9);
   static const nudeSand = Color(0xFFFFE4CC);
-  static const darkPeach = Color(0xFF49382D);
+  static const darkPeach = Color(0xFF39352A);
 
-  static const lavender = Color(0xFFB99BFA);
-  static const blue = Color(0xFFA8CAFA);
+  static const lavender = Color(0xFFEAE5F6);
+  static const blue = Color(0xFFE3ECFA);
   static const pink = Color(0xFFF2B3F2);
   static const apricot = Color(0xFFFFC568);
   static const sage = Color(0xFFB8DFCD);
 
   // Status
-  static const success = Color(0xFF15885A);
-  static const warning = Color(0xFFB7791F);
-  static const error = Color(0xFFC0392B);
+  static const success = Color(0xFF18794E);
+  static const warning = Color(0xFF815108);
+  static const error = Color(0xFFBA3030);
   static const info = Color(0xFF64646F);
 
   // Dark
-  static const darkBackground = Color(0xFF151412);
-  static const darkSurface = Color(0xFF23211F);
-  static const darkSurfaceAlt = Color(0xFF34302B);
-  static const darkInk = Color(0xFFFFF9EF);
-  static const darkInk2 = Color(0xFFD5CCC1);
-  static const darkPrimary = Color(0xFFFFDA71);
+  static const darkBackground = Color(0xFF000000);
+  static const darkSurface = Color(0xFF171719);
+  static const darkSurfaceAlt = Color(0xFF222225);
+  static const darkInk = Color(0xFFF4F4F2);
+  static const darkInk2 = Color(0xFFB5B5B9);
+  static const darkPrimary = Color(0xFFFFDA53);
 
   /// Restrained module accents – used on small icon badges only.
   static const notes = Color(0xFF487866);
@@ -62,18 +66,23 @@ class HColors {
   static const lectures = Color(0xFF95693A);
 }
 
-/// Four-point rhythm; touch targets remain at least 48dp.
+class HType {
+  HType._();
+  static const double caption = 12, body = 14, heading = 18, display = 28;
+}
+
 class HSpace {
+  static const double unit = 8;
   HSpace._();
   static const xxs = 4.0;
-  static const xs = 8.0;
-  static const sm = 12.0;
-  static const md = 16.0;
-  static const lg = 20.0;
-  static const xl = 20.0;
-  static const xxl = 32.0;
+  static const xs = unit;
+  static const sm = unit;
+  static const md = unit * 2;
+  static const lg = unit * 3;
+  static const xl = unit * 3;
+  static const xxl = unit * 4;
   static const xxxl = 48.0;
-  static const screen = 16.0;
+  static const screen = md;
 }
 
 class HRadius {
@@ -86,11 +95,22 @@ class HRadius {
   static BorderRadius all(double r) => BorderRadius.circular(r);
 }
 
+/// Geometry shared by the app shell and Material controls (logical pixels).
+class HLayout {
+  HLayout._();
+  static const touchTarget = 48.0;
+  static const icon = 20.0;
+  static const narrowPhone = 350.0;
+  static const dockMaxWidth = 470.0;
+  static const pageMaxWidth = 1080.0;
+  static const dockBottomGap = 10.0;
+}
+
 class HMotion {
   HMotion._();
   static const fast = Duration(milliseconds: 160);
   static const medium = Duration(milliseconds: 240);
-  static const slow = Duration(milliseconds: 360);
+  static const slow = Duration(milliseconds: 320);
   static const curve = Cubic(0.22, 1, 0.36, 1);
   static Duration duration(BuildContext context, [Duration value = fast]) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : value;
@@ -109,14 +129,6 @@ class HShadow {
   ];
 }
 
-/// Quiet graphite hero gradient for selected surfaces only.
-const hSlateGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF111111), Color(0xFF111111), Color(0xFF111111)],
-  stops: [0, .62, 1],
-);
-
 /// Keep module colours legible on both opaque surface themes.
 Color adaptiveAccent(BuildContext context, Color color) {
   final theme = Theme.of(context);
@@ -127,39 +139,18 @@ Color adaptiveAccent(BuildContext context, Color color) {
   }
   if (color == HColors.primarySoft) return theme.colorScheme.primaryContainer;
   if (theme.brightness != Brightness.dark) return color;
+  if (color == HColors.error) return theme.colorScheme.error;
+  if (color == HColors.success) return const Color(0xFF8BD8B4);
+  if (color == HColors.warning) return const Color(0xFFFFD58B);
+  if (color == HColors.info) return theme.colorScheme.onSurfaceVariant;
   final hsl = HSLColor.fromColor(color);
   return hsl
       .withLightness(hsl.lightness < 0.68 ? 0.68 : hsl.lightness)
       .toColor();
 }
 
-/// Static canvas, matching the supplied white/peach reference background.
-const hPageGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFFFF6EA), Color(0xFFFAF7F2), Color(0xFFF4EEE6)],
-  stops: [0, .48, 1],
-);
 BoxDecoration pageDecoration(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest)
-    : const BoxDecoration(gradient: hPageGradient);
-
-const hStudyGradient = LinearGradient(
-  begin: Alignment.centerLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFB8DFCD), Color(0xFFDFE3AA), Color(0xFFF1DEB3)],
-);
-const hFocusGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFC0A5FC), Color(0xFFA995F1)],
-);
-const hLessonGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFFCD9EA), Color(0xFFF8C5DF)],
-);
+    BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLowest);
 
 /// Preserve the module hue without putting light text on a pastel background.
 Color studyTint(BuildContext context, Color tint) {
@@ -168,9 +159,3 @@ Color studyTint(BuildContext context, Color tint) {
       ? tint
       : Color.alphaBlend(tint.withValues(alpha: .105), scheme.surface);
 }
-
-const darkStudyGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xff483226), Color(0xff302A25)],
-);

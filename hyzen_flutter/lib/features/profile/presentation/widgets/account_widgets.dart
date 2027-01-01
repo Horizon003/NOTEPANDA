@@ -1,3 +1,4 @@
+import '../../../../core/widgets/notebook.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,9 +38,7 @@ class AccountTheme extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: AccountStyle.isDark(context)
-        ? BoxDecoration(color: AccountStyle.backgroundOf(context))
-        : const BoxDecoration(gradient: hPageGradient),
+    decoration: pageDecoration(context),
     child: Theme(data: AccountStyle.theme(context), child: child),
   );
 }
@@ -80,7 +79,7 @@ class AccountPage extends StatelessWidget {
                   child: Text(
                     title,
                     style: TextStyle(
-                      fontSize: close ? 23 : 28,
+                      fontSize: HType.display,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -.8,
                     ),
@@ -149,12 +148,12 @@ class CircularNavigationButton extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8DFF8),
+                color: HColors.notebookYellow,
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFD4CBDF)),
+                border: Border.all(color: HColors.primarySoft),
               ),
               child: Icon(
-                close ? Iconsax.close_circle_copy : Iconsax.arrow_left_2_copy,
+                close ? Iconsax.close_circle_copy : Icons.arrow_back_rounded,
                 size: 18,
                 color: Colors.black,
               ),
@@ -231,7 +230,9 @@ class SettingsRow extends StatelessWidget {
     'App updates' => Iconsax.refresh_copy,
     'Terms of Use' => Iconsax.document_text_copy,
     'Ambient hero animation' => Iconsax.play_circle_copy,
-    _ => null,
+    'Live study timer' => Iconsax.timer_1_copy,
+    'Calendar reminders' => Iconsax.calendar_tick_copy,
+    _ => Iconsax.setting_2_copy,
   };
   @override
   Widget build(BuildContext context) => InkWell(
@@ -245,11 +246,7 @@ class SettingsRow extends StatelessWidget {
             if (MediaQuery.sizeOf(context).width >= 340 &&
                 MediaQuery.textScalerOf(context).scale(16) < 21 &&
                 _symbol != null) ...[
-              Icon(
-                _symbol,
-                size: 21,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
+              NotebookMark(_symbol!, size: 36),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -264,7 +261,7 @@ class SettingsRow extends StatelessWidget {
                           ? Theme.of(context).colorScheme.error
                           : Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w600,
-                      fontSize: 16,
+                      fontSize: HType.body,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -273,7 +270,7 @@ class SettingsRow extends StatelessWidget {
                       subtitle!,
                       style: TextStyle(
                         color: AccountStyle.secondaryOf(context),
-                        fontSize: 12,
+                        fontSize: HType.caption,
                         height: 1.5,
                       ),
                     ),
@@ -292,7 +289,7 @@ class SettingsRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AccountStyle.secondaryOf(context),
-                    fontSize: 15,
+                    fontSize: HType.body,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -360,61 +357,64 @@ class AccountProfileCard extends StatelessWidget {
   final String? photoUrl;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => SettingsCard(
-    raised: true,
-    children: [
-      InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AccountAvatar(photoUrl: photoUrl, fallback: name, radius: 28),
-                  if (badges != null) badges!,
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    borderRadius: BorderRadius.circular(24),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    AccountAvatar(
+                      photoUrl: photoUrl,
+                      fallback: name,
+                      radius: 28,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AccountStyle.secondaryOf(context),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    if (badges != null) badges!,
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Iconsax.arrow_right_3_copy,
-                color: Color(0xFF77777C),
-                size: 26,
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: HType.heading,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: HType.body,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Iconsax.arrow_right_3_copy, size: 26),
+              ],
+            ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
@@ -428,7 +428,7 @@ class AccountSectionHeader extends StatelessWidget {
       title,
       style: TextStyle(
         color: AccountStyle.secondaryOf(context),
-        fontSize: 13,
+        fontSize: HType.body,
         fontWeight: FontWeight.w600,
       ),
     ),
@@ -448,13 +448,6 @@ class RoundedPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton(
     style: FilledButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      backgroundColor: AccountStyle.isDark(context)
-          ? Colors.white
-          : HColors.ink,
-      foregroundColor: AccountStyle.isDark(context)
-          ? Colors.black
-          : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       textStyle: Theme.of(context).textTheme.labelLarge,
     ),

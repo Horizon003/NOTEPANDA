@@ -444,7 +444,7 @@ export class Session {
   fitView() {
     this.fit = true
     const [w, h] = this.size
-    const fitWidth = (this.viewport.clientWidth - 38) / w
+    const fitWidth = (this.viewport.clientWidth - (this.viewport.clientWidth < 380 ? 20 : 38)) / w
     const fitHeight = (this.viewport.clientHeight - 36) / h
     const zoom = Math.max(0.08, Math.min(1.2, fitWidth, this.word ? Infinity : fitHeight))
     this.setZoom(zoom, null, true)
@@ -719,9 +719,9 @@ export class Session {
   copyLayers(){
     const objects=clone(this.activeObjects)
     normalizeGroups(objects)
-    this.copied={objects,assets:usedAssets({...this.model,slides:[{objects}]})}
+    this.copied={objects,assets:usedAssets({kind:'slides',assets:this.model.assets,slides:[{objects}]})}
     this.toolbar.refresh()
-    notice('Copied to this presentation')
+    notice(this.word?'Copied to this document':'Copied to this presentation')
   }
   pasteLayers(){
     if(!this.copied)return
@@ -1078,3 +1078,21 @@ boot().catch((error) => {
   el('p', '', card, error.message)
   card.append(button('Return to Workspace', () => native('exit'), 'back', 'choice', true))
 })
+
+// Programmatic updates from step buttons and direct pointer drags share a track.
+function paintRange(node) {
+  const min=Number(node.min||0), max=Number(node.max||100)
+  node.style.setProperty('--fill', 100*(node.valueAsNumber-min)/(max-min||1)+'%')
+}
+document.addEventListener('input',e=>{
+  if(e.target.matches('input[type=range]')) paintRange(e.target)
+  else if(e.target.matches('input[type=number]')) e.target.parentNode.querySelectorAll('input[type=range]').forEach(paintRange)
+})
+document.addEventListener('click',e=>e.target.closest('button')?.parentNode?.querySelectorAll('input[type=range]').forEach(paintRange))
+new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes){
+    if(node.nodeType!==1)continue
+    if(node.matches('input[type=range]'))paintRange(node)
+    else node.querySelectorAll('input[type=range]').forEach(paintRange)
+  }
+}).observe(document.body,{childList:true,subtree:true})

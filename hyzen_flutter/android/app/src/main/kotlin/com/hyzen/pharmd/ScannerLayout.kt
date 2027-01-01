@@ -17,6 +17,8 @@ import android.widget.TextView
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal val scannerYellow = 0xFFFFDA53.toInt()
+
 /**
  * The camera and its outline share one viewfinder. The controls never cover it, even when Android
  * changes display cutouts or enters split-screen.
@@ -58,7 +60,7 @@ internal class ScannerLayout(context: Context, val finder: View) : ViewGroup(con
     private val placement = linkedMapOf<View, Rect>()
 
     init {
-        setBackgroundColor(0xff13121a.toInt())
+        setBackgroundColor(Color.BLACK)
         listOf(finder, close, light, mode, status, thumbnails, counter, shutter, next).forEach {
             addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             placement[it] = Rect()
@@ -249,21 +251,21 @@ internal class ScannerControl(
         val centerY = height / 2f
         val radius = min(centerX, centerY)
         val primary = active || kind == ScanControl.NEXT
-        val foreground = if (primary) 0xff181329.toInt() else Color.WHITE
+        val foreground = if (primary) 0xff20201e.toInt() else Color.WHITE
         val background =
             when {
-                active && kind == ScanControl.LIGHT -> 0xffffe1aa.toInt()
-                primary -> 0xffe9e1ff.toInt()
-                else -> 0xff2e2c39.toInt()
+                active && kind == ScanControl.LIGHT -> 0xffffe68a.toInt()
+                primary -> scannerYellow
+                else -> 0xff25252b.toInt()
             }
         ink.style = Paint.Style.FILL
         if (kind == ScanControl.CAPTURE) {
-            ink.color = Color.WHITE
+            ink.color = scannerYellow
             ink.alpha = if (isEnabled) 255 else 110
             canvas.drawCircle(centerX, centerY, radius - density * (if (isPressed) 10 else 6), ink)
             ink.style = Paint.Style.STROKE
             ink.strokeWidth = density * 3
-            ink.color = if (isFocused) 0xff6fe4d9.toInt() else 0xffcabaf7.toInt()
+            ink.color = if (isFocused) Color.WHITE else scannerYellow
             canvas.drawCircle(centerX, centerY, radius - density * 2, ink)
             return
         }

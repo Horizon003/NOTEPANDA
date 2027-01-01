@@ -32,7 +32,7 @@ class MainDock extends ConsumerWidget {
   static double contentInset(BuildContext context) =>
       height(context) +
       16 +
-      math.max(10, MediaQuery.viewPaddingOf(context).bottom);
+      math.max(HLayout.dockBottomGap, MediaQuery.viewPaddingOf(context).bottom);
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
@@ -46,15 +46,19 @@ class MainDock extends ConsumerWidget {
     return SafeArea(
       top: false,
       minimum: EdgeInsets.fromLTRB(
-        MediaQuery.sizeOf(context).width < 350 ? 8 : 16,
+        MediaQuery.sizeOf(context).width < HLayout.narrowPhone
+            ? HSpace.xs
+            : HSpace.md,
         0,
-        MediaQuery.sizeOf(context).width < 350 ? 8 : 16,
-        10,
+        MediaQuery.sizeOf(context).width < HLayout.narrowPhone
+            ? HSpace.xs
+            : HSpace.md,
+        HLayout.dockBottomGap,
       ),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 470),
+          constraints: const BoxConstraints(maxWidth: HLayout.dockMaxWidth),
           child: SoftPillBar(
             key: const ValueKey('main-dock'),
             selectedIndex: selected,
@@ -68,7 +72,7 @@ class MainDock extends ConsumerWidget {
                     DockDestination.office => PandaMark.workspace,
                     DockDestination.shop => PandaMark.shop,
                     DockDestination.downloads => PandaMark.downloads,
-                  }),
+                  }, selected: d.matches(path)),
                   shortLabel: d == DockDestination.office ? 'Workspace' : null,
                   onTap: () => onSelected(d),
                   key: ValueKey('dock-${d.name}'),
@@ -252,7 +256,7 @@ class _StudyRow extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: small ? 12 : 13,
+                fontSize: HType.caption,
                 fontWeight: FontWeight.w600,
               ),
             ),

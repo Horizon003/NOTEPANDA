@@ -26,7 +26,7 @@ List<PlannedReminder> reminderPlan({
   void add(DateTime occurrence, bool weekly) {
     for (var extra = 0; extra <= extraAlerts.clamp(0, 2); extra++) {
       var at = occurrence
-          .subtract(Duration(minutes: leadMinutes.clamp(0, 120)))
+          .subtract(Duration(minutes: leadMinutes.clamp(0, 10080)))
           .add(Duration(minutes: extra * 15));
       if (weekly && !at.isAfter(now)) {
         at = DateTime(at.year, at.month, at.day + 7, at.hour, at.minute);

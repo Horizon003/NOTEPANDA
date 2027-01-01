@@ -56,13 +56,13 @@ class SearchScopePills extends StatelessWidget {
           showCheckmark: false,
           padding: EdgeInsets.zero,
           labelPadding: const EdgeInsets.symmetric(horizontal: 11),
-          selectedColor: Theme.of(context).colorScheme.primary,
+          selectedColor: Theme.of(context).colorScheme.primaryFixed,
           labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: scope == value
-                ? Theme.of(context).colorScheme.onPrimary
+                ? Theme.of(context).colorScheme.onPrimaryFixed
                 : Theme.of(context).colorScheme.onSurface,
           ),
-          checkmarkColor: Colors.white,
+          checkmarkColor: Theme.of(context).colorScheme.onPrimaryFixed,
         ),
     ],
   );
@@ -132,24 +132,14 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
       children: [
         AnimatedContainer(
           duration: HMotion.duration(context, HMotion.medium),
-          padding: const EdgeInsets.all(1.5),
+          padding: const EdgeInsets.all(1),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              colors: _focus.hasFocus
-                  ? const [
-                      Color(0xFFB4A3E4),
-                      Color(0xFFF1C8B1),
-                      Color(0xFFB3D7D9),
-                    ]
-                  : const [
-                      Color(0xFFDCD4EE),
-                      Color(0xFFEEE0D5),
-                      Color(0xFFCDDDE0),
-                    ],
-            ),
+            color: _focus.hasFocus
+                ? HColors.notebookYellow
+                : Theme.of(context).colorScheme.outlineVariant,
             boxShadow: _focus.hasFocus
-                ? const [BoxShadow(color: Color(0x16B49AD9), blurRadius: 10)]
+                ? const [BoxShadow(color: Color(0x20FFDA53), blurRadius: 10)]
                 : const [],
           ),
           child: TextField(
@@ -162,10 +152,18 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
             onSubmitted: (value) => context.push(
               '/search?q=${Uri.encodeQueryComponent(value)}&scope=${_scope.name}',
             ),
-            style: Theme.of(context).textTheme.bodyLarge,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontSize: 14),
             decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 7),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 48,
+                minHeight: 42,
+              ),
               hintText:
-                  MediaQuery.textScalerOf(context).scale(240) >
+                  MediaQuery.textScalerOf(context).scale(250) >
                       MediaQuery.sizeOf(context).width - 80
                   ? 'Search'
                   : 'Search notes, books, lectures…',
@@ -173,9 +171,11 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
               fillColor: Theme.of(context).brightness == Brightness.dark
                   ? Theme.of(context).colorScheme.surface
                   : const Color(0xF2FFFFFF),
-              prefixIcon: const Padding(
-                padding: EdgeInsets.all(12),
-                child: Icon(Iconsax.search_normal_1_copy, size: 21),
+              prefixIcon: IconButton(
+                visualDensity: const VisualDensity(vertical: -2),
+                tooltip: 'Search academic resources',
+                onPressed: () => context.go('/search', extra: true),
+                icon: const Icon(Iconsax.search_normal_1_copy, size: 21),
               ),
               suffixIcon: _controller.text.isEmpty
                   ? null

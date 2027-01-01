@@ -9,6 +9,10 @@ class DisplayScale extends FamilyNotifier<double, String> {
         .9,
         key == 'ui_text_scale' ? 1.25 : 1.15,
       );
+  void preview(double value) {
+    state = value.clamp(.9, arg == 'ui_text_scale' ? 1.25 : 1.15);
+  }
+
   void set(double value) {
     state = value.clamp(.9, arg == 'ui_text_scale' ? 1.25 : 1.15);
     ref.read(sharedPrefsProvider).setDouble(arg, state);
@@ -76,11 +80,16 @@ class DisplayControls extends ConsumerWidget {
                 key: ValueKey(item.$1),
                 min: .9,
                 max: item.$3,
-                divisions: item.$1 == 'ui_text_scale' ? 7 : 5,
+
                 value: ref.watch(displayScaleProvider(item.$1)),
                 label:
                     '${(ref.watch(displayScaleProvider(item.$1)) * 100).round()}%',
-                onChanged: ref.read(displayScaleProvider(item.$1).notifier).set,
+                onChanged: ref
+                    .read(displayScaleProvider(item.$1).notifier)
+                    .preview,
+                onChangeEnd: ref
+                    .read(displayScaleProvider(item.$1).notifier)
+                    .set,
               ),
             ],
           ),

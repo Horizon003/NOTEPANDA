@@ -24,14 +24,24 @@ class LiveRankingCloud extends Fake implements StudyCloud {
   Stream<Map<String, dynamic>> watch(String topic) => changes.stream;
 
   @override
-  Future<Map<String, dynamic>> call(String method, Map<String, dynamic> data) async {
-    if (failure != null) throw FirebaseException(plugin: 'cloud_firestore', code: failure!);
+  Future<Map<String, dynamic>> call(
+    String method,
+    Map<String, dynamic> data,
+  ) async {
+    if (failure != null) {
+      throw FirebaseException(plugin: 'cloud_firestore', code: failure!);
+    }
     final limit = data['limit'] as int;
     requests.add(limit);
     return {
       'entries': [
         for (var i = 0; i < learners.length && i < limit; i++)
-          {'uid': learners[i], 'rank': i + 1, 'alias': learners[i], 'score': 100 - i},
+          {
+            'uid': learners[i],
+            'rank': i + 1,
+            'alias': learners[i],
+            'score': 100 - i,
+          },
       ],
       'next': learners.length > limit ? limit : null,
     };
@@ -60,7 +70,12 @@ class SetupController extends CampusController {
   String? savedName;
   bool? hidden;
   @override
-  Future<void> privacy(String alias, bool optOut, {int? academicYear}) async {
+  Future<void> privacy(
+    String alias,
+    bool optOut, {
+    int? academicYear,
+    String? photo,
+  }) async {
     savedName = alias;
     hidden = optOut;
     state = AsyncData(
@@ -83,16 +98,25 @@ class SetupController extends CampusController {
 }
 
 void main() {
-  testWidgets('rank access errors hide stale rows and allow recovery', (tester) async {
+  testWidgets('rank access errors hide stale rows and allow recovery', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final cloud = LiveRankingCloud();
     final controller = CampusController(
-      cloud, await SharedPreferences.getInstance(), 'account-day', 'day',
+      cloud,
+      await SharedPreferences.getInstance(),
+      'account-day',
+      'day',
     );
     try {
       await tester.pump();
       expect(controller.state.requireValue.entries, isNotEmpty);
-      for (final code in ['permission-denied', 'unauthenticated', 'failed-precondition']) {
+      for (final code in [
+        'permission-denied',
+        'unauthenticated',
+        'failed-precondition',
+      ]) {
         cloud.failure = code;
         await controller.load();
         expect(controller.state.requireValue.statusCode, 'unavailable');
@@ -109,11 +133,16 @@ void main() {
     }
   });
 
-  testWidgets('expanded ranking ignores live changes and refreshes hourly', (tester) async {
+  testWidgets('expanded ranking ignores live changes and refreshes hourly', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final cloud = LiveRankingCloud();
     final controller = CampusController(
-      cloud, await SharedPreferences.getInstance(), 'pages', 'semester',
+      cloud,
+      await SharedPreferences.getInstance(),
+      'pages',
+      'semester',
     );
     try {
       await tester.pump();

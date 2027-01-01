@@ -1,3 +1,11 @@
+import 'package:hyzen_pharmd/features/pdf_studio/presentation/pdf_studio_screen.dart';
+import 'package:hyzen_pharmd/features/viewer/viewer_screen.dart';
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
+import 'package:hyzen_pharmd/core/widgets/streak_art.dart';
+import 'package:hyzen_pharmd/features/study_progress/study_cloud.dart';
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
+import 'dart:convert';
+import 'package:hyzen_pharmd/features/study_layout/layout_store.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'support/workspace_motion.dart';
 import 'package:hyzen_pharmd/features/study_progress/study_calendar.dart';
@@ -53,6 +61,7 @@ import 'package:hyzen_pharmd/features/content/data/content_source.dart';
 import 'package:hyzen_pharmd/features/content/data/content_providers.dart';
 import 'package:hyzen_pharmd/features/academics/domain/models.dart';
 import 'package:hyzen_pharmd/features/viewer/external_files.dart';
+import 'package:hyzen_pharmd/features/viewer/document_flow.dart';
 import 'package:hyzen_pharmd/core/widgets/hyzen_art.dart';
 import 'package:hyzen_pharmd/features/auth/presentation/splash_welcome_screens.dart';
 
@@ -69,21 +78,44 @@ class StudentUser extends Fake implements User {
   final String? photoURL;
 }
 
+class _StreakCloud extends StudyCloud {
+  _StreakCloud() : super(StudentUser());
+  @override
+  bool get supportsRealtime => false;
+  final claimed = <String>{};
+  @override
+  Future<Map<String, dynamic>> call(
+    String method,
+    Map<String, dynamic> data,
+  ) async {
+    if (method == 'claimReward') claimed.add(data['day'] as String);
+    return {
+      'claimedDays': claimed.toList(),
+      'streak': claimed.length,
+      'points': claimed.length * 100,
+    };
+  }
+}
+
 void main() {
   late Directory temp;
   late SharedPreferences prefs;
   late ProviderContainer container;
   late List<Map<String, dynamic>> fixtureTree;
   String? accountPhoto;
+  LayoutRequest? layoutRequest;
   bool shopEnabled = true;
   final catalog = <Map<String, dynamic>>[];
   var qaClock = DateTime(2026, 1, 1, 18);
   setUpAll(() async {
-    final fonts = FontLoader('Outfit');
+    final fonts = FontLoader('Manrope');
     for (final weight in [400, 500, 600, 700]) {
-      fonts.addFont(rootBundle.load('assets/fonts/Outfit-$weight.ttf'));
+      fonts.addFont(rootBundle.load('assets/fonts/Manrope-$weight.ttf'));
     }
     await fonts.load();
+    final headings = FontLoader('Unbounded')
+      ..addFont(rootBundle.load('assets/fonts/Unbounded-700.ttf'));
+    await headings.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -93,8 +125,11 @@ void main() {
       );
     await sax.load();
   });
+  Map<String, dynamic>? launchNotice;
   setUp(() async {
     accountPhoto = null;
+    launchNotice = null;
+    layoutRequest = null;
     shopEnabled = true;
     catalog.clear();
     qaClock = DateTime(2026, 1, 1, 18);
@@ -127,6 +162,7 @@ void main() {
     await prefs.setBool('pref_ambient_motion', false);
     container = ProviderContainer(
       overrides: [
+        layoutRequestProvider.overrideWith((_) => layoutRequest),
         homeClockProvider.overrideWithValue(() => qaClock),
         sharedPrefsProvider.overrideWithValue(prefs),
         // Widget navigation verifies planner state; OS alarm delivery is a
@@ -162,7 +198,12 @@ void main() {
               value: key == 'pw_notes_tree'
                   ? tree
                   : key == 'pw_settings'
-                  ? {'shopComingSoon': false, 'shopEnabled': shopEnabled}
+                  ? {
+                      'shopComingSoon': false,
+                      'shopEnabled': shopEnabled,
+                      if (launchNotice != null)
+                        'fullScreenNotice': launchNotice,
+                    }
                   : key == 'pw_products'
                   ? catalog
                   : key == 'pw_announcement'
@@ -212,6 +253,118 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'Workspace keeps its yellow open action and coach in both themes',
+    (tester) async {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        container.read(themeModeProvider.notifier).set(mode);
+        await open(tester, '/home');
+        expect(find.byType(CoachPose), findsWidgets);
+        await open(tester, '/pdf-studio');
+        expect(find.byType(CoachPose), findsWidgets);
+        final button = tester.widget<FilledButton>(
+          find.ancestor(
+            of: find.text('Open a file'),
+            matching: find.byWidgetPredicate((w) => w is FilledButton),
+          ),
+        );
+        expect(
+          button.style!.backgroundColor!.resolve({}),
+          HColors.notebookYellow,
+        );
+        expect(button.onPressed, isNotNull);
+      }
+    },
+  );
+
+  if (const bool.fromEnvironment('STUDY_WORKER_TEST')) {
+    testWidgets(
+      'publish from Flutter through Worker and reopen Notes from Study offline',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var offline = false;
+        var actor = 'owner';
+        layoutRequest = (path, body) async {
+          if (offline) throw StateError('Network offline');
+          final result = Process.runSync('node', [
+            '../push-worker/test/layout-bridge.js',
+            '${temp.path}/layout.sqlite',
+            actor,
+            path,
+            jsonEncode(body),
+          ]);
+          expect(
+            result.exitCode,
+            0,
+            reason: '${result.stderr} ${result.stdout}',
+          );
+          return jsonDecode(result.stdout as String) as JsonMap;
+        };
+        await open(tester, '/admin/study-designer');
+        // The fixture student has no general admin access.
+        expect(find.text('Visual page builder'), findsNothing);
+        container.read(routerProvider).go('/study-designer');
+        await tester.pumpAndSettle();
+        Future<void> tap(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(find.byTooltip('Add component'));
+        await tap(find.text('card'));
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Read my notes',
+        );
+        await tap(find.text('Apply'));
+        await tap(find.text('Save draft'));
+        await tap(find.text('Publish'));
+        await tap(find.text('Confirm'));
+        expect(find.text('Study · v2'), findsOneWidget);
+        actor = 'student';
+        container.read(routerProvider).go('/study');
+        await tester.pumpAndSettle();
+        expect(find.text('Read my notes'), findsOneWidget);
+        offline = true;
+        container.invalidate(publishedStudyProvider);
+        await tester.pumpAndSettle();
+        await tap(find.text('Read my notes'));
+        // Imperative pushes keep the shell's URL. Inspect the active child.
+        final screen = find.byType(LibraryLevelScreen);
+        expect(
+          tester.widget<LibraryLevelScreen>(screen).kind,
+          LibraryKind.notes,
+        );
+        expect(
+          GoRouterState.of(tester.element(screen)).uri.path,
+          '/study/notes',
+        );
+        container.read(routerProvider).pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Read my notes'), findsOneWidget);
+        // Keep Riverpod's frame scheduler alive while Study unmounts.
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          container.exists(
+            publishedStudyProvider((uid: 'student-test', year: 2)),
+          ),
+          isFalse,
+        );
+      },
+    );
+  }
+
   testWidgets('Hidden Shop keeps Downloads selected at its original route', (
     tester,
   ) async {
@@ -256,6 +409,103 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test(
+    'saved PDF position survives reopen and rejects other versions and users',
+    () async {
+      const file = FileRef(
+        kind: LibraryKind.notes,
+        title: 'Chapter',
+        url: 'https://example.org/resource.pdf',
+      );
+      final history = container.read(recentProvider.notifier);
+      final stamp = DateTime.utc(2026, 1, 2);
+      final position = PdfPosition(
+        'reader',
+        stamp.microsecondsSinceEpoch,
+        5,
+        22,
+      );
+      await history.touch(file);
+      expect(history.position(file, 'reader', stamp), isNull);
+      await history.record(file, position);
+      await history.touch(file);
+      container.invalidate(recentProvider);
+      final reopened = container.read(recentProvider.notifier);
+      expect(reopened.position(file, 'reader', stamp)?.page, 5);
+      expect(reopened.position(file, 'other', stamp), isNull);
+      expect(reopened.position(file, 'reader', DateTime.utc(2026, 2)), isNull);
+      expect(PdfPosition.parse({...position.toJson(), 'page': 30}), isNull);
+      await reopened.clear();
+      await reopened.record(file, position);
+      expect(container.read(recentProvider), isEmpty);
+      expect(reopened.position(file, 'reader', stamp), isNull);
+    },
+  );
+  testWidgets(
+    'Home places search and metrics above six shortcuts and calendar below',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await open(tester, '/home');
+      final search = find.byKey(const ValueKey('home-search-input'));
+      final goal = find.byKey(const ValueKey('home-focus-card'));
+      expect(
+        tester.getBottomLeft(goal).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey("home-add-event"))).dy,
+        ),
+      );
+      final calendar = find.byType(StudyWeekRibbon);
+      expect(
+        tester.getBottomLeft(goal).dy,
+        lessThan(tester.getTopLeft(search).dy),
+      );
+      final stats = find.byKey(const ValueKey('icon-time'));
+      expect(
+        tester.getBottomLeft(search).dy,
+        lessThan(tester.getTopLeft(stats).dy),
+      );
+      for (final art in [Spot.streak, Spot.progress, Spot.rank, Spot.bell]) {
+        expect(
+          find.byWidgetPredicate(
+            (widget) => widget is SpotArt && widget.art == art,
+          ),
+          findsOneWidget,
+        );
+      }
+      final rows = <double>{};
+      for (final id in [
+        'notes',
+        'books',
+        'papers',
+        'scan',
+        'downloads',
+        'tools',
+      ]) {
+        final tile = find.byKey(ValueKey('home-action-$id'));
+        expect(
+          tester.getBottomLeft(stats).dy,
+          lessThan(tester.getTopLeft(tile).dy),
+        );
+        expect(
+          tester.getBottomLeft(tile).dy,
+          lessThan(tester.getTopLeft(calendar).dy),
+        );
+        rows.add(tester.getTopLeft(tile).dy);
+        expect(tester.getSize(tile).height, greaterThanOrEqualTo(94));
+        expect(tester.getSize(tile).shortestSide, greaterThanOrEqualTo(48));
+        expect(
+          tester.getBottomLeft(tile).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('dock-home'))).dy,
+          ),
+        );
+      }
+      expect(rows, hasLength(2));
+    },
+  );
   testWidgets('Dashboard opens the nearest upcoming event and rolls forward', (
     tester,
   ) async {
@@ -273,13 +523,22 @@ void main() {
           );
     }
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('home-next-event')),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Session 1'), findsOneWidget);
     expect(find.text('Session -30'), findsNothing);
     qaClock = qaClock.add(const Duration(minutes: 2));
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
     expect(find.text('Session 12'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-next-event')));
+    final nextEvent = find.byKey(const ValueKey('home-next-event'));
+    await Scrollable.ensureVisible(tester.element(nextEvent), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(nextEvent);
     await tester.pumpAndSettle();
     expect(find.byType(StudyCalendarScreen), findsOneWidget);
     expect(
@@ -289,6 +548,111 @@ void main() {
       calendarDay(qaClock),
     );
   });
+
+  testWidgets(
+    'Home Resume reading compares real opens, skips imports and restores Workspace page',
+    (tester) async {
+      await tester.runAsync(() async {
+        await container
+            .read(recentProvider.notifier)
+            .touch(
+              const FileRef(
+                kind: LibraryKind.notes,
+                title: 'Earlier',
+                url: 'https://example.org/notes.pdf',
+              ),
+            );
+        for (final id in ['book', 'unread', 'archive']) {
+          final now = DateTime.now()
+              .add(Duration(minutes: id == 'book' ? 1 : 2))
+              .toIso8601String();
+          await JsonBox(Boxes.pdfStudioHistory).put(id, {
+            'id': id,
+            'display_name': id,
+            'internal_file_path':
+                '${temp.path}/$id.${id == "archive" ? "zip" : "pdf"}',
+            'created_at': now,
+            'updated_at': now,
+            if (id != 'unread') 'last_opened_at': now,
+            'last_opened_page': 7,
+          });
+        }
+      });
+      await open(tester, '/home');
+      expect(find.text('Resume reading'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-resume')));
+      await tester.pumpAndSettle();
+      final screen = tester.widget<PdfStudioFileViewerScreen>(
+        find.byType(PdfStudioFileViewerScreen),
+      );
+      expect(screen.fileId, 'book');
+      expect(screen.initialPage, 7);
+    },
+  );
+
+  testWidgets('Home Resume reading opens the latest library item', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (final title in ['Earlier', 'Latest']) {
+        await container
+            .read(recentProvider.notifier)
+            .touch(
+              FileRef(
+                kind: LibraryKind.notes,
+                title: title,
+                url: 'https://example.org/$title.pdf',
+              ),
+            );
+      }
+    });
+    await open(tester, '/home');
+    await tester.tap(find.byKey(const ValueKey('home-resume')));
+    // The remote document can still be loading while the route is active.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.widget<ViewerScreen>(find.byType(ViewerScreen)).file?.title,
+      'Latest',
+    );
+  });
+
+  testWidgets(
+    'Home Resume reading restores an incoming document and See all opens Study',
+    (tester) async {
+      await tester.runAsync(
+        () => container
+            .read(externalHistoryProvider.notifier)
+            .add(
+              ExternalDocument(
+                'sample',
+                'Device file.pdf',
+                '${temp.path}/device.pdf',
+                DateTime.now(),
+                page: 3,
+              ),
+            ),
+      );
+      await open(tester, '/home');
+      await tester.tap(find.byKey(const ValueKey('home-resume')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ImportedViewerScreen>(find.byType(ImportedViewerScreen))
+            .document
+            ?.page,
+        3,
+      );
+      container.read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-see-all')));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/study',
+      );
+    },
+  );
 
   testWidgets('Study resumes the last file and responds to cleared history', (
     tester,
@@ -449,7 +813,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Home plan cards keep words intact at 320 and 360dp', (
+  testWidgets('Home quick access cards keep words intact at 320 and 360dp', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -467,18 +831,16 @@ void main() {
             .read(displayScaleProvider('ui_element_scale').notifier)
             .set(1.15);
         await open(tester, '/home');
-        final title = find.text('Study library');
+        expect(find.text('Notes, MCQs & past papers'), findsNothing);
+        expect(find.text('Popular subjects'), findsNothing);
+        final title = find.text('Quick access');
         await tester.scrollUntilVisible(
           title,
           160,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        for (final label in [
-          'Study library',
-          'Notes, MCQs & past papers',
-          'Office workspace',
-        ]) {
+        for (final label in ['Past papers', 'Workspace']) {
           final finder = find.text(label);
           await tester.ensureVisible(finder);
           final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -658,10 +1020,10 @@ void main() {
         final greeting = tester.widget<Text>(
           find.byKey(const ValueKey('home-greeting')),
         );
-        expect(greeting.data, 'Hello, Ali');
+        expect(greeting.data, 'Ali');
         expect(find.text('Today 1 Jan'), findsNothing);
         expect(greeting.style!.color, isNot(HColors.mint));
-        expect(find.text('Hello, Ali'), findsOneWidget);
+        expect(find.text('Good evening'), findsOneWidget);
         final accountAction = tester.getSize(
           find.byTooltip('Profile & settings'),
         );
@@ -701,16 +1063,13 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  testWidgets('Home announcement preference hides the supplied content', (
+  testWidgets('Home omits announcements with either preference', (
     tester,
   ) async {
     await open(tester, '/home');
-    await tester.scrollUntilVisible(
-      find.text('Test academic announcement'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Test academic announcement'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('Test academic announcement'), findsNothing);
     container.read(boolPrefProvider('pref_announcements').notifier).set(false);
     await tester.pumpAndSettle();
     expect(find.text('Test academic announcement'), findsNothing);
@@ -744,6 +1103,13 @@ void main() {
         );
       });
       await open(tester, '/home');
+      await tester.scrollUntilVisible(
+        find.text('Continue reading'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Continue reading'), findsOneWidget);
+      expect(find.text('Recent revision'), findsOneWidget);
       final clear = find.text('Clear');
       await tester.scrollUntilVisible(
         clear,
@@ -775,15 +1141,22 @@ void main() {
       final Finder target;
       if (entry.key == 'Search academic resources') {
         target = find.byTooltip(entry.key);
-      } else if (entry.key == 'Study Library' ||
-          entry.key == 'Office Workspace') {
-        target = find.byWidgetPredicate(
-          (w) => w is HCard && w.semanticLabel == entry.key,
-        );
       } else {
-        target = find.byKey(ValueKey('dock-${entry.key.toLowerCase()}'));
+        final dock = switch (entry.key) {
+          'Study Library' => 'study',
+          'Office Workspace' => 'office',
+          _ => entry.key.toLowerCase(),
+        };
+        target = find.byKey(ValueKey('dock-$dock'));
       }
-      if (entry.key != 'Downloads' && entry.key != 'Shop') {
+      if (entry.key == 'Search academic resources') {
+        if (target.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            target,
+            160,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await Scrollable.ensureVisible(tester.element(target), alignment: .5);
       }
       await tester.pumpAndSettle();
@@ -887,14 +1260,12 @@ void main() {
       );
       await open(tester, '/home');
       await tester.scrollUntilVisible(
-        find.byType(SubjectDiscovery),
+        find.text('Continue reading'),
         400,
         scrollable: find.byType(Scrollable).first,
       );
-      final subjects = tester.widget<SubjectDiscovery>(
-        find.byType(SubjectDiscovery),
-      );
-      expect(subjects.compact, isTrue);
+      expect(find.byType(SubjectDiscovery), findsNothing);
+      expect(find.textContaining('A very long pharmaceutical'), findsOneWidget);
       for (var i = 0; i < 8; i++) {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
         await tester.pumpAndSettle();
@@ -1150,6 +1521,49 @@ void main() {
           isFalse,
         );
       }
+    },
+  );
+
+  testWidgets(
+    'Downloads separates paused and failed files and resets filters',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final status in [DownloadStatus.paused, DownloadStatus.failed]) {
+        final record = DownloadRecord(
+          key: status.name,
+          kind: LibraryKind.notes,
+          title: status == DownloadStatus.paused
+              ? 'Clinical pharmacy'
+              : 'Biochemistry',
+          sourceUrl: 'https://example.org/${status.name}.pdf',
+          status: status,
+          sizeBytes: status == DownloadStatus.paused ? 3145728 : 0,
+          totalBytes: 8388608,
+        );
+        await tester.runAsync(
+          () => JsonBox(Boxes.downloads).put(record.key, record.toMap()),
+        );
+      }
+      await open(tester, '/downloads');
+      expect(find.text('Paused · 37%'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
+      await tester.tap(find.text('Failed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clinical pharmacy'), findsNothing);
+      expect(find.text('Biochemistry'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Delete all local copies'), findsNothing);
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+      expect(find.text('No saved downloads yet'), findsOneWidget);
+      await tester.ensureVisible(find.text('Reset search and filters'));
+      await tester.tap(find.text('Reset search and filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resume'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -1661,7 +2075,7 @@ void main() {
     ]) {
       await open(tester, '/home');
       final button = find.byKey(ValueKey('home-action-${action.$1}'));
-      await tester.ensureVisible(button);
+      await Scrollable.ensureVisible(tester.element(button), alignment: .5);
       await tester.pumpAndSettle();
       final size = tester.getSize(button);
       expect(size.width, greaterThanOrEqualTo(48));
@@ -1718,12 +2132,107 @@ void main() {
       }
     },
   );
+  testWidgets(
+    'Empty calendar keeps a single centered action and only today filled',
+    (tester) async {
+      await open(tester, '/study-calendar');
+      expect(find.textContaining('Nothing planned'), findsNothing);
+      final add = find.ancestor(
+        of: find.text('Add event'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      expect(add, findsOneWidget);
+      expect(
+        tester.getCenter(add).dx,
+        closeTo(tester.getCenter(find.byType(StudyCalendarScreen)).dx, 1),
+      );
+      final today = find
+          .ancestor(
+            of: find.text('${DateTime.now().day}'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      expect(
+        (tester.widget<AnimatedContainer>(today).decoration as BoxDecoration)
+            .color,
+        HColors.notebookYellow,
+      );
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.text('Next'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Home Add event opens the editor once and Cancel returns to calendar',
+    (tester) async {
+      await open(tester, '/home');
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('home-add-event')),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const ValueKey('home-add-event'))),
+        alignment: .5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-add-event')));
+      await tester.pumpAndSettle();
+      expect(find.text('Event name'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(StudyCalendarScreen), findsOneWidget);
+      expect(find.text('Event name'), findsNothing);
+    },
+  );
+  testWidgets('Home Add event stays centered and uses the swiped week', (
+    tester,
+  ) async {
+    await open(tester, '/home');
+    final ribbon = find.byType(StudyWeekRibbon);
+    await tester.scrollUntilVisible(
+      ribbon,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(tester.element(ribbon), alignment: .5);
+    await tester.pumpAndSettle();
+    final add = find.byKey(const ValueKey('home-add-event'));
+    final pager = find.descendant(of: ribbon, matching: find.byType(PageView));
+    final center = tester.getCenter(add);
+    expect(center.dx, closeTo(tester.getCenter(pager).dx, 1));
+    await tester.drag(pager, Offset(-tester.getSize(pager).width * .8, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(add), center);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<StudyCalendarScreen>(
+            find.byType(StudyCalendarScreen, skipOffstage: false),
+          )
+          .initialDate,
+      DateTime(2026, 1, 8),
+    );
+    expect(find.text('Event name'), findsOneWidget);
+  });
+
   testWidgets('calendar opens selected Home date and colors its event pill', (
     tester,
   ) async {
     qaClock = DateTime(2026, 11, 18);
     await open(tester, '/home');
-    await tester.ensureVisible(find.byType(StudyWeekRibbon));
+    await tester.scrollUntilVisible(
+      find.byType(StudyWeekRibbon),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.byType(StudyWeekRibbon)),
+      alignment: .5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(StudyWeekRibbon),
@@ -1769,23 +2278,95 @@ void main() {
     );
     expect(container.read(studyTrackerProvider).running, isFalse);
   });
-  testWidgets('points bubble hides without changing confirmed wallet', (
+  testWidgets('a confirmed daily claim puts the panda and date in a bubble', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final parent = container;
+    final cloud = _StreakCloud();
+    container = ProviderContainer(
+      parent: parent,
+      overrides: [
+        rewardProvider.overrideWith(
+          (ref) => RewardController(prefs, 'streak-test', cloud),
+        ),
+      ],
+    );
+    await open(tester, '/home');
+    expect(find.text('Start a streak'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-claim-streak')),
+        matching: find.text('Claim'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('home-claim-streak')));
+    await tester.pumpAndSettle();
+    final today = find.byKey(
+      ValueKey('streak-day-${container.read(rewardProvider).today}'),
+    );
+    final labels = [
+      'Day streak',
+      'My Points',
+      'My Rank',
+    ].map((label) => tester.getTopLeft(find.text(label)).dy);
+    expect(labels.toSet(), hasLength(1));
+    expect(find.bySemanticsLabel('Day streak'), findsOneWidget);
+    expect(tester.widget<StreakDay>(today).claimed, isFalse);
+    final claim = find.byKey(const ValueKey('claim-daily-points'));
+    await tester.ensureVisible(claim);
+    await tester.pumpAndSettle();
+    await tester.tap(claim);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('streak-celebration')), findsOneWidget);
+    await tester.tap(find.text('Lovely'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(today);
+    await tester.pumpAndSettle();
+    expect(tester.widget<StreakDay>(today).claimed, isTrue);
+    expect(cloud.claimed, hasLength(1));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 720));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.bySemanticsLabel('Day streak')).value, '1');
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('My Points')).value,
+      '100',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    container.dispose();
+    container = parent;
+  });
+
+  testWidgets('points bubble opens rewards without changing confirmed wallet', (
     tester,
   ) async {
     await open(tester, '/home');
     container.read(rewardProvider).apply({
-      'today': '2026-11-18',
+      'today': container.read(rewardProvider).today,
       'points': 950,
       'streak': 7,
       'bestStreak': 7,
-      'claimedDays': ['2026-11-18'],
+      'claimedDays': [container.read(rewardProvider).today],
       'claimedMilestones': [5],
     });
     await tester.pumpAndSettle();
-    expect(find.text('My Points 950'), findsOneWidget);
-    await tester.tap(find.text('My Points 950'));
+    expect(find.text('950 pts'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-claim-streak')),
+        matching: find.text('Claim'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.text('950 pts'));
     await tester.pumpAndSettle();
-    expect(find.text('My Points 950'), findsNothing);
+    expect(find.text('950 pts'), findsNothing);
+    expect(find.text('Your daily streak'), findsOneWidget);
     expect(container.read(rewardProvider).points, 950);
   });
   testWidgets(
@@ -1880,10 +2461,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     for (final name in ['Study Library', 'Office Workspace']) {
       await open(tester, '/home');
-      final card = find.byWidgetPredicate(
-        (w) => w is HCard && w.semanticLabel == name,
+      final card = find.byKey(
+        ValueKey(
+          name == 'Study Library' ? 'home-action-notes' : 'home-action-tools',
+        ),
       );
-      await tester.ensureVisible(card);
+      await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+      await tester.pumpAndSettle();
       await tester.longPress(card);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('card-hold-preview')), findsOneWidget);
@@ -1975,7 +2559,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await open(tester, '/home');
     expect(find.byKey(const ValueKey('home-hero-art')), findsOneWidget);
-    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('Your plan'), findsNothing);
+    expect(find.text('Assalamu Alaikum'), findsOneWidget);
     expect(
       tester.getRect(find.byTooltip('Profile & settings')).left,
       lessThan(40),
@@ -1987,37 +2572,185 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is HyzenBrandIcon), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets(
-    'onboarding supports touch and button navigation through privacy',
-    (tester) async {
+  testWidgets('onboarding supports swipe-only navigation through privacy', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
+    );
+    expect(find.text('What is\nNotePanda?'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Next'), findsNothing);
+    await tester.drag(
+      find.byType(PageView),
+      Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('LinkedIn'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-630, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan paper notes'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    await tester.drag(
+      find.byType(PageView),
+      Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Read privacy policy'), findsOneWidget);
+    await tester.ensureVisible(find.text('Read privacy policy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.textContaining('Firebase Authentication'), findsNothing);
+    expect(find.text('Your account and password'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read privacy policy'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  for (final mode in ['once', 'session']) {
+    testWidgets('Home notice $mode survives resume without a second popup', (
+      tester,
+    ) async {
+      launchNotice = {
+        'enabled': true,
+        'id': 'review-$mode',
+        'title': 'New resources',
+        'body': 'Open Study for new resources.',
+        'dismissText': 'Dismiss notice',
+        'repeat': mode,
+      };
       await tester.pumpWidget(
-        MaterialApp(theme: AppTheme.light(), home: const WelcomeScreen()),
+        UncontrolledProviderScope(
+          container: container,
+          child: const HyzenApp(),
+        ),
       );
-      expect(find.text('What is\nNotePanda?'), findsOneWidget);
-      expect(find.text('Continue'), findsNothing);
-      await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('LinkedIn'), findsOneWidget);
-      await tester.drag(find.byType(PageView), const Offset(-630, 0));
+      expect(container.read(siteSettingsProvider).notice?.id, 'review-$mode');
+      // The native app clears this flag after draining the launch-intent queue.
+      container.read(documentHandoffProvider.notifier).state = false;
       await tester.pumpAndSettle();
-      expect(find.text('Scan paper notes'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next page'));
+      expect(find.text('New resources'), findsOneWidget);
+      expect(
+        prefs.getBool('hyzen_notice_student-test:review-$mode') ?? false,
+        mode == 'once',
+      );
+      await tester.tap(find.text('Dismiss notice'));
       await tester.pumpAndSettle();
-      expect(find.text('Read privacy policy'), findsOneWidget);
-      await tester.ensureVisible(find.text('Read privacy policy'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Read privacy policy'));
-      await tester.pumpAndSettle();
-      expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.textContaining('Firebase Authentication'), findsNothing);
-      expect(find.text('Your account and password'), findsOneWidget);
-      await tester.tap(find.byTooltip('Close privacy policy'));
-      await tester.pumpAndSettle();
-      expect(find.text('Read privacy policy'), findsOneWidget);
-      expect(find.text('Privacy Policy'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await open(tester, '/pdf-studio');
+      await open(tester, '/home');
+      expect(find.text('New resources'), findsNothing);
+    });
+  }
+  testWidgets('four original story illustrations lead directly to login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final guest = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+        profileProvider.overrideWith((ref) => Stream.value(null)),
+        contentProvider.overrideWith(
+          (ref, key) =>
+              Stream.value(const ContentSnapshot(value: {}, fromCache: true)),
+        ),
+      ],
+    );
+    addTearDown(guest.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: guest, child: const HyzenApp()),
+    );
+    await pumpAuth(tester);
+    for (var page = 0; page < 4; page++) {
+      expect(
+        find.image(AssetImage('assets/auth/story$page.webp')),
+        findsOneWidget,
+      );
+      expect(find.text('Continue'), page == 3 ? findsOneWidget : findsNothing);
+      if (page == 3) {
+        await tester.tap(find.text('Continue'));
+      } else {
+        expect(find.text('Skip'), findsNothing);
+        await tester.drag(
+          find.byType(PageView),
+          Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+        );
+      }
+      await pumpAuth(tester);
+    }
+    expect(
+      guest.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/login',
+    );
+    expect(prefs.getBool(WelcomeScreen.completionKey), isTrue);
+  });
+
+  testWidgets('legacy partner configuration cannot intercept login', (
+    tester,
+  ) async {
+    final guest = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+        profileProvider.overrideWith((ref) => Stream.value(null)),
+        contentProvider.overrideWith(
+          (ref, key) => Stream.value(
+            ContentSnapshot(
+              value: key == 'pw_settings'
+                  ? {
+                      'welcomePartnerEnabled': true,
+                      'welcomePartnerName': 'Mr. Medico Program',
+                      'welcomePartnerLogo': 'https://example.org/official.png',
+                    }
+                  : {},
+              fromCache: true,
+            ),
+          ),
+        ),
+      ],
+    );
+    // The removed slide no longer subscribes to settings on the sign-in route.
+    guest.read(welcomePartnerProvider);
+    addTearDown(guest.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: guest, child: const HyzenApp()),
+    );
+    await pumpAuth(tester);
+    expect(
+      guest.read(welcomePartnerProvider)?.name,
+      'Mr. Medico Program',
+      reason: guest.read(siteSettingsProvider).raw.toString(),
+    );
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(
+        find.byType(PageView),
+        Offset(-tester.getSize(find.byType(PageView)).width * .8, 0),
+      );
+      await pumpAuth(tester);
+    }
+    await tester.tap(find.text('Continue'));
+    await pumpAuth(tester);
+    expect(find.text('NotePanda × Mr. Medico Program'), findsNothing);
+    expect(find.byType(WelcomeScreen), findsNothing);
+    expect(prefs.getBool(WelcomeScreen.completionKey), isTrue);
+    final router = guest.read(routerProvider);
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+    router.go('/welcome');
+    await pumpAuth(tester);
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+  });
+
   testWidgets(
     'Login remains usable at 320px with large text, both themes and keyboard',
     (tester) async {
@@ -2670,13 +3403,39 @@ void main() {
                 find.byKey(const ValueKey('home-focus-card')),
               );
               final documentBottom = button.bottom + scrollable.position.pixels;
+
+              final claim = find.byKey(const ValueKey('home-claim-streak'));
+              if (claim.evaluate().isEmpty) {
+                await tester.scrollUntilVisible(
+                  claim,
+                  200,
+                  scrollable: find.byType(Scrollable).first,
+                );
+              }
+              final rewardBottom =
+                  tester.getRect(claim).bottom + scrollable.position.pixels;
+              final add = find.byKey(const ValueKey('home-add-event'));
               await tester.scrollUntilVisible(
-                find.byKey(const ValueKey('home-professional-badge')),
+                add,
+                180,
+                scrollable: find.byType(Scrollable).first,
+              );
+              final eventTop =
+                  tester.getRect(add).top + scrollable.position.pixels;
+              scrollable.position.jumpTo(scrollable.position.minScrollExtent);
+              await tester.pumpAndSettle();
+              expect(
+                rewardBottom,
+                lessThanOrEqualTo(eventTop),
+                reason: 'Claim and Add Event overlap at $width / $scale',
+              );
+              await tester.scrollUntilVisible(
+                find.byKey(const ValueKey('home-action-notes')),
                 250,
                 scrollable: find.byType(Scrollable).first,
               );
               final badge = tester.getRect(
-                find.byKey(const ValueKey('home-professional-badge')),
+                find.byKey(const ValueKey('home-action-notes')),
               );
               final documentTop = badge.top + scrollable.position.pixels;
               expect(

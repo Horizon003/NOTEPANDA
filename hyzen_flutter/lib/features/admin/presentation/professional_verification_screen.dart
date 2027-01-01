@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
@@ -73,7 +74,7 @@ class _VerificationState extends ConsumerState<ProfessionalVerificationScreen> {
         children: [
           const Text(
             'Verify the student’s professional year after checking their record. Students choose their own ranking consent and alias.',
-            style: TextStyle(fontSize: 13),
+            style: TextStyle(fontSize: HType.body),
           ),
           const SizedBox(height: 16),
           TextField(

@@ -78,6 +78,7 @@ class OfflinePdf extends StatefulWidget {
     this.onTools,
     this.tools,
     this.initialPage = 1,
+    this.onPosition,
     this.onOpened,
   });
   final VoidCallback? onOpened;
@@ -88,6 +89,7 @@ class OfflinePdf extends StatefulWidget {
   final VoidCallback? onTools;
   final ReaderTools? tools;
   final int initialPage;
+  final void Function(int page, int total)? onPosition;
 
   @override
   State<OfflinePdf> createState() => _OfflinePdfState();
@@ -117,6 +119,15 @@ class _OfflinePdfState extends State<OfflinePdf> {
   }
 
   final _searchText = TextEditingController();
+  Timer? _positionTimer;
+  int? _pendingPage;
+
+  void _savePage() {
+    final page = _pendingPage;
+    _pendingPage = null;
+    if (page != null) widget.onPosition?.call(page, _pages);
+  }
+
   Timer? _searchDebounce;
   bool _searchOpen = false;
   int _pages = 0;
@@ -140,6 +151,8 @@ class _OfflinePdfState extends State<OfflinePdf> {
   @override
   void dispose() {
     _searcher?.removeListener(_onSearch);
+    _positionTimer?.cancel();
+    _savePage();
     _searcher?.dispose();
     _searchDebounce?.cancel();
     _searchText.dispose();
@@ -291,6 +304,20 @@ class _OfflinePdfState extends State<OfflinePdf> {
       maxScale: 12,
       margin: 4,
       maxImageBytesCachedOnMemory: 64 * 1024 * 1024,
+      calculateInitialPageNumber: (document, controller) =>
+          widget.initialPage.clamp(1, document.pages.length).toInt(),
+      onPageChanged: (page) {
+        if (mounted &&
+            _ready &&
+            page != null &&
+            page > 0 &&
+            page <= _pages &&
+            widget.onPosition != null) {
+          _pendingPage = page;
+          _positionTimer?.cancel();
+          _positionTimer = Timer(const Duration(milliseconds: 350), _savePage);
+        }
+      },
       onViewerReady: (document, controller) {
         _opened();
         if (mounted) {
@@ -298,10 +325,10 @@ class _OfflinePdfState extends State<OfflinePdf> {
             _pages = document.pages.length;
             _ready = true;
           });
-          final target = widget.initialPage.clamp(1, document.pages.length);
-          if (target > 1) {
-            controller.goToPage(pageNumber: target.toInt());
-          }
+          widget.onPosition?.call(
+            widget.initialPage.clamp(1, _pages).toInt(),
+            _pages,
+          );
         }
       },
       pagePaintCallbacks: [searcher.pageTextMatchPaintCallback],

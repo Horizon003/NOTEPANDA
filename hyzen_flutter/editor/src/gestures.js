@@ -49,10 +49,11 @@ export class CanvasGestures {
   constructor(session) {
     this.s = session
     const v = session.viewport
-    if (!session.word) {
+    {
       this.actions = el('div', 'object-actions', v.parentElement)
       this.actions.hidden = true
       this.actions.append(
+        button('Copy selection', () => session.copyLayers(), 'copySheet'),
         button('Duplicate selection', () => session.duplicate(), 'duplicate'),
         button(
           'Select multiple',
@@ -67,6 +68,8 @@ export class CanvasGestures {
         button('More actions', () => session.toolbar.show('arrange'), 'more'),
         button('Deselect', () => session.select([]), 'check'),
       )
+      const captions = ['Copy', 'Duplicate', 'Multi', 'Delete', 'More', 'Done']
+      Array.from(this.actions.children).forEach((b,i) => el('span','',b,captions[i]))
       v.addEventListener('scroll', () => this.positionActions(), { passive: true })
     }
     v.addEventListener('pointerdown', (e) => this.down(e))
@@ -159,13 +162,13 @@ export class CanvasGestures {
       box.top > view.bottom
     )
       return
-    const above = box.top - 120,
-      below = box.bottom + 76
-    const y = above > view.top ? above : below + 48 < view.bottom ? below : null
-    if (y === null || view.width < 232) return
-    menu.style.left =
-      clamp((box.left + box.right) / 2 - 112, view.left + 4, view.right - 228) + 'px'
-    menu.style.top = y + 'px'
+    const width=Math.min(view.width-12,338)
+    if(width<150||view.height<80)return
+    menu.style.width=width+'px'
+    const above = box.top - 82, below = box.bottom + 20
+    const y = above >= view.top ? above : below + 60 < view.bottom ? below : view.top+4
+    menu.style.left = clamp((box.left+box.right-width)/2,view.left+6,view.right-width-6)+'px'
+    menu.style.top = y+'px'
     menu.hidden = false
   }
   drawHandles(geometryOnly = false) {

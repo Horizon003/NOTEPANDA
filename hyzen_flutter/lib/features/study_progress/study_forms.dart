@@ -1,3 +1,5 @@
+import '../../core/theme/tokens.dart';
+import 'alert_picker.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:hyzen_pharmd/core/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
@@ -40,28 +42,32 @@ class _StudyFormState extends State<_StudyForm> {
   late Set<int> weekdays;
   late int lead, extra;
   late bool quiet;
+  late bool reminderOnly;
+  bool live = false;
   bool saving = false;
   String? error;
   @override
   void initState() {
     super.initState();
+    reminderOnly = widget.reminder;
     final task = widget.existing;
     taskId = task?.id ?? studyId();
     title = TextEditingController(text: task?.title ?? '');
     category = TextEditingController(
-      text: task?.category ?? (widget.reminder ? 'Study' : 'General'),
+      text: task?.category ?? (reminderOnly ? 'Study' : 'General'),
     );
     duration = TextEditingController(text: '${task?.estimatedMinutes ?? 30}');
     priority = task?.priority ?? 'medium';
     repeat = task?.repeat ?? 'none';
     due =
         task?.due ??
-        (widget.reminder ? DateTime.now().add(const Duration(hours: 1)) : null);
+        (reminderOnly ? DateTime.now().add(const Duration(hours: 1)) : null);
     until = task?.until;
     weekdays = {...?task?.weekdays};
     lead = task?.leadMinutes ?? 0;
     extra = task?.extraAlerts ?? 0;
-    quiet = task?.quiet ?? true;
+    quiet = task?.quiet ?? false;
+    live = task?.liveTimer ?? false;
   }
 
   @override
@@ -73,43 +79,27 @@ class _StudyFormState extends State<_StudyForm> {
   }
 
   Future<void> pickDue() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: due != null && !due!.isBefore(now) ? due! : now,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 365)),
+    final pick = await pickAlert(
+      context,
+      due ?? DateTime.now().add(const Duration(hours: 1)),
+      live: live,
     );
-    if (date == null || !mounted) return;
-    if (!widget.reminder) {
-      setState(() => due = date);
-      return;
-    }
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(due ?? now),
-    );
-    if (time != null && mounted) {
-      setState(
-        () => due = DateTime(
-          date.year,
-          date.month,
-          date.day,
-          time.hour,
-          time.minute,
-        ),
-      );
+    if (pick != null && mounted) {
+      setState(() {
+        due = pick.at;
+        if (until != null && until!.isBefore(DateUtils.dateOnly(pick.at))) {
+          until = null;
+        }
+        live = pick.live;
+      });
     }
   }
 
   Future<void> save() async {
     if (!form.currentState!.validate()) return;
-    if (widget.reminder &&
-        (due == null ||
-            !due!.subtract(Duration(minutes: lead)).isAfter(DateTime.now()))) {
-      setState(
-        () => error = 'Choose a future date and time after the advance alert.',
-      );
+    if ((reminderOnly && due == null) ||
+        (due != null && repeat == 'none' && !due!.isAfter(DateTime.now()))) {
+      setState(() => error = 'Choose a future date and time.');
       return;
     }
     if (repeat == 'custom' && weekdays.isEmpty) {
@@ -132,11 +122,12 @@ class _StudyFormState extends State<_StudyForm> {
       taskId,
       title.text.trim(),
       due: due,
-      kind: widget.reminder ? 'reminder' : 'task',
+      kind: reminderOnly ? 'reminder' : 'task',
       category: category.text.trim(),
       priority: priority,
       estimatedMinutes: int.tryParse(duration.text) ?? 30,
       repeat: repeat,
+      liveTimer: due != null && live,
       leadMinutes: lead,
       extraAlerts: extra,
       weekdays: weekdays.toList()..sort(),
@@ -147,7 +138,9 @@ class _StudyFormState extends State<_StudyForm> {
     );
     final allowed =
         due == null ||
-        await StudyNotificationScheduler.instance.requestPermission();
+        await StudyNotificationScheduler.instance.requestPermission(
+          alarm: true,
+        );
     await widget.tracker.saveTask(task);
     await widget.tracker.flush();
     if (!mounted) return;
@@ -180,7 +173,7 @@ class _StudyFormState extends State<_StudyForm> {
   @override
   Widget build(BuildContext context) {
     final action = widget.existing == null ? 'Add' : 'Edit';
-    final kind = widget.reminder ? 'Reminder' : 'Task';
+    final kind = reminderOnly ? 'Reminder' : 'Task';
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -196,10 +189,12 @@ class _StudyFormState extends State<_StudyForm> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '$action $kind',
+                widget.existing == null
+                    ? 'New task & reminder'
+                    : '$action $kind',
                 style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
+                  fontSize: HType.heading,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 16),
@@ -210,68 +205,89 @@ class _StudyFormState extends State<_StudyForm> {
                 validator: (v) =>
                     v == null || v.trim().isEmpty ? 'Enter a title.' : null,
               ),
-              if (!widget.reminder) ...[
-                TextFormField(
-                  controller: category,
-                  maxLength: 60,
-                  decoration: const InputDecoration(
-                    labelText: 'Subject / Category',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Enter a category.'
-                      : null,
+              if (widget.existing == null)
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Reminder only'),
+                  value: reminderOnly,
+                  onChanged: (value) => setState(() {
+                    reminderOnly = value;
+                    if (value) {
+                      due ??= DateTime.now().add(const Duration(hours: 1));
+                    }
+                  }),
                 ),
-                Wrap(
-                  spacing: 6,
+              if (!reminderOnly) ...[
+                ExpansionTile(
+                  initiallyExpanded: widget.existing != null,
+                  title: const Text('Task details'),
+                  tilePadding: EdgeInsets.zero,
+                  maintainState: true,
                   children: [
-                    for (final name
-                        in widget.tracker.tasks
-                            .map((t) => t.category)
-                            .toSet()
-                            .take(8))
-                      ActionChip(
-                        label: Text(name),
-                        onPressed: () => setState(() => category.text = name),
+                    TextFormField(
+                      controller: category,
+                      maxLength: 60,
+                      decoration: const InputDecoration(
+                        labelText: 'Subject / Category',
                       ),
-                  ],
-                ),
-                const Text('Estimated Time'),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final value in [15, 30, 60, 90, 120])
-                      ChoiceChip(
-                        label: Text('${value}m'),
-                        selected: duration.text == '$value',
-                        onSelected: (_) =>
-                            setState(() => duration.text = '$value'),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Enter a category.'
+                          : null,
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final name
+                            in widget.tracker.tasks
+                                .map((t) => t.category)
+                                .toSet()
+                                .take(8))
+                          ActionChip(
+                            label: Text(name),
+                            onPressed: () =>
+                                setState(() => category.text = name),
+                          ),
+                      ],
+                    ),
+                    const Text('Estimated Time'),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final value in [15, 30, 60, 90, 120])
+                          ChoiceChip(
+                            label: Text('${value}m'),
+                            selected: duration.text == '$value',
+                            onSelected: (_) =>
+                                setState(() => duration.text = '$value'),
+                          ),
+                      ],
+                    ),
+                    TextFormField(
+                      controller: duration,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Custom minutes (1–1440)',
                       ),
-                  ],
-                ),
-                TextFormField(
-                  controller: duration,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Custom minutes (1–1440)',
-                  ),
-                  validator: (v) {
-                    final n = int.tryParse(v ?? '');
-                    return n == null || n < 1 || n > 1440
-                        ? 'Enter 1 to 1440 minutes.'
-                        : null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                const Text('Priority'),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final value in ['low', 'medium', 'high'])
-                      ChoiceChip(
-                        label: Text(value),
-                        selected: priority == value,
-                        onSelected: (_) => setState(() => priority = value),
-                      ),
+                      validator: (v) {
+                        final n = int.tryParse(v ?? '');
+                        return n == null || n < 1 || n > 1440
+                            ? 'Enter 1 to 1440 minutes.'
+                            : null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Priority'),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final value in ['low', 'medium', 'high'])
+                          ChoiceChip(
+                            label: Text(value),
+                            selected: priority == value,
+                            onSelected: (_) => setState(() => priority = value),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ] else ...[
@@ -295,16 +311,23 @@ class _StudyFormState extends State<_StudyForm> {
                 icon: const Icon(Iconsax.calendar_1_copy),
                 label: Text(
                   due == null
-                      ? 'Due Date (optional)'
-                      : '${due!.day}/${due!.month}/${due!.year}${widget.reminder ? ' · ${TimeOfDay.fromDateTime(due!).format(context)}' : ''}',
+                      ? 'Add date & reminder'
+                      : '${due!.day}/${due!.month}/${due!.year} · ${TimeOfDay.fromDateTime(due!).format(context)}',
                 ),
               ),
-              if (!widget.reminder && due != null)
+              if (!reminderOnly && due != null)
                 TextButton(
-                  onPressed: () => setState(() => due = null),
+                  onPressed: () => setState(() {
+                    due = null;
+                    repeat = 'none';
+                    lead = 0;
+                    extra = 0;
+                    until = null;
+                    live = false;
+                  }),
                   child: const Text('Remove due date'),
                 ),
-              if (widget.reminder) ...[
+              if (due != null) ...[
                 const Text('Repeat'),
                 Wrap(
                   spacing: 6,

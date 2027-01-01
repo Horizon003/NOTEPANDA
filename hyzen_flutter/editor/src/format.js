@@ -67,6 +67,19 @@ export class TextTools {
     }
     this.toolbar.sync()
   }
+  // A caret inside existing text formats that paragraph. Keep explicit ranges
+  // and empty paragraphs as-is so typing and multi-paragraph edits still work.
+  applyType(action, options) {
+    this.run((chain, ed) => {
+      const selection = ed.state.selection
+      const { $from } = selection
+      if (selection.empty && $from.parent.isTextblock && $from.parent.content.size) {
+        chain.setTextSelection({ from: $from.start(), to: $from.end() })
+        return action(chain).setTextSelection(selection.from)
+      }
+      return action(chain)
+    }, options)
+  }
   block(attrs) {
     this.run((chain) =>
       chain.updateAttributes('paragraph', attrs).updateAttributes('heading', attrs),
@@ -95,7 +108,7 @@ export class TextTools {
       group ??= uid()
       this.s.formatGroup = group
       try {
-        this.run((c) => c.setFontSize(px + 'px'), { focus: false })
+        this.applyType((c) => c.setFontSize(px + 'px'), { focus: false })
       } finally {
         this.s.formatGroup = null
       }
@@ -187,14 +200,14 @@ export class TextTools {
         body.append(b)
       }
     })
-    if (selected) this.run((c) => c.setFontFamily(selected))
+    if (selected) this.applyType((c) => c.setFontFamily(selected))
   }
   async size(delta) {
     const points = Math.round(this.fontSize * 0.75 * 2) / 2
     const value = delta
       ? clamp(points + delta, 5, 180)
       : await ask('Font size', points, 'Points', { type: 'number', min: 5, max: 180, step: 0.5 })
-    if (value) this.run((c) => c.setFontSize(Math.round((Number(value) * 400) / 3) / 100 + 'px'))
+    if (value) this.applyType((c) => c.setFontSize(Math.round((Number(value) * 400) / 3) / 100 + 'px'))
   }
   async color(highlight) {
     const e = this.editor
@@ -204,7 +217,7 @@ export class TextTools {
       true,this.s,
     )
     if (value)
-      this.run((c) =>
+      this.applyType((c) =>
         highlight
           ? value === 'clear'
             ? c.unsetHighlight()

@@ -11,9 +11,41 @@ int _int(Object? v, [int fb = 0]) =>
 num _num(Object? v, [num fb = 0]) =>
     v is num ? v : num.tryParse('${v ?? ''}') ?? fb;
 
+typedef WelcomePartner = ({
+  String name,
+  Uri? logo,
+  String heading,
+  String description,
+  String button,
+});
+
 class SiteSettings {
   SiteSettings(this.raw);
   final Map<String, dynamic> raw;
+
+  WelcomePartner? get welcomePartner {
+    if (!_truthy(raw['welcomePartnerEnabled'])) return null;
+    String field(String key) =>
+        raw[key] is String ? (raw[key] as String).trim() : '';
+    final name = field('welcomePartnerName');
+    final logo = Uri.tryParse(field('welcomePartnerLogo'));
+    if (name.isEmpty ||
+        logo == null ||
+        logo.scheme != 'https' ||
+        logo.host.isEmpty ||
+        logo.userInfo.isNotEmpty) {
+      return null;
+    }
+    final heading = field('welcomePartnerHeading');
+    final button = field('welcomePartnerButton');
+    return (
+      name: name,
+      logo: logo,
+      heading: heading.isEmpty ? 'Two Partners. One Study Space.' : heading,
+      description: field('welcomePartnerDescription'),
+      button: button.isEmpty ? 'Get Started' : button,
+    );
+  }
 
   /// CONFIRMED legacy `sectionEnabled(id)`:
   /// lectures → only when true/"true"; everything else → unless false/"false".

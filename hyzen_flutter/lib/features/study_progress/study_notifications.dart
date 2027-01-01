@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'reminder_plan.dart';
 import 'engagement_reminders.dart';
 import 'dart:async';
@@ -59,6 +60,17 @@ class StudyNotificationScheduler {
     }
   }
 
+  static const _activity = MethodChannel('com.hyzen.pharmd/study');
+  Future<bool> activitySettings() async {
+    try {
+      return await _activity.invokeMethod<bool>('settings') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   void bindOpenHandler(void Function(String) handler) {
     onOpen = handler;
     final pending = _pendingRoute;
@@ -79,7 +91,7 @@ class StudyNotificationScheduler {
     }
   }
 
-  Future<bool> requestPermission() async {
+  Future<bool> requestPermission({bool alarm = false}) async {
     if (kIsWeb) return false;
     await initialize();
     try {
@@ -88,7 +100,13 @@ class StudyNotificationScheduler {
             AndroidFlutterLocalNotificationsPlugin
           >();
       if (android != null) {
-        return await android.requestNotificationsPermission() ?? false;
+        final allowed = await android.requestNotificationsPermission() ?? false;
+        if (allowed &&
+            alarm &&
+            await android.canScheduleExactNotifications() == false) {
+          await android.requestExactAlarmsPermission();
+        }
+        return allowed;
       }
       final ios = _plugin
           .resolvePlatformSpecificImplementation<
@@ -174,6 +192,7 @@ class StudyNotificationScheduler {
     List<int> weekdays = const [],
     int extraAlerts = 0,
     bool quiet = true,
+    bool liveTimer = false,
     DateTime? until,
   }) => _enqueue(
     () => _schedule(
@@ -186,6 +205,7 @@ class StudyNotificationScheduler {
       weekdays: weekdays,
       extraAlerts: extraAlerts,
       quiet: quiet,
+      liveTimer: liveTimer,
       until: until,
     ),
   );
@@ -200,6 +220,7 @@ class StudyNotificationScheduler {
     List<int> weekdays = const [],
     int extraAlerts = 0,
     bool quiet = true,
+    bool liveTimer = false,
     DateTime? until,
   }) async {
     if (kIsWeb) return;
@@ -208,16 +229,31 @@ class StudyNotificationScheduler {
     lastError = null;
     try {
       final now = DateTime.now();
-      final notice = const NotificationDetails(
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final exact =
+          android != null &&
+          await android.canScheduleExactNotifications() == true;
+      if (android != null && !exact) {
+        lastError = 'Exact alarms are off. Android may deliver the alert late.';
+      }
+      const notice = NotificationDetails(
         android: AndroidNotificationDetails(
-          'hyzen_study_v1',
-          'Study and task reminders',
+          'notepanda_planner_alarms_v1',
+          'Planner alarms',
           icon: 'ic_study_notification',
-          channelDescription: 'Your scheduled study goals and tasks',
-          importance: Importance.high,
+          importance: Importance.max,
           priority: Priority.high,
+          category: AndroidNotificationCategory.alarm,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+          sound: UriAndroidNotificationSound(
+            'content://settings/system/alarm_alert',
+          ),
+          visibility: NotificationVisibility.private,
         ),
-        iOS: DarwinNotificationDetails(),
+        iOS: DarwinNotificationDetails(presentSound: true),
       );
       Future<void> put(
         int slot,
@@ -232,7 +268,9 @@ class StudyNotificationScheduler {
           when,
           notice,
           payload: route,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: exact
+              ? AndroidScheduleMode.exactAllowWhileIdle
+              : AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: match,
@@ -249,11 +287,59 @@ class StudyNotificationScheduler {
         quiet: quiet,
         until: until,
       );
+      if (leadMinutes > 0 &&
+          repeat == 'none' &&
+          (!quiet || (due.hour >= 7 && due.hour < 22)) &&
+          !plan.any((e) => e.time == due) &&
+          due.isAfter(now)) {
+        await put(94, due, null);
+      }
       for (var i = 0; i < plan.length; i++) {
         await put(
           i,
           plan[i].time,
           plan[i].weekly ? DateTimeComponents.dayOfWeekAndTime : null,
+        );
+      }
+      if (liveTimer && android != null && due.isAfter(now)) {
+        try {
+          if (await _activity.invokeMethod<bool>('countdown', {
+                'id': idFor('$key:95'),
+                'title': title,
+                'due': due.millisecondsSinceEpoch,
+                'route': route,
+              }) ==
+              true) {
+            return;
+          }
+        } on PlatformException {
+          /* Standard panel fallback. */
+        } on MissingPluginException {
+          /* Older native host. */
+        }
+        await _plugin.show(
+          idFor('$key:95'),
+          'NotePanda',
+          title,
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              'notepanda_countdowns_v1',
+              'Live countdowns',
+              icon: 'ic_study_notification',
+              importance: Importance.low,
+              priority: Priority.low,
+              playSound: false,
+              enableVibration: false,
+              when: due.millisecondsSinceEpoch,
+              showWhen: true,
+              usesChronometer: true,
+              chronometerCountDown: true,
+              timeoutAfter: due.difference(now).inMilliseconds,
+              onlyAlertOnce: true,
+              visibility: NotificationVisibility.private,
+            ),
+          ),
+          payload: route,
         );
       }
     } catch (error) {

@@ -77,33 +77,28 @@ enum PandaMark {
 }
 
 class PandaIcon extends StatelessWidget {
-  const PandaIcon(this.mark, {super.key, this.size = 24, this.color});
+  const PandaIcon(
+    this.mark, {
+    super.key,
+    this.size = 24,
+    this.selected = false,
+    this.color,
+  });
   final PandaMark mark;
+  final bool selected;
   final double size;
   final Color? color;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: switch (mark) {
-      PandaMark.home => Icon(Iconsax.home_2_copy, size: size, color: color),
-      PandaMark.study => Icon(Iconsax.book_1_copy, size: size, color: color),
-      PandaMark.workspace => Icon(
-        Iconsax.folder_2_copy,
-        size: size,
-        color: color,
-      ),
-      PandaMark.shop => Icon(Iconsax.bag_2_copy, size: size, color: color),
-      PandaMark.downloads => Icon(
-        Iconsax.document_download_copy,
-        size: size,
-        color: color,
-      ),
       PandaMark.tools => Icon(Iconsax.setting_4_copy, size: size, color: color),
       PandaMark.files => Icon(Iconsax.folder_copy, size: size, color: color),
       _ => CustomPaint(
         size: Size.square(size),
         painter: _MarkPainter(
           mark,
+          selected,
           color ??
               IconTheme.of(context).color ??
               Theme.of(context).colorScheme.onSurface,
@@ -114,7 +109,8 @@ class PandaIcon extends StatelessWidget {
 }
 
 class _MarkPainter extends CustomPainter {
-  const _MarkPainter(this.mark, this.color);
+  const _MarkPainter(this.mark, this.selected, this.color);
+  final bool selected;
   final PandaMark mark;
   final Color color;
 
@@ -125,10 +121,11 @@ class _MarkPainter extends CustomPainter {
     final pen = Paint()
       ..style = PaintingStyle.stroke
       ..color = color
-      ..strokeWidth = 1.85
+      ..strokeWidth = selected ? 2.1 : 1.85
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final wash = Paint()..color = color.withValues(alpha: color.a * .13);
+    final wash = Paint()
+      ..color = color.withValues(alpha: color.a * (selected ? .24 : .13));
     void line(double a, double b, double c, double d) =>
         canvas.drawLine(Offset(a, b), Offset(c, d), pen);
     void poly(List<double> xy, {bool fill = false}) {
@@ -205,7 +202,10 @@ class _MarkPainter extends CustomPainter {
         canvas.drawPath(leaf, wash);
         canvas.drawPath(leaf, pen);
         line(12, 6, 12, 19);
-        if (mark == PandaMark.books) {
+        if (mark == PandaMark.study) {
+          poly([5.5, 8, 8, 8.2, 9, 8.7]);
+          poly([15, 8.7, 16, 8.2, 18.5, 8]);
+        } else {
           poly([15.5, 5, 15.5, 11, 17.25, 9.6, 19, 11, 19, 4.5]);
         }
       case PandaMark.home:
@@ -219,24 +219,38 @@ class _MarkPainter extends CustomPainter {
           ..lineTo(6, 21)
           ..quadraticBezierTo(3, 21, 3, 18)
           ..close();
+        canvas.drawPath(roof, wash);
         canvas.drawPath(roof, pen);
-        line(9.5, 16.5, 14.5, 16.5);
+        poly([9, 21, 9, 14, 15, 14, 15, 21]);
       case PandaMark.workspace:
-        box(2.5, 6.5, 19, 14, 3);
         canvas.drawPath(
           Path()
-            ..moveTo(8, 6)
-            ..lineTo(8, 5)
-            ..quadraticBezierTo(8, 3, 10, 3)
-            ..lineTo(14, 3)
-            ..quadraticBezierTo(16, 3, 16, 5)
-            ..lineTo(16, 6),
+            ..moveTo(17, 6)
+            ..lineTo(17, 5)
+            ..quadraticBezierTo(17, 3, 15, 3)
+            ..lineTo(5, 3)
+            ..quadraticBezierTo(3, 3, 3, 5)
+            ..lineTo(3, 19)
+            ..quadraticBezierTo(3, 21, 5, 21)
+            ..lineTo(8, 21),
           pen,
         );
-        line(3, 12, 21, 12);
-        line(12, 11.5, 12, 14.5);
+        line(6, 8, 13, 8);
+        line(6, 12, 10, 12);
+        canvas.drawPath(
+          Path()
+            ..moveTo(11, 21)
+            ..lineTo(12, 17)
+            ..lineTo(19, 10)
+            ..lineTo(22, 13)
+            ..lineTo(15, 20)
+            ..close(),
+          pen,
+        );
+        line(17, 12, 20, 15);
+        line(12, 19, 13, 20);
       case PandaMark.shop:
-        box(4, 7, 16, 14, 3);
+        box(3.5, 7, 17, 14, 3.5, true);
         canvas.drawArc(
           const Rect.fromLTWH(8, 2.5, 8, 9),
           math.pi,
@@ -244,11 +258,20 @@ class _MarkPainter extends CustomPainter {
           false,
           pen,
         );
-        canvas.drawArc(const Rect.fromLTWH(9, 8, 6, 6), 0, math.pi, false, pen);
+        poly([9, 14, 11, 16, 15.5, 11.5]);
       case PandaMark.downloads:
         line(12, 3, 12, 15);
         poly([7.5, 11, 12, 15.5, 16.5, 11]);
-        poly([3.5, 15.5, 3.5, 20.5, 20.5, 20.5, 20.5, 15.5]);
+        canvas.drawPath(
+          Path()
+            ..moveTo(3, 15)
+            ..lineTo(3, 18)
+            ..quadraticBezierTo(3, 21, 6, 21)
+            ..lineTo(18, 21)
+            ..quadraticBezierTo(21, 21, 21, 18)
+            ..lineTo(21, 15),
+          pen,
+        );
       case PandaMark.tools:
         box(3, 3, 7, 7, 2, true);
         box(3, 14, 7, 7);
@@ -597,5 +620,7 @@ class _MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MarkPainter oldDelegate) =>
-      oldDelegate.mark != mark || oldDelegate.color != color;
+      oldDelegate.selected != selected ||
+      oldDelegate.mark != mark ||
+      oldDelegate.color != color;
 }

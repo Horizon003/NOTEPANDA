@@ -115,6 +115,7 @@ class StudyTask {
     this.repeat = 'none',
     this.estimatedMinutes = 30,
     this.leadMinutes = 0,
+    this.liveTimer = false,
     this.enabled = true,
     this.weekdays = const [],
     this.extraAlerts = 0,
@@ -132,6 +133,7 @@ class StudyTask {
   final bool quiet;
   final DateTime? until;
   final String kind, category, priority, repeat;
+  final bool liveTimer;
   final int estimatedMinutes, leadMinutes;
 
   StudyTask change({bool? done, bool? alerted, bool? enabled}) => StudyTask(
@@ -147,6 +149,7 @@ class StudyTask {
     repeat: repeat,
     estimatedMinutes: estimatedMinutes,
     leadMinutes: leadMinutes,
+    liveTimer: liveTimer,
     weekdays: weekdays,
     extraAlerts: extraAlerts,
     quiet: quiet,
@@ -170,6 +173,7 @@ class StudyTask {
     'repeat': repeat,
     'estimatedMinutes': estimatedMinutes,
     'leadMinutes': leadMinutes,
+    if (liveTimer) 'liveTimer': true,
   };
 
   factory StudyTask.fromJson(Map<String, dynamic> map) => StudyTask(
@@ -185,8 +189,9 @@ class StudyTask {
     estimatedMinutes: ((map['estimatedMinutes'] as num?)?.toInt() ?? 30)
         .clamp(1, 1440)
         .toInt(),
+    liveTimer: map['liveTimer'] == true,
     leadMinutes: ((map['leadMinutes'] as num?)?.toInt() ?? 0)
-        .clamp(0, 120)
+        .clamp(0, 10080)
         .toInt(),
     enabled: map['enabled'] != false,
     weekdays: (map['weekdays'] as List? ?? [])
@@ -239,6 +244,8 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   int? _qualifyAt;
   bool _qualified = false;
   int _fileSeconds = 0;
+  int? get liveSeconds =>
+      running && _qualified && hasOpenDocument ? _fileSeconds : null;
   static const _liveChannel = MethodChannel('com.hyzen.pharmd/study');
   Future<void> _live(bool show) async {
     if (!scheduleDevice ||
@@ -328,10 +335,20 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
   StudyEvent? _openInterval;
   void _record(DateTime start, DateTime end) {
     final last = _openInterval;
-    if (last != null && _events.isNotEmpty && identical(last, _events.last) &&
-        last.session == _session && last.end == start &&
-        dayKey(start) == last.day && dayKey(end) == last.day) {
-      _openInterval = StudyEvent(last.id, last.session, last.start, end, last.day);
+    if (last != null &&
+        _events.isNotEmpty &&
+        identical(last, _events.last) &&
+        last.session == _session &&
+        last.end == start &&
+        dayKey(start) == last.day &&
+        dayKey(end) == last.day) {
+      _openInterval = StudyEvent(
+        last.id,
+        last.session,
+        last.start,
+        end,
+        last.day,
+      );
       _events.last = _openInterval!;
     } else {
       _events.addAll(splitSession(_session!, start, end));
@@ -629,7 +646,10 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
       },
       recordedMs: (id) => _events
           .where((event) => event.session == id)
-          .fold<int>(0, (sum, e) => sum + e.end.difference(e.start).inMilliseconds),
+          .fold<int>(
+            0,
+            (sum, e) => sum + e.end.difference(e.start).inMilliseconds,
+          ),
       acknowledge: (ids) async {
         acknowledge(ids);
         await flush();
@@ -754,6 +774,7 @@ class StudyTracker extends ChangeNotifier with WidgetsBindingObserver {
       due: task.due!,
       repeat: task.repeat,
       leadMinutes: task.leadMinutes,
+      liveTimer: task.liveTimer,
       weekdays: task.weekdays,
       extraAlerts: task.extraAlerts,
       quiet: task.quiet,

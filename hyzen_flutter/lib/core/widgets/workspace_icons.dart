@@ -1,8 +1,9 @@
+import 'brand_glyph.dart';
+import 'panda_icon.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'display_preferences.dart';
 
-/// Equal-cell generated artwork; one cached sheet, no per-icon file decoding.
 enum WorkspaceGlyph {
   notes,
   papers,
@@ -27,26 +28,26 @@ class WorkspaceIcon extends StatelessWidget {
   final WorkspaceGlyph glyph;
   final double size;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox.square(
-      dimension: size * UiDensity.of(context),
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          Positioned(
-            left: -(glyph.index % 4) * size * UiDensity.of(context),
-            top: -(glyph.index ~/ 4) * size * UiDensity.of(context),
-            width: size * 4 * UiDensity.of(context),
-            height: size * 4 * UiDensity.of(context),
-            child: Image.asset(
-              'assets/reference/workspace-icons.png',
-              fit: BoxFit.fill,
-              cacheWidth: 1024,
-            ),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => BrandGlyph(
+    const [
+      PandaMark.note,
+      PandaMark.notebook,
+      PandaMark.books,
+      PandaMark.check,
+      PandaMark.scan,
+      PandaMark.images,
+      PandaMark.files,
+      PandaMark.word,
+      PandaMark.slides,
+      PandaMark.pen,
+      PandaMark.crop,
+      PandaMark.signature,
+      PandaMark.tools,
+      PandaMark.back,
+      PandaMark.export,
+      PandaMark.study,
+    ][glyph.index],
+    size: size * UiDensity.of(context),
   );
 }
 
@@ -72,7 +73,6 @@ WorkspaceGlyph? glyphForIcon(IconData icon) {
   return null;
 }
 
-/// Equal-cell generated artwork; one cached sheet, no per-icon file decoding.
 enum ControlGlyph {
   rotate,
   delete,

@@ -1,3 +1,4 @@
+import 'lumen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'tokens.dart';
@@ -6,7 +7,8 @@ import 'page_transitions.dart';
 /// The original light palette and the companion dark document surfaces.
 class AppTheme {
   AppTheme._();
-  static const fontFamily = 'Outfit';
+  static const fontFamily = 'Manrope';
+  static const displayFamily = 'Unbounded';
   static TextTheme _text(Color ink, Color muted) {
     TextStyle type(
       double size,
@@ -14,27 +16,83 @@ class AppTheme {
       Color? color,
       double height = 1.4,
     }) => TextStyle(
-      fontFamily: fontFamily,
+      fontFamily: size >= 20 ? displayFamily : fontFamily,
+      fontFamilyFallback: size >= 20 ? const [fontFamily] : null,
       fontSize: size,
-      fontWeight: weight,
+      fontWeight: size >= 20 ? FontWeight.w700 : weight,
       color: color ?? ink,
       height: height,
     );
     return TextTheme(
-      displaySmall: type(30, FontWeight.w600, height: 1.18),
-      headlineMedium: type(24, FontWeight.w600, height: 1.22),
+      displayLarge: type(HType.display, FontWeight.w700, height: 1.1),
+      displayMedium: type(HType.display, FontWeight.w600, height: 1.15),
+      displaySmall: type(HType.display, FontWeight.w600, height: 1.18),
+      headlineLarge: type(HType.display, FontWeight.w600, height: 1.2),
+      headlineMedium: type(HType.display, FontWeight.w700, height: 1.22),
       headlineSmall: type(20, FontWeight.w600, height: 1.3),
-      titleLarge: type(16, FontWeight.w600),
-      titleMedium: type(14, FontWeight.w600),
-      titleSmall: type(13, FontWeight.w500),
-      bodyLarge: type(14, FontWeight.w500),
-      bodyMedium: type(13, FontWeight.w500, height: 1.5),
-      bodySmall: type(12, FontWeight.w500, color: muted),
-      labelLarge: type(12, FontWeight.w500),
-      labelMedium: type(11, FontWeight.w500, color: muted),
-      labelSmall: type(10, FontWeight.w400, color: muted),
+      titleLarge: type(20, FontWeight.w700),
+      titleMedium: type(16, FontWeight.w600),
+      titleSmall: type(HType.body, FontWeight.w500),
+      bodyLarge: type(16, FontWeight.w500),
+      bodyMedium: type(16, FontWeight.w500, height: 1.5),
+      bodySmall: type(14, FontWeight.w500, color: muted),
+      labelLarge: type(HType.body, FontWeight.w600),
+      labelMedium: type(14, FontWeight.w500, color: muted),
+      labelSmall: type(14, FontWeight.w500, color: muted),
     );
   }
+
+  // Keep fills and their labels paired. Plain text and status actions
+  // retain separate contrast-safe roles on paper and dark surfaces.
+  static ButtonStyle _action(
+    ColorScheme scheme,
+    TextTheme text, {
+    bool outlined = false,
+  }) => FilledButton.styleFrom(
+    minimumSize: const Size(0, HLayout.touchTarget),
+    padding: const EdgeInsets.symmetric(
+      horizontal: HSpace.md,
+      vertical: HSpace.xs,
+    ),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    foregroundColor: outlined ? scheme.onSurface : scheme.onPrimaryFixed,
+    backgroundColor: outlined ? Colors.transparent : scheme.primaryFixed,
+    disabledBackgroundColor: outlined
+        ? Colors.transparent
+        : scheme.surfaceContainerHighest,
+    disabledForegroundColor: scheme.onSurfaceVariant,
+    textStyle: text.labelLarge,
+    elevation: 0,
+    shape: const StadiumBorder(),
+  );
+
+  static const _floatingAction = FloatingActionButtonThemeData(
+    backgroundColor: HColors.notebookYellow,
+    foregroundColor: HColors.primary,
+    elevation: 1,
+    shape: StadiumBorder(),
+  );
+
+  static ChipThemeData _chips(ColorScheme scheme, TextTheme text) =>
+      ChipThemeData(
+        backgroundColor: scheme.surfaceContainer,
+        selectedColor: scheme.primaryFixed,
+        secondarySelectedColor: scheme.primaryFixed,
+        labelStyle: text.labelMedium!.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.onPrimaryFixed
+                : scheme.onSurface,
+          ),
+        ),
+        secondaryLabelStyle: text.labelMedium!.copyWith(
+          color: scheme.onPrimaryFixed,
+        ),
+        checkmarkColor: scheme.onPrimaryFixed,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      );
 
   static ThemeData light([Color seed = HColors.primary]) {
     const ink = HColors.ink, muted = HColors.ink2;
@@ -43,6 +101,8 @@ class AppTheme {
       primary: HColors.primary,
       onPrimary: Colors.white,
       primaryContainer: HColors.primarySoft,
+      primaryFixed: HColors.notebookYellow,
+      onPrimaryFixed: HColors.primary,
       onPrimaryContainer: ink,
       secondary: HColors.ink2,
       onSecondary: Colors.white,
@@ -58,8 +118,8 @@ class AppTheme {
       surfaceContainerLowest: HColors.background,
       surfaceContainerLow: HColors.surface,
       surfaceContainer: HColors.surfaceAlt,
-      surfaceContainerHigh: Color(0xFFECECF0),
-      surfaceContainerHighest: Color(0xFFE4E4EA),
+      surfaceContainerHigh: Color(0xFFEFECE5),
+      surfaceContainerHighest: Color(0xFFE6E2DA),
       surfaceTint: Colors.transparent,
       outline: HColors.outlineStrong,
       outlineVariant: HColors.outline,
@@ -69,28 +129,19 @@ class AppTheme {
       onInverseSurface: Colors.white,
     );
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(HRadius.md),
       borderSide: const BorderSide(color: HColors.outline),
-    );
-    ButtonStyle button({bool outlined = false}) => FilledButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      tapTargetSize: MaterialTapTargetSize.padded,
-      foregroundColor: outlined ? ink : Colors.white,
-      backgroundColor: outlined ? Colors.transparent : ink,
-      textStyle: text.labelLarge,
-      elevation: 0,
-      shape: const StadiumBorder(),
     );
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: scheme,
       fontFamily: fontFamily,
+      sliderTheme: lumenSlider(scheme),
       textTheme: text,
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: HColors.background,
-      iconTheme: const IconThemeData(size: 20, color: ink),
+      iconTheme: const IconThemeData(size: HLayout.icon, color: ink),
       splashFactory: InkRipple.splashFactory,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -115,7 +166,10 @@ class AppTheme {
         ),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: HSpace.md,
+          vertical: 4,
+        ),
         minLeadingWidth: 36,
         horizontalTitleGap: 12,
         minVerticalPadding: 8,
@@ -148,10 +202,12 @@ class AppTheme {
         prefixIconColor: ink,
         suffixIconColor: muted,
       ),
-      filledButtonTheme: FilledButtonThemeData(style: button()),
-      elevatedButtonTheme: ElevatedButtonThemeData(style: button()),
+      filledButtonTheme: FilledButtonThemeData(style: _action(scheme, text)),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _action(scheme, text),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: button(outlined: true).copyWith(
+        style: _action(scheme, text, outlined: true).copyWith(
           side: const WidgetStatePropertyAll(
             BorderSide(color: HColors.outlineStrong),
           ),
@@ -160,7 +216,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: ink,
-          minimumSize: const Size(0, 36),
+          minimumSize: const Size(0, HLayout.touchTarget),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: text.labelLarge,
@@ -169,7 +225,7 @@ class AppTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(34, 34),
+          minimumSize: const Size.square(HLayout.touchTarget),
           iconSize: 18,
           padding: const EdgeInsets.all(8),
           tapTargetSize: MaterialTapTargetSize.padded,
@@ -177,21 +233,8 @@ class AppTheme {
           shape: const CircleBorder(),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: ink,
-        foregroundColor: Colors.white,
-        elevation: 1,
-        shape: StadiumBorder(),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: HColors.surfaceAlt,
-        selectedColor: HColors.primarySoft,
-        labelStyle: text.labelMedium?.copyWith(color: ink),
-        checkmarkColor: ink,
-        side: BorderSide.none,
-        shape: const StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      ),
+      floatingActionButtonTheme: _floatingAction,
+      chipTheme: _chips(scheme, text),
       tabBarTheme: TabBarThemeData(
         labelColor: ink,
         unselectedLabelColor: muted,
@@ -247,45 +290,49 @@ class AppTheme {
 
   static ThemeData dark([Color seed = HColors.primary]) {
     const scheme = ColorScheme.dark(
-      primary: Color(0xFFFFDA71),
-      onPrimary: Color(0xFF31240C),
-      primaryContainer: Color(0xFF533D22),
-      onPrimaryContainer: Color(0xFFFFF1D6),
-      secondary: Color(0xFFB8DFCD),
-      onSecondary: Color(0xFF142B20),
-      secondaryContainer: Color(0xFF332F29),
-      onSecondaryContainer: Color(0xFFF5EEE5),
-      surface: Color(0xFF23211F),
-      onSurface: Color(0xFFFFF9EF),
-      onSurfaceVariant: Color(0xFFD5CCC1),
-      surfaceContainerLowest: Color(0xFF151412),
-      surfaceContainerLow: Color(0xFF1C1A18),
-      surfaceContainer: Color(0xFF34302B),
-      surfaceContainerHigh: Color(0xFF403A33),
-      surfaceContainerHighest: Color(0xFF494239),
+      primary: HColors.darkPrimary,
+      primaryFixed: HColors.notebookYellow,
+      onPrimaryFixed: HColors.primary,
+      onPrimary: Color(0xFF242421),
+      primaryContainer: Color(0xFF403923),
+      onPrimaryContainer: Color(0xFFFFE68A),
+      secondary: Color(0xFFFFE68A),
+      onSecondary: Color(0xFF242421),
+      secondaryContainer: Color(0xFF313136),
+      onSecondaryContainer: Color(0xFFF5F4EE),
+      surface: HColors.darkSurface,
+      onSurface: HColors.darkInk,
+      onSurfaceVariant: HColors.darkInk2,
+      surfaceContainerLowest: HColors.darkBackground,
+      surfaceContainerLow: Color(0xFF1D1D21),
+      surfaceContainer: HColors.darkSurfaceAlt,
+      surfaceContainerHigh: Color(0xFF35353B),
+      surfaceContainerHighest: Color(0xFF404047),
       surfaceTint: Colors.transparent,
-      outline: Color(0xFFBBAF9E),
-      outlineVariant: Color(0xFF4B433B),
+      outline: Color(0xFFBDBCC4),
+      outlineVariant: HColors.darkDivider,
       inverseSurface: Color(0xFFFFF7EA),
       onInverseSurface: Color(0xFF1B1922),
     );
     final base = light(seed);
     final text = _text(scheme.onSurface, scheme.onSurfaceVariant);
     final input = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(HRadius.md),
       borderSide: BorderSide(color: scheme.outlineVariant),
     );
     return ThemeData(
       brightness: Brightness.dark,
+      splashFactory: InkRipple.splashFactory,
       useMaterial3: true,
       colorScheme: scheme,
       fontFamily: fontFamily,
+      sliderTheme: lumenSlider(scheme),
       textTheme: text.copyWith(
         bodySmall: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
       scaffoldBackgroundColor: scheme.surfaceContainerLowest,
       canvasColor: scheme.surfaceContainerLowest,
-      iconTheme: IconThemeData(color: scheme.onSurface, size: 20),
+      iconTheme: IconThemeData(color: scheme.onSurface, size: HLayout.icon),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
@@ -314,15 +361,12 @@ class AppTheme {
           color: scheme.onSurfaceVariant,
         ),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 40),
-          textStyle: text.labelLarge,
-          shape: const StadiumBorder(),
-          backgroundColor: scheme.inverseSurface,
-          foregroundColor: scheme.onInverseSurface,
-        ),
+      filledButtonTheme: FilledButtonThemeData(style: _action(scheme, text)),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _action(scheme, text),
       ),
+      floatingActionButtonTheme: _floatingAction,
+      chipTheme: _chips(scheme, text),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: scheme.primary,
@@ -331,12 +375,6 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.primary,
-          textStyle: text.labelLarge,
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
           foregroundColor: scheme.primary,
           textStyle: text.labelLarge,
         ),

@@ -1,3 +1,5 @@
+import '../features/collaborations/center.dart';
+import '../features/study_layout/layout_editor.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../features/academics/presentation/lecture_player_screen.dart';
 import '../features/admin/presentation/professional_verification_screen.dart';
@@ -105,7 +107,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isPublic = _publicPrefixes.any(
         (p) => loc == p || loc.startsWith('$p/'),
       );
-      if (!signedIn) return isPublic ? null : '/welcome';
+      if (!signedIn) {
+        if (isPublic && loc != '/welcome') return null;
+        final completed =
+            ref
+                .read(sharedPrefsProvider)
+                .getBool(WelcomeScreen.completionKey) ==
+            true;
+        if (completed) return '/login';
+        return loc == '/welcome' ? null : '/welcome';
+      }
       if (loc == '/register/success' || loc.startsWith('/legal/')) return null;
       if (registrationInFlight && loc.startsWith('/register/')) return null;
       if (loc.startsWith('/register/') &&
@@ -121,7 +132,22 @@ final routerProvider = Provider<GoRouter>((ref) {
     errorBuilder: (_, __) => const _RouteError(),
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
-      GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
+      GoRoute(
+        path: '/welcome',
+        builder: (_, __) => Consumer(
+          builder: (context, ref, _) => WelcomeScreen(
+            onFinish: () async {
+              final prefs = ref.read(sharedPrefsProvider);
+              try {
+                await prefs.setBool(WelcomeScreen.completionKey, true);
+              } catch (_) {
+                // A local preference write must not block account access.
+              }
+              if (context.mounted) context.go('/login');
+            },
+          ),
+        ),
+      ),
       GoRoute(
         path: '/login/form',
         builder: (_, __) => const LoginScreen(form: true),
@@ -170,6 +196,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/study-calendar',
         builder: (_, s) => StudyCalendarScreen(
+          addOnOpen: s.uri.queryParameters["add"] == '1',
           initialDate: DateTime.tryParse(s.uri.queryParameters['date'] ?? ''),
         ),
       ),
@@ -353,9 +380,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/about', builder: (_, __) => const AboutScreen()),
       GoRoute(path: '/contact', builder: (_, __) => const ContactScreen()),
       GoRoute(
+        path: '/study-designer',
+        builder: (_, __) => const StudyDesigner(),
+      ),
+      GoRoute(
         path: '/admin',
         builder: (_, __) => const AdminScreen(),
         routes: [
+          GoRoute(
+            path: 'study-designer',
+            builder: (_, __) => const StudyDesigner(),
+          ),
+          GoRoute(
+            path: 'collaborations',
+            builder: (_, __) => const CollaborationCenter(),
+          ),
+          GoRoute(
+            path: 'import-center',
+            builder: (_, s) => ImportCenter(id: s.uri.queryParameters['id']),
+          ),
           GoRoute(path: 'push', builder: (_, __) => const PushCenter()),
           GoRoute(
             path: 'sections',
@@ -375,6 +418,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 'orders' => const AdminOrdersScreen(),
                 'messages' => const AdminMessagesScreen(),
                 'lectures' => const AdminLecturesScreen(),
+                'notice' => const PushCenter(onHome: true),
                 'connection' => const AdminConnectionScreen(),
                 'data' => const AdminDataScreen(),
                 'history' => const AdminHistoryScreen(),
@@ -383,7 +427,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 'catalog' ||
                 'delivery' ||
                 'announcement' ||
-                'notice' ||
                 'about' ||
                 'settings' => AdminDocumentScreen(section: section),
                 _ => const _RouteError(),

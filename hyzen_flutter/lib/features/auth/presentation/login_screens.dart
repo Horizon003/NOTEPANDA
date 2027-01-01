@@ -1,3 +1,4 @@
+import '../../../core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,8 +70,8 @@ class AuthScaffold extends StatelessWidget {
                                   title,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                    fontFamily: 'Outfit',
-                                    fontSize: 34,
+                                    fontFamily: 'Unbounded',
+                                    fontSize: HType.display,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -1,
                                   ),
@@ -138,7 +139,7 @@ class _PasswordFieldState extends State<PasswordField> {
       focusNode: widget.focusNode,
       obscureText: _obscure,
       style: const TextStyle(
-        fontSize: 16,
+        fontSize: HType.body,
         height: 1.4,
         fontWeight: FontWeight.w500,
       ),
@@ -289,7 +290,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             key: const ValueKey('login-panda-hero'),
                             textAlign: TextAlign.center,
                             style: t.textTheme.displaySmall?.copyWith(
-                              fontFamily: 'Outfit',
+                              fontFamily: 'Unbounded',
                               letterSpacing: -1,
                               fontWeight: FontWeight.w700,
                             ),
@@ -326,7 +327,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         onFieldSubmitted: (_) =>
                                             _pwFocus.requestFocus(),
                                         style: const TextStyle(
-                                          fontSize: 16,
+                                          fontSize: HType.body,
                                           height: 1.4,
                                           fontWeight: FontWeight.w500,
                                         ),
@@ -609,9 +610,9 @@ class AccountChoiceScreen extends StatelessWidget {
                     'Welcome to\nNotePanda',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'Unbounded',
                       fontWeight: FontWeight.w700,
-                      fontSize: 38,
+                      fontSize: HType.display,
                       letterSpacing: -1,
                       height: 1.04,
                     ),
@@ -655,10 +656,10 @@ class AuthCanvas extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context), dark = t.brightness == Brightness.dark;
-    final ink = dark ? Colors.white : Colors.black;
+    final t = Theme.of(context);
+    final ink = t.colorScheme.onSurface;
     final edge = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(32),
+      borderRadius: BorderRadius.circular(HRadius.md),
       borderSide: BorderSide(color: ink.withValues(alpha: .3)),
     );
     return Theme(
@@ -675,11 +676,11 @@ class AuthCanvas extends StatelessWidget {
           style: FilledButton.styleFrom(
             shape: const StadiumBorder(),
             minimumSize: const Size(0, 54),
-            backgroundColor: ink,
-            foregroundColor: dark ? Colors.black : Colors.white,
+            backgroundColor: t.colorScheme.primaryFixed,
+            foregroundColor: t.colorScheme.onPrimaryFixed,
             textStyle: const TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 18,
+              fontFamily: 'Manrope',
+              fontSize: HType.heading,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -691,24 +692,14 @@ class AuthCanvas extends StatelessWidget {
             foregroundColor: ink,
             side: BorderSide(color: ink),
             textStyle: const TextStyle(
-              fontFamily: 'Outfit',
-              fontSize: 18,
+              fontFamily: 'Manrope',
+              fontSize: HType.heading,
               fontWeight: FontWeight.w500,
             ),
           ),
         ),
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            radius: .88,
-            colors: dark
-                ? const [Color(0xff30291f), Color(0xff121215)]
-                : const [Color(0xfffff3d5), Colors.white],
-          ),
-        ),
-        child: child,
-      ),
+      child: DecoratedBox(decoration: pageDecoration(context), child: child),
     );
   }
 }
@@ -793,9 +784,16 @@ class _StudyCarouselState extends State<StudyCarousel>
                   aspectRatio: .76,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/auth/study${i % 6}.webp',
-                      fit: BoxFit.cover,
+                    child: ColoredBox(
+                      color: i.isEven
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                      child: LayoutBuilder(
+                        builder: (ctx, c) =>
+                            Center(child: CoachPose(i % 6, size: c.maxWidth)),
+                      ),
                     ),
                   ),
                 ),

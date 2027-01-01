@@ -1,3 +1,4 @@
+import {boxPatch} from './studio.js'
 import {drawObject} from './render.js'
 import {block,makeGroup,ungroup,arranged} from './hierarchy.js'
 import { spanGrid } from './table-spans.js'
@@ -265,7 +266,7 @@ export class ObjectTools {
         before = s.frame()
       }
       const value = +slider.value
-      if (font) o.fontSize = value
+      if (font) Object.assign(o,boxPatch(o,{fontSize:value}))
       else {
         o.w = value
         o.h = (base.h * value) / base.w
@@ -420,7 +421,7 @@ export class ObjectTools {
   arrange(add) {
     const s = this.s
     add('Layers', () => this.layerPicker(), 'layers')
-    if(!s.word&&s.copied)add('Paste',()=>s.pasteLayers(),'insert')
+    if(s.copied)add('Paste',()=>s.pasteLayers(),'insert')
     if(!s.word)add('Snapping',async()=>{
       const value=await fields('Snapping',{
         mode:['Snap to',s.snapMode||'smart',[['smart','Edges, centers and spacing'],['grid','Grid'],['free','Off']]],
@@ -461,7 +462,7 @@ export class ObjectTools {
       }
       if(s.selected.length>1)add('Opacity',()=>this.opacity(),'opacity')
     }
-    if(!s.word)add('Copy',()=>s.copyLayers(),'duplicate')
+    add('Copy',()=>s.copyLayers(),'duplicate')
     for(const [label,op,icon] of [['Forward','up','forward'],['Backward','down','backward'],['To front','front','up'],['To back','back','down']]){
       const order=arranged(s.objects,s.activeObjects,op)
       add(label,()=>s.edit(()=>s.objects.splice(0,s.objects.length,...order)),icon,{disabled:order.every((o,i)=>o===s.objects[i])})
@@ -517,11 +518,10 @@ export class ObjectTools {
     })
     if (v) {
       const isBold = v.bold === 'bold'
-      this.change({
-        ...v,
-        bold: false,
-        ...(wasBold === isBold ? {} : { doc: boxWeight(o.doc, isBold) }),
-      })
+      const changes = Object.fromEntries(Object.entries(v).filter(([key,value])=>key!=='bold' && value!==o[key]))
+      const patch = boxPatch(o,changes)
+      if(wasBold !== isBold) patch.doc = boxWeight(patch.doc,isBold)
+      this.change({...patch,bold:false})
     }
   }
   async shapeStyle() {

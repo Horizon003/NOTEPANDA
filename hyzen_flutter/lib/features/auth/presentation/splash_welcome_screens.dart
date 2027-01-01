@@ -1,4 +1,3 @@
-import '../../../core/widgets/rhythm.dart';
 import 'privacy_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -13,12 +12,7 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          radius: 1,
-          colors: [Color(0xfffff9e6), Color(0xffffe5d7)],
-        ),
-      ),
+      decoration: const BoxDecoration(color: HColors.primarySoft),
       child: Center(
         child: TweenAnimationBuilder<double>(
           duration: HMotion.duration(context, HMotion.slow),
@@ -33,7 +27,7 @@ class SplashScreen extends StatelessWidget {
               Text(
                 'NotePanda',
                 style: TextStyle(
-                  fontFamily: 'Outfit',
+                  fontFamily: 'Unbounded',
                   fontSize: 38,
                   fontWeight: FontWeight.w700,
                   color: Colors.black,
@@ -49,7 +43,10 @@ class SplashScreen extends StatelessWidget {
 }
 
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.onFinish});
+  static const completionKey = 'welcome_completed_v1';
+
+  final Future<void> Function()? onFinish;
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
@@ -69,16 +66,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  void next() {
-    if (current == 3) {
-      context.push('/login');
-      return;
+  int get lastPage => 3;
+  bool leaving = false;
+
+  Future<void> finish() async {
+    if (leaving) return;
+    leaving = true;
+    if (widget.onFinish case final callback?) {
+      await callback();
+    } else {
+      context.go('/login');
     }
-    if (MediaQuery.disableAnimationsOf(context)) {
-      pages.jumpToPage(current + 1);
-      return;
-    }
-    pages.nextPage(duration: HMotion.slow, curve: HMotion.curve);
   }
 
   // Use page position rather than a separate timer so reversing a swipe
@@ -165,7 +163,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           child: const Text(
             'Read privacy policy',
             style: TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'Manrope',
               decoration: TextDecoration.underline,
               decorationColor: Colors.black,
               fontWeight: FontWeight.w400,
@@ -208,7 +206,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: DefaultTextStyle(
               style: TextStyle(
                 color: Colors.black,
-                fontFamily: 'Outfit',
+                fontFamily: 'Unbounded',
                 fontSize: width * (i < 2 ? 0.051 : .046),
                 height: 1.24,
                 fontWeight: FontWeight.w400,
@@ -223,7 +221,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.black,
-                fontFamily: 'Outfit',
+                fontFamily: 'Manrope',
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
               ),
@@ -275,27 +273,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ? 0.036
                     : .024),
           ),
-          if (i == 3)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                  minimumSize: Size(0, (height * .07).clamp(52, 65)),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: next,
-                child: Text(
-                  'Continue',
-                  style: TextStyle(
-                    fontSize: width * .053,
-                    fontFamily: 'Outfit',
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -322,17 +299,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               alignment: const Alignment(0, -.25),
               excludeFromSemantics: true,
             ),
-            if (i == 1)
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00fff5ed), Color(0xfffcf0e6)],
-                    stops: [.45, .76],
-                  ),
-                ),
-              ),
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
@@ -360,7 +326,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               titles[i],
                               style: TextStyle(
                                 color: Colors.black,
-                                fontFamily: 'Outfit',
+                                fontFamily: 'Unbounded',
                                 fontWeight: FontWeight.w600,
                                 height: 1.04,
                                 letterSpacing: -.9,
@@ -404,36 +370,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.dark,
     child: Scaffold(
-      backgroundColor: const Color(0xffffeadb),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      bottomNavigationBar: current != lastPage
+          ? null
+          : SafeArea(
+              top: false,
+              minimum: const EdgeInsets.all(16),
+              child: FilledButton(
+                onPressed: finish,
+                child: const Text('Continue'),
+              ),
+            ),
       body: Stack(
         children: [
           PageView.builder(
             controller: pages,
-            itemCount: 4,
+            itemCount: lastPage + 1,
             onPageChanged: (v) => setState(() => current = v),
             itemBuilder: _page,
           ),
-          if (current < 3)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Rhythm(
-                    child: IconButton.filled(
-                      tooltip: 'Next page',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black87,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.square(48),
-                      ),
-                      onPressed: next,
-                      icon: const Icon(Iconsax.arrow_right_3_copy),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           IgnorePointer(
             child: Align(
               alignment: Alignment.topCenter,
@@ -449,10 +404,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                     ),
                     child: Semantics(
-                      label: 'Page ${current + 1} of 4',
+                      label: 'Page ${current + 1} of ${lastPage + 1}',
                       child: Row(
                         children: [
-                          for (int i = 0; i < 4; i++)
+                          for (int i = 0; i <= lastPage; i++)
                             Expanded(
                               child: AnimatedContainer(
                                 duration: HMotion.duration(context),
@@ -462,8 +417,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 height: current == i ? 5 : 4,
                                 decoration: BoxDecoration(
                                   color: current == i
-                                      ? Colors.black
-                                      : Colors.black26,
+                                      ? (current == 4
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface
+                                            : HColors.ink)
+                                      : HColors.outlineStrong,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),

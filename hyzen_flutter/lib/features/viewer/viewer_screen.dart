@@ -126,17 +126,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final f = widget.file;
-    if (f != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        ref.read(recentProvider.notifier).touch(f);
+  Future<void>? _opened;
+  // A failed load or cancelled download must not replace the last readable item.
+  Future<void> _remember(FileRef file) => _opened ??= ref
+      .read(recentProvider.notifier)
+      .touch(file)
+      .catchError((Object _) {
+        // Losing local history must not block a reader.
       });
-    }
-  }
 
   Future<void> _save(FileRef f) async {
     try {
@@ -176,6 +173,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final rec = ref.watch(downloadForUrlProvider(f.url));
     final ready = rec?.isReady == true && !kIsWeb;
     final showOffline = ready && !_preferOnline;
+    final owner = ref.watch(authStateProvider).valueOrNull?.uid;
+    final version = rec?.savedAt;
+    final history = ref.read(recentProvider.notifier);
+    final position = showOffline && owner != null && version != null
+        ? history.position(f, owner, version)
+        : null;
     final downloading = rec?.status == DownloadStatus.downloading;
     return ReaderScaffold(
       title: f.title,
@@ -292,18 +295,47 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           : null,
       child: showOffline
           ? OfflinePdf(
-              key: ValueKey('${rec!.key}:${rec.savedAt}:${rec.localPath}'),
+              key: ValueKey(
+                '$owner:${rec!.key}:${rec.savedAt}:${rec.localPath}',
+              ),
               path: rec.localPath!,
+              initialPage: position?.page ?? 1,
+              onPosition: owner == null || version == null
+                  ? null
+                  : (page, total) async {
+                      try {
+                        await _remember(f);
+                        await history.record(
+                          f,
+                          PdfPosition(
+                            owner,
+                            version.microsecondsSinceEpoch,
+                            page,
+                            total,
+                          ),
+                        );
+                      } catch (_) {
+                        // Storage errors must not interrupt reading.
+                      }
+                    },
               tools: _tools,
-              onOpened: () => ref
-                  .read(downloadsProvider.notifier)
-                  .markOpened(
-                    rec.key,
-                    path: rec.localPath!,
-                    savedAt: rec.savedAt,
-                  ),
+              onOpened: () {
+                _remember(f);
+                ref
+                    .read(downloadsProvider.notifier)
+                    .markOpened(
+                      rec.key,
+                      path: rec.localPath!,
+                      savedAt: rec.savedAt,
+                    );
+              },
             )
-          : NativePreview(key: ValueKey(f.url), url: f.url, tools: _tools),
+          : NativePreview(
+              onOpened: () => _remember(f),
+              key: ValueKey(f.url),
+              url: f.url,
+              tools: _tools,
+            ),
     );
   }
 }

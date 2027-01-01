@@ -1,3 +1,4 @@
+import { decorateTool } from './notebook-icons.js'
 import { button, el, dialog, colorChoice, choose } from './ui.js'
 import { uid, fontList, textBox, clamp, boxWeight } from './model.js'
 import { slideTitles, deckTemplate, layoutFor } from './templates.js'
@@ -92,8 +93,17 @@ export class Studio {
     obj.insert((label, run, icon) => items.push([label, run, icon]))
     const selected = await dialog('Elements', (body, done) => {
       search(body, 'Search elements')
+      body.closest('dialog').classList.add('np-elements')
       const grid = el('div', 'studio-grid catalog', body)
-      for (const [name, run, icon] of items) action(grid, name, () => done(run), icon)
+      for (const [name, run, icon] of items) {
+        const tile = action(grid, name, () => done(run), icon)
+        decorateTool(tile, icon)
+      }
+      const empty = el('p', 'element-empty', body, 'No matching elements. Try “Shape” or “Table”.')
+      empty.hidden = true
+      body.querySelector('input').addEventListener('input', () => {
+        empty.hidden = !!grid.querySelector('button:not([hidden])')
+      })
     })
     if (selected) await selected()
   }
@@ -209,6 +219,7 @@ export class Studio {
   async font() {
     const s = this.s,
       o = s.object
+    const selection = s.textEditor?.state.selection
     s.stopText()
     const fonts = new Set()
     for (const slide of s.model.slides || [{ objects: s.objects }])
@@ -238,20 +249,24 @@ export class Studio {
     })
     this.preview(o, {})
     if (result) this.change({ family: result })
+    if (selection && s.object?.id === o.id) s.editText([selection.from, selection.to])
   }
   async color() {
     const s = this.s,
       o = s.object
+    const selection = s.textEditor?.state.selection
     s.stopText()
     const value = await colorChoice('Text color', o.color, false, s, (c) =>
       this.preview(o, boxPatch(o, { color: c })),
     )
     this.preview(o, {})
     if (value) this.change({ color: value })
+    if (selection && s.object?.id === o.id) s.editText([selection.from, selection.to])
   }
   async controls(title, options, build) {
     const s = this.s,
       o = s.object
+    const selection = s.textEditor?.state.selection
     s.stopText()
     const patch = {}
     const result = await dialog(title, (body, done) => {
@@ -273,6 +288,7 @@ export class Studio {
     })
     this.preview(o, {})
     if (result) this.t.objects.change(result)
+    if (selection && s.object?.id === o.id) s.editText([selection.from, selection.to])
   }
   size() {
     const o = this.s.object

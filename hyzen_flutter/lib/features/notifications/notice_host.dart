@@ -1,3 +1,4 @@
+import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'image_notice.dart';
@@ -100,7 +101,10 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
         !readingDocument &&
         notice != null &&
         (notice.type != 'image' || _routePath == '/home') &&
-        notice.eligible(now: DateTime.now(), seen: (_) => _seen(key!));
+        notice.eligible(
+          now: DateTime.now(),
+          seen: (_) => _activeKey != key && _seen(key!),
+        );
     final generation = ++_generation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _generation) return;
@@ -113,7 +117,15 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       final prefs = ref.read(sharedPrefsProvider);
       _navigator = Navigator.of(context, rootNavigator: true);
       late final DialogRoute<void> route;
-      bool displayed = n.type != 'image';
+      void displayed() {
+        if (!mounted || !identical(_route, route) || !_sessionSeen.add(key)) {
+          return;
+        }
+        if (n.repeat != 'session') {
+          unawaited(prefs.setBool('hyzen_notice_$key', true));
+        }
+      }
+
       route = DialogRoute<void>(
         context: context,
         barrierDismissible: false,
@@ -123,14 +135,20 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
         builder: (c) => n.type == 'image'
             ? ImageNotice(
                 url: n.image,
+                design: n.raw['canvas'] is Map ? n.raw['canvas'] : null,
+                title: n.title,
+                subtitle: n.body,
                 closeTarget: homeNoticeBellKey,
                 description: '${n.raw['imageAlt'] ?? n.title}',
-                onShown: () => displayed = true,
+                onShown: displayed,
               )
             : _NoticeCard(n: n, onClose: () => Navigator.of(c).pop()),
       );
       _route = route;
       _activeKey = key;
+      if (n.type != 'image') {
+        WidgetsBinding.instance.addPostFrameCallback((_) => displayed());
+      }
       if (n.raw['sound'] == 'chime') {
         unawaited(SystemSound.play(SystemSoundType.click));
       }
@@ -143,9 +161,6 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       unawaited(
         _navigator!.push(route).whenComplete(() {
           _sessionSeen.add(key);
-          if (displayed && n.repeat != 'session') {
-            unawaited(prefs.setBool('hyzen_notice_$key', true));
-          }
           if (identical(_route, route)) {
             _expiry?.cancel();
             _route = null;
@@ -198,7 +213,7 @@ class _NoticeCard extends StatelessWidget {
     final font = switch (n.raw['font']) {
       'serif' => 'serif',
       'system' => null,
-      _ => 'Outfit',
+      _ => 'Manrope',
     };
     return Dialog(
       backgroundColor: card,
@@ -259,7 +274,7 @@ class _NoticeCard extends StatelessWidget {
                     style: TextStyle(
                       color: accent,
                       fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                      fontSize: HType.caption,
                     ),
                   ),
                 Text(
@@ -282,10 +297,12 @@ class _NoticeCard extends StatelessWidget {
                 const SizedBox(height: 20),
                 if (n.primaryText.isNotEmpty && n.primaryUrl.isNotEmpty)
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: buttonInk,
-                    ),
+                    style: custom
+                        ? FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: buttonInk,
+                          )
+                        : null,
                     onPressed: () {
                       onClose();
                       openLink(context, n.primaryUrl);

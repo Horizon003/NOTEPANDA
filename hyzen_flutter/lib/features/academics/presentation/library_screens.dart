@@ -1,7 +1,12 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
+import '../../study_layout/layout.dart';
+import '../../../core/widgets/coach_pose.dart';
+import '../../study_layout/layout_store.dart';
+import '../../study_layout/layout_view.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
-import '../../../core/widgets/workspace_icons.dart';
+import '../../../core/widgets/notebook.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -42,6 +47,20 @@ class StudyHubScreen extends ConsumerWidget {
         .where((k) => ref.watch(sectionEnabledProvider(k.sectionId)))
         .toList();
     final lectures = ref.watch(sectionEnabledProvider('lectures'));
+    final page = watchStudyPage(ref);
+    final year = ref.watch(professionalYearProvider);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final enabled = ref.watch(enabledActionsProvider);
+    final custom =
+        page?.blocks
+            .where(
+              (b) =>
+                  b.active(year, now) &&
+                  (b.action == null || enabled.contains(b.action)),
+            )
+            .toList() ??
+        const <StudyBlock>[];
+    final useCustom = custom.any((b) => b.action != null);
     final recent = ref
         .watch(recentProvider)
         .where((item) => kinds.contains(item.file.kind))
@@ -50,11 +69,14 @@ class StudyHubScreen extends ConsumerWidget {
     return TabPage(
       title: 'Study library',
       subtitle: ReferenceData.yearLabel(ref.watch(professionalYearProvider)),
-      onRefresh: () => refreshContent(ref, [
-        'pw_settings',
-        ...LibraryKind.values.map((k) => k.storageKey),
-        'pw_lectures_tree',
-      ]),
+      onRefresh: () {
+        ref.invalidate(publishedStudyProvider);
+        return refreshContent(ref, [
+          'pw_settings',
+          ...LibraryKind.values.map((k) => k.storageKey),
+          'pw_lectures_tree',
+        ]);
+      },
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: HSpace.screen),
@@ -77,23 +99,43 @@ class StudyHubScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (kinds.contains(LibraryKind.special))
+              if (page?.canReview == true)
+                TextButton.icon(
+                  onPressed: () => context.push('/study-designer'),
+                  icon: const Icon(Iconsax.element_3_copy),
+                  label: const Text('Visual page builder'),
+                ),
+              if (!useCustom && kinds.contains(LibraryKind.special))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x5549cda4), blurRadius: 15),
+                  child: Notebook(
+                    padding: const EdgeInsets.all(16),
+                    onTap: () => context.push('/study/special'),
+                    child: Row(
+                      children: [
+                        const CoachPose(3, size: 68),
+                        const Gap(16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Featured',
+                                style: TextStyle(fontSize: HType.caption),
+                              ),
+                              Text(
+                                LibraryKind.special.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: HType.body,
+                                ),
+                              ),
+                              const Text('Explore the collection'),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.north_east_rounded, size: 20),
                       ],
-                    ),
-                    child: ResourceTile(
-                      icon: kindIcon(LibraryKind.special),
-                      color: HColors.special,
-                      eyebrow: 'Featured',
-                      title: LibraryKind.special.title,
-                      subtitle: 'Explore the collection',
-                      onTap: () => context.push('/study/special'),
                     ),
                   ),
                 ),
@@ -125,75 +167,56 @@ class StudyHubScreen extends ConsumerWidget {
                   ),
                 ),
               const Gap(10),
-              LayoutBuilder(
-                builder: (context, c) {
-                  final columns =
-                      (c.maxWidth / MediaQuery.textScalerOf(context).scale(145))
-                          .floor()
-                          .clamp(
-                            c.maxWidth >= 275 &&
-                                    MediaQuery.textScalerOf(context).scale(14) <
-                                        20
-                                ? 2
-                                : 1,
-                            4,
-                          );
-                  final width = (c.maxWidth - 12 * (columns - 1)) / columns;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final (index, k)
-                          in kinds
-                              .where((k) => k != LibraryKind.special)
-                              .indexed)
-                        SizedBox(
-                          width: width,
-                          child: HEntrance(
-                            order: index,
-                            child: _LibraryCard(kind: k),
-                          ),
-                        ),
-                      if (lectures)
-                        SizedBox(
-                          width: width,
-                          child: HCard(
-                            radius: 24,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? Theme.of(context).colorScheme.surface
-                                : const Color(0xffcbebda),
-                            onTap: () => context.push('/lectures'),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: (width * 1.25 - 32).clamp(146, 220),
-                              ),
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(
-                                    Iconsax.play_circle_copy,
-                                    size: 45,
-                                  ),
-                                  Text(
-                                    'Lectures',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  const Text('Video lectures'),
-                                ],
-                              ),
+              if (useCustom)
+                StudyLayoutView(blocks: custom)
+              else
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final columns =
+                        (c.maxWidth /
+                                MediaQuery.textScalerOf(context).scale(145))
+                            .floor()
+                            .clamp(
+                              c.maxWidth >= 275 &&
+                                      MediaQuery.textScalerOf(
+                                            context,
+                                          ).scale(14) <
+                                          20
+                                  ? 2
+                                  : 1,
+                              4,
+                            );
+                    final width = (c.maxWidth - 12 * (columns - 1)) / columns;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final (index, k)
+                            in kinds
+                                .where((k) => k != LibraryKind.special)
+                                .indexed)
+                          SizedBox(
+                            width: width,
+                            child: HEntrance(
+                              order: index,
+                              child: _LibraryCard(kind: k),
                             ),
                           ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              if (kinds.isEmpty && !lectures)
+                        if (lectures)
+                          SizedBox(
+                            width: width,
+                            child: _StudyCard(
+                              title: 'Lectures',
+                              description: 'Video lectures',
+                              icon: Iconsax.play_circle_copy,
+                              route: '/lectures',
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              if (!useCustom && kinds.isEmpty && !lectures)
                 const EmptyState(
                   icon: Iconsax.lock_circle_copy,
                   title: 'Libraries are closed',
@@ -214,77 +237,68 @@ class _LibraryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lib = ref.watch(libraryProvider(kind));
     final n = lib.valueOrNull?.data.fileCount;
-    final t = Theme.of(context);
-    final tint = switch (kind) {
-      LibraryKind.notes => const Color(0xffded5ff),
-      LibraryKind.mcqs => const Color(0xffcce4ff),
-      LibraryKind.special => const Color(0xffc3eddd),
-      LibraryKind.papers => const Color(0xffffdfc2),
-    };
-    final glyph = switch (kind) {
-      LibraryKind.notes => WorkspaceGlyph.notes,
-      LibraryKind.mcqs => WorkspaceGlyph.mcqs,
-      LibraryKind.special => WorkspaceGlyph.books,
-      LibraryKind.papers => WorkspaceGlyph.papers,
-    };
-    return LayoutBuilder(
-      builder: (context, c) {
-        final compact = c.maxWidth < 145;
-        return HCard(
-          radius: 24,
-          padding: EdgeInsets.all(compact ? 10 : 16),
-          color: t.brightness == Brightness.dark
-              ? Color.alphaBlend(
-                  tint.withValues(alpha: .12),
-                  t.colorScheme.surface,
-                )
-              : tint,
-          onTap: () => context.push('/study/${kind.name}'),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (c.maxWidth * 1.25 - 32).clamp(146, 220),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: WorkspaceIcon(glyph, size: compact ? 54 : 72),
-                      ),
-                    ),
-                    const Icon(Iconsax.arrow_right_3_copy, size: 18),
-                  ],
-                ),
-                const Gap(12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(kind.title, style: t.textTheme.titleLarge),
-                    const Gap(4),
-                    Text(
-                      n == null
-                          ? (lib.isLoading ? 'Loading…' : 'Library')
-                          : n == 1
-                          ? '1 file'
-                          : '$n files',
-                      style: t.textTheme.bodySmall?.copyWith(
-                        color: t.colorScheme.onSurface.withValues(alpha: .77),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
+    return _StudyCard(
+      title: kind.title,
+      icon: switch (kind) {
+        LibraryKind.notes => Iconsax.note_2_copy,
+        LibraryKind.mcqs => Iconsax.task_square_copy,
+        LibraryKind.papers => Iconsax.document_text_copy,
+        LibraryKind.special => Iconsax.book_saved_copy,
       },
+      route: '/study/${kind.name}',
+      description: n == null
+          ? (lib.isLoading ? 'Loading…' : 'Library')
+          : n == 1
+          ? '1 file'
+          : '$n files',
     );
   }
+}
+
+class _StudyCard extends StatelessWidget {
+  const _StudyCard({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.route,
+  });
+  final String title, description, route;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => HCard(
+    shadow: false,
+    padding: const EdgeInsets.all(16),
+    onTap: () => context.push(route),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            SpotArt(switch (route) {
+              '/study/notes' => Spot.notes,
+              '/study/mcqs' => Spot.mcqs,
+              '/study/papers' => Spot.papers,
+              '/study/special' => Spot.special,
+              _ => Spot.presentation,
+            }, size: 52),
+            const Icon(Icons.arrow_forward_rounded, size: 20),
+          ],
+        ),
+        const Gap(16),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            height: 1.16,
+          ),
+        ),
+        const Gap(4),
+        Text(description),
+      ],
+    ),
+  );
 }
 
 /// One reusable drill-down screen for every level of every library.
@@ -658,7 +672,9 @@ class FileTile extends ConsumerWidget {
       subtitle: !compact && file.trail.isNotEmpty ? file.trail.last : null,
       badge: compact ? null : badge,
       compact: compact,
-      trailing: Icon(Iconsax.maximize_copy, size: 20, color: color),
+      trailing: compact
+          ? const Icon(Icons.arrow_forward_rounded, size: 20)
+          : Icon(Iconsax.maximize_copy, size: 20, color: color),
       onTap: () => context.push('/viewer', extra: file),
     );
   }

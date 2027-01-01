@@ -38,13 +38,20 @@ void openStudioTool(
   ),
 );
 
-void openStudioReader(BuildContext context, StudioFileItem file) {
+void openStudioReader(
+  BuildContext context,
+  StudioFileItem file, {
+  bool resume = false,
+}) {
   if (file.isProject) {
     openProjectEditor(context, slides: file.isPresentation, project: file);
   } else if (file.internalFilePath.endsWith('.zip')) {
     copyStudioFileToDevice(context, file);
   } else {
-    context.push('/pdf-studio/viewer/${file.id}');
+    final suffix = resume && file.lastOpenedPage > 1
+        ? '?page=${file.lastOpenedPage}'
+        : '';
+    context.push('/pdf-studio/viewer/${file.id}$suffix');
   }
 }
 

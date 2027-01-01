@@ -1,3 +1,4 @@
+import '../../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -207,7 +208,7 @@ class _Handle extends StatelessWidget {
       color: Colors.white,
       shape: corner ? BoxShape.circle : BoxShape.rectangle,
       borderRadius: corner ? null : BorderRadius.circular(3),
-      border: Border.all(color: OfficeColors.blue, width: 2.4),
+      border: Border.all(color: HColors.notebookYellow, width: 2.4),
     ),
   );
 }
@@ -233,7 +234,7 @@ class _CropFrame extends CustomPainter {
     canvas.drawPath(
       outline,
       Paint()
-        ..color = OfficeColors.blue
+        ..color = HColors.notebookYellow
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4,
     );
@@ -300,12 +301,12 @@ class ScanThumbStrip extends StatelessWidget {
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   color: OfficeColors.dark(context)
-                      ? const Color(0xFF2C2C2E)
-                      : const Color(0xFFE6E8EC),
+                      ? HColors.slate
+                      : HColors.outline,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: i == selected
-                        ? Theme.of(context).colorScheme.primary
+                        ? HColors.notebookYellow
                         : Colors.transparent,
                     width: 2.4,
                   ),
@@ -370,11 +371,9 @@ class ScanPill extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final ink = OfficeColors.ink(context);
+    const ink = HColors.ink;
     return Material(
-      color: OfficeColors.dark(context)
-          ? const Color(0xFF2C2C2E)
-          : const Color(0xFFE6E8EC),
+      color: HColors.notebookYellow,
       shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -385,11 +384,7 @@ class ScanPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: 24,
-                ),
+                Icon(icon, color: ink, size: 24),
                 const SizedBox(width: 12),
               ],
               Flexible(
@@ -399,7 +394,7 @@ class ScanPill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
-                    fontSize: 13,
+                    fontSize: HType.body,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -428,7 +423,7 @@ class ScanRoundButton extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: OfficeColors.dark(context) ? const Color(0xFF2C2C2E) : Colors.white,
+    color: OfficeColors.dark(context) ? HColors.slate : Colors.white,
     shape: const CircleBorder(),
     elevation: 1,
     child: IconButton(

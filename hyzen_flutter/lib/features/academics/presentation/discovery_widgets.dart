@@ -65,7 +65,7 @@ class LibraryShortcuts extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   style: t.textTheme.labelSmall?.copyWith(
-                    fontSize: 11,
+                    fontSize: HType.caption,
                     letterSpacing: 0,
                     fontWeight: FontWeight.w600,
                   ),
@@ -73,7 +73,9 @@ class LibraryShortcuts extends ConsumerWidget {
                 const SizedBox(height: 3),
                 Text(
                   count(k),
-                  style: t.textTheme.bodySmall?.copyWith(fontSize: 10),
+                  style: t.textTheme.bodySmall?.copyWith(
+                    fontSize: HType.caption,
+                  ),
                 ),
               ],
             ),
@@ -202,7 +204,7 @@ class SubjectDiscovery extends ConsumerWidget {
                   const SizedBox(height: 3),
                   const Text(
                     'Notes, MCQs & more',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: HType.caption),
                   ),
                 ],
               ),

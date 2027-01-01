@@ -1,3 +1,5 @@
+import 'alert_picker.dart';
+import '../../core/theme/tokens.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -22,7 +24,9 @@ class PlannerEvent {
     required this.color,
     this.kind = 'Test',
     this.leadMinutes = 30,
+    this.liveTimer = false,
   });
+  final bool liveTimer;
   final String id, title, kind;
   final DateTime at;
   final int color, leadMinutes;
@@ -35,6 +39,7 @@ class PlannerEvent {
     'color': color,
     'kind': kind,
     'leadMinutes': leadMinutes,
+    if (liveTimer) 'liveTimer': true,
   };
   factory PlannerEvent.fromJson(Map<String, dynamic> j) => PlannerEvent(
     id: j['id'],
@@ -43,6 +48,7 @@ class PlannerEvent {
     color: j['color'],
     kind: j['kind'] ?? 'Test',
     leadMinutes: j['leadMinutes'] ?? 30,
+    liveTimer: j['liveTimer'] == true,
   );
 }
 
@@ -116,7 +122,10 @@ class CalendarController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> put(PlannerEvent event) async {
     _events[event.id] = event;
-    _pending[event.id] = {'action': 'save', 'event': event.toJson()};
+    _pending[event.id] = {
+      'action': 'save',
+      'event': event.toJson()..remove('liveTimer'),
+    };
     await _save();
     await onEvent(event, event.id);
     if (!_dead) notifyListeners();
@@ -164,7 +173,10 @@ class CalendarController extends ChangeNotifier with WidgetsBindingObserver {
     if (_dead) return;
     final server = {
       for (final e in (result['events'] as List? ?? []))
-        e['id'] as String: PlannerEvent.fromJson(Map<String, dynamic>.from(e)),
+        e['id'] as String: PlannerEvent.fromJson({
+          ...Map<String, dynamic>.from(e),
+          'liveTimer': _events[e['id']]?.liveTimer ?? false,
+        }),
     };
     for (final id in _pending.keys) {
       if (_events.containsKey(id)) {
@@ -241,6 +253,7 @@ final calendarProvider = ChangeNotifierProvider<CalendarController>((ref) {
           kind: 'reminder',
           category: 'Calendar',
           leadMinutes: event.leadMinutes,
+          liveTimer: event.liveTimer,
           quiet: false,
         ),
       );
@@ -249,7 +262,12 @@ final calendarProvider = ChangeNotifierProvider<CalendarController>((ref) {
 });
 
 class StudyCalendarScreen extends ConsumerStatefulWidget {
-  const StudyCalendarScreen({super.key, this.initialDate});
+  const StudyCalendarScreen({
+    super.key,
+    this.initialDate,
+    this.addOnOpen = false,
+  });
+  final bool addOnOpen;
   final DateTime? initialDate;
   @override
   ConsumerState<StudyCalendarScreen> createState() =>
@@ -257,101 +275,100 @@ class StudyCalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.addOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) edit();
+      });
+    }
+  }
+
   late DateTime selected = widget.initialDate ?? DateTime.now();
   Future<void> edit([PlannerEvent? existing]) async {
-    final title = TextEditingController(text: existing?.title ?? '');
-    var kind = existing?.kind ?? 'Test', color = existing?.color ?? 0xffd46a61;
-    var time = TimeOfDay.fromDateTime(
-      existing?.at ?? DateTime(selected.year, selected.month, selected.day, 9),
-    );
-    var lead = existing?.leadMinutes ?? 30;
-    final result = await showDialog<PlannerEvent>(
+    var title = existing?.title ?? '';
+    var kind = existing?.kind ?? 'Event';
+    var color = existing?.color ?? 0xffc38b3f;
+    var lead = existing?.leadMinutes ?? 0;
+    final proceed = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text(
-            existing == null
-                ? 'Plan ${selected.day}/${selected.month}'
-                : 'Edit event',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: title,
-                  maxLength: 120,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'What’s happening?',
-                    hintText: 'Pharmacology paper',
+        builder: (c, update) => AlertDialog(
+          scrollable: true,
+          title: Text(existing == null ? 'Add event' : 'Edit event'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                initialValue: title,
+                autofocus: true,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'Event name',
+                  hintText: 'Pharmacology exam',
+                ),
+                onChanged: (v) => update(() => title = v),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final item in ['Event', 'Test', 'Exam'])
+                    ChoiceChip(
+                      label: Text(item),
+                      selected: item == kind,
+                      onSelected: (_) => update(() => kind = item),
+                    ),
+                ],
+              ),
+              ExpansionTile(
+                title: const Text('More options'),
+                tilePadding: EdgeInsets.zero,
+                children: [
+                  DropdownButtonFormField<int>(
+                    initialValue: lead,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Extra reminder',
+                    ),
+                    items: [
+                      for (final m in {0, 10, 30, 60, 1440, lead})
+                        DropdownMenuItem(
+                          value: m,
+                          child: Text(
+                            m == 0
+                                ? 'None'
+                                : m == 1440
+                                ? '1 day before'
+                                : '$m min before',
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => update(() => lead = v ?? 0),
                   ),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final item in ['Test', 'Exam', 'Event'])
-                      ChoiceChip(
-                        label: Text(item),
-                        selected: kind == item,
-                        onSelected: (_) => set(() => kind = item),
-                      ),
-                  ],
-                ),
-                TextButton.icon(
-                  onPressed: () async {
-                    final picked = await showTimePicker(
-                      context: c,
-                      initialTime: time,
-                    );
-                    if (picked != null && c.mounted) set(() => time = picked);
-                  },
-                  icon: const Icon(Iconsax.clock_copy, size: 18),
-                  label: Text(time.format(c)),
-                ),
-                DropdownButtonFormField<int>(
-                  initialValue: lead,
-                  decoration: const InputDecoration(labelText: 'Remind me'),
-                  items: [
-                    for (final m in [0, 10, 30, 60, 1440])
-                      DropdownMenuItem(
-                        value: m,
-                        child: Text(
-                          m == 0
-                              ? 'At event time'
-                              : m == 1440
-                              ? '1 day before'
-                              : '$m minutes before',
+                  Wrap(
+                    children: [
+                      for (final v in [
+                        0xffd46a61,
+                        0xff568a73,
+                        0xff668bc4,
+                        0xff9574b8,
+                        0xffc38b3f,
+                      ])
+                        IconButton(
+                          tooltip: 'Event color ${v.toRadixString(16)}',
+                          onPressed: () => update(() => color = v),
+                          icon: Icon(
+                            color == v ? Icons.check_circle : Icons.circle,
+                            color: Color(v),
+                          ),
                         ),
-                      ),
-                  ],
-                  onChanged: (v) => set(() => lead = v ?? 30),
-                ),
-                const SizedBox(height: 12),
-                const Text('Event color'),
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    for (final v in [
-                      0xffd46a61,
-                      0xff568a73,
-                      0xff668bc4,
-                      0xff9574b8,
-                      0xffc38b3f,
-                    ])
-                      IconButton(
-                        tooltip: 'Choose ${v.toRadixString(16)}',
-                        onPressed: () => set(() => color = v),
-                        icon: Icon(
-                          color == v ? Iconsax.tick_circle_copy : Icons.circle,
-                          color: Color(v),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -359,38 +376,40 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () {
-                if (title.text.trim().isEmpty) return;
-                Navigator.pop(
-                  c,
-                  PlannerEvent(
-                    id:
-                        existing?.id ??
-                        DateTime.now().microsecondsSinceEpoch.toString(),
-                    title: title.text.trim(),
-                    at: DateTime(
-                      selected.year,
-                      selected.month,
-                      selected.day,
-                      time.hour,
-                      time.minute,
-                    ),
-                    color: color,
-                    kind: kind,
-                    leadMinutes: lead,
-                  ),
-                );
-              },
-              child: const Text('Save'),
+              onPressed: title.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(c, true),
+              child: const Text('Next'),
             ),
           ],
         ),
       ),
     );
-    title.dispose();
-    if (result == null || !mounted) return;
-    final allowed = await StudyNotificationScheduler.instance
-        .requestPermission();
+    if (proceed != true || !mounted) return;
+    final now = DateTime.now();
+    final choice = await pickAlert(
+      context,
+      existing?.at ??
+          (DateUtils.isSameDay(selected, now)
+              ? now.add(const Duration(hours: 1))
+              : DateTime(selected.year, selected.month, selected.day, 9)),
+      live: existing?.liveTimer ?? false,
+    );
+    if (choice == null || !mounted) return;
+    final result = PlannerEvent(
+      id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      title: title.trim(),
+      at: choice.at,
+      kind: kind,
+      color: color,
+      leadMinutes: lead,
+      liveTimer: choice.live,
+    );
+    setState(() => selected = result.at);
+    final allowed = await StudyNotificationScheduler.instance.requestPermission(
+      alarm: true,
+    );
+    if (!mounted) return;
     await ref.read(calendarProvider).put(result);
     if (!mounted) return;
     final error = StudyNotificationScheduler.instance.lastError;
@@ -433,75 +452,82 @@ class _StudyCalendarScreenState extends ConsumerState<StudyCalendarScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            const Text(
-              'Make room for what matters.',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Choose a date, then tap Add event to plan a test or study session.',
-            ),
-            const SizedBox(height: 16),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
+                boxShadow: HShadow.soft,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: _PlannerMonth(
                 day: selected,
                 count: (d) => planner.onDay(d).length,
                 select: (d) => setState(() => selected = d),
+                onDay: (d) {
+                  setState(() => selected = d);
+                  if (planner.onDay(d).isEmpty &&
+                      !d.isBefore(DateUtils.dateOnly(DateTime.now()))) {
+                    edit();
+                  }
+                },
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${selected.day}/${selected.month}/${selected.year}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+            if (items.isNotEmpty)
+              Center(
+                child: Text(
+                  MaterialLocalizations.of(context).formatMediumDate(selected),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                FilledButton.icon(
+              ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: FilledButton.icon(
                   onPressed: () => edit(),
                   icon: const Icon(Iconsax.add_copy, size: 18),
                   label: const Text('Add event'),
                 ),
-              ],
-            ),
-            if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'Nothing planned yet. Add a test, exam or reminder.',
-                ),
               ),
+            ),
             for (final e in items)
               Card(
                 color: Color(e.color).withValues(alpha: .13),
-                child: ListTile(
-                  onTap: () => edit(e),
-                  leading: Icon(
-                    e.kind == 'Exam'
-                        ? Iconsax.teacher_copy
-                        : Iconsax.calendar_tick_copy,
-                    color: Color(e.color),
-                  ),
-                  title: Text(
-                    e.title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${e.kind} · ${TimeOfDay.fromDateTime(e.at).format(context)}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Delete event',
-                    onPressed: () => ref.read(calendarProvider).remove(e.id),
-                    icon: const Icon(Iconsax.trash_copy),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      onTap: () => edit(e),
+                      leading: Icon(
+                        e.kind == 'Exam'
+                            ? Iconsax.teacher_copy
+                            : Iconsax.calendar_tick_copy,
+                        color: Color(e.color),
+                      ),
+                      title: Text(
+                        e.title,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${e.kind} · ${TimeOfDay.fromDateTime(e.at).format(context)}',
+                          ),
+                        ],
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Delete event',
+                        onPressed: () =>
+                            ref.read(calendarProvider).remove(e.id),
+                        icon: const Icon(Iconsax.trash_copy),
+                      ),
+                    ),
+                    if (e.liveTimer && e.at.isAfter(DateTime.now()))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Center(child: EventCountdown(e.at)),
+                      ),
+                  ],
                 ),
               ),
             if (planner.error != null) Text(planner.error!),
@@ -517,10 +543,11 @@ class _PlannerMonth extends StatelessWidget {
     required this.day,
     required this.count,
     required this.select,
+    required this.onDay,
   });
   final DateTime day;
   final int Function(DateTime) count;
-  final ValueChanged<DateTime> select;
+  final ValueChanged<DateTime> select, onDay;
 
   @override
   Widget build(BuildContext context) {
@@ -540,29 +567,38 @@ class _PlannerMonth extends StatelessWidget {
       final active = day.day == index;
       final today = DateUtils.isSameDay(date, DateTime.now());
       final events = count(date);
-      final ink = active ? palette.onPrimary : palette.onSurface;
+      final ink = today ? HColors.ink : palette.onSurface;
       return Semantics(
         selected: active,
         button: true,
         label:
             '${labels.formatFullDate(date)}${today ? ", today" : ""}, $events ${events == 1 ? "event" : "events"}',
-        onTap: () => select(date),
+        onTap: () => onDay(date),
         excludeSemantics: true,
         child: InkWell(
-          onTap: () => select(date),
+          onTap: () => onDay(date),
           borderRadius: BorderRadius.circular(16),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: HMotion.duration(context),
             height: 48,
             decoration: BoxDecoration(
-              color: active
-                  ? palette.primary
+              color: today
+                  ? HColors.notebookYellow
                   : events > 0
                   ? palette.secondaryContainer.withValues(alpha: .48)
                   : null,
               borderRadius: BorderRadius.circular(16),
-              border: today
-                  ? Border.all(color: palette.primary, width: 2)
+              boxShadow: today
+                  ? [
+                      BoxShadow(
+                        color: HColors.notebookYellow.withValues(alpha: .25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+              border: active && !today
+                  ? Border.all(color: palette.onSurface, width: 1.5)
                   : null,
             ),
             child: Stack(
@@ -591,7 +627,7 @@ class _PlannerMonth extends StatelessWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 1),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: active ? ink : palette.primary,
+                            color: today ? ink : palette.primary,
                           ),
                         ),
                       ),
@@ -669,13 +705,21 @@ class _PlannerMonth extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            for (int i = 0; i < days + start; i += 7)
-              Row(
-                children: List.generate(
-                  7,
-                  (j) => Expanded(child: cell(i + j - start + 1)),
-                ),
+            AnimatedSwitcher(
+              duration: HMotion.duration(context, HMotion.medium),
+              child: Column(
+                key: ValueKey(first),
+                children: [
+                  for (int i = 0; i < days + start; i += 7)
+                    Row(
+                      children: List.generate(
+                        7,
+                        (j) => Expanded(child: cell(i + j - start + 1)),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

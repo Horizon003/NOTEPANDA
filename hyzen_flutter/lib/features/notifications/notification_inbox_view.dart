@@ -37,11 +37,7 @@ class _NotificationInboxViewState extends State<NotificationInboxView> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: Theme.of(context).brightness == Brightness.dark
-                          ? const [Color(0xff3e3026), Color(0xff292621)]
-                          : const [Color(0xffffedcf), Color(0xfffff6ed)],
-                    ),
+                    color: Theme.of(context).colorScheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(26),
                     border: Border.all(
                       color: Theme.of(context).colorScheme.outlineVariant,

@@ -1,3 +1,4 @@
+import 'package:hyzen_pharmd/core/widgets/spot.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,9 @@ import 'data/admin_repository.dart';
 const adminGroups = <String, List<(String, IconData, String)>>{
   'Overview': [('Statistics', Iconsax.chart_2_copy, 'stats')],
   'Content': [
+    ('Visual page builder', Iconsax.element_3_copy, 'study-designer'),
+    ('Collaborations', Iconsax.people_copy, 'collaborations'),
+    ('Import Center', Iconsax.document_upload_copy, 'import-center'),
     ('Notes', Iconsax.book_1_copy, 'content/notes'),
     ('Special Books & Notes', Iconsax.book_1_copy, 'content/special'),
     ('Lectures', Iconsax.play_circle_copy, 'manage/lectures'),
@@ -29,7 +33,7 @@ const adminGroups = <String, List<(String, IconData, String)>>{
     ('Delivery', Iconsax.truck_copy, 'manage/delivery'),
   ],
   'Alerts': [
-    ('Push notifications', Iconsax.notification_bing_copy, 'push'),
+    ('Notifications', Iconsax.notification_bing_copy, 'push'),
     ('Student verification', Iconsax.people_copy, 'manage/rank-verification'),
   ],
   'Inbox': [('Messages', Iconsax.message_copy, 'manage/messages')],
@@ -190,10 +194,12 @@ class _AdminState extends ConsumerState<AdminScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const StatusPill(
-                      label: 'Secure admin',
-                      icon: Iconsax.security_safe_copy,
-                      color: HColors.success,
+                    const Row(
+                      children: [
+                        SpotArt(Spot.shield, size: 42),
+                        SizedBox(width: 10),
+                        Expanded(child: Text('Secure admin')),
+                      ],
                     ),
                     const Gap(12),
                     Text(
@@ -224,6 +230,19 @@ class _AdminState extends ConsumerState<AdminScreen> {
                     ),
                   ],
                 ),
+              ),
+              const Gap(16),
+              HButton(
+                label: 'Import Center',
+                icon: Iconsax.document_upload_copy,
+                onPressed: () => context.push('/admin/import-center'),
+              ),
+              const Gap(10),
+              HButton(
+                label: 'Visual page builder',
+                icon: Iconsax.element_3_copy,
+                outlined: true,
+                onPressed: () => context.push('/admin/study-designer'),
               ),
               const Gap(20),
               Row(
@@ -269,11 +288,7 @@ class _AdminState extends ConsumerState<AdminScreen> {
                         Iconsax.document_text_copy,
                         'content/notes',
                       ),
-                      (
-                        'Push notifications',
-                        Iconsax.notification_bing_copy,
-                        'push',
-                      ),
+                      ('Notifications', Iconsax.notification_bing_copy, 'push'),
                       ('Import content', Iconsax.cloud_add_copy, 'import'),
                       ('Section visibility', Iconsax.eye_copy, 'sections'),
                       (
@@ -336,12 +351,29 @@ class _AdminState extends ConsumerState<AdminScreen> {
               for (final group in adminGroups.entries)
                 Card(
                   margin: const EdgeInsets.only(bottom: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: ExpansionTile(
+                    expansionAnimationStyle: AnimationStyle(
+                      duration: HMotion.duration(context, HMotion.medium),
+                    ),
                     shape: const Border(),
                     collapsedShape: const Border(),
                     title: Text(group.key),
-                    leading: Icon(group.value.first.$2),
+                    leading: switch (group.key) {
+                      'Overview' => const SpotArt(Spot.progress, size: 32),
+                      'Content' => const SpotArt(Spot.library, size: 32),
+                      'Services' => const SpotArt(Spot.cloud, size: 32),
+                      'Inbox' => const SpotArt(Spot.bell, size: 32),
+                      _ => Icon(group.value.first.$2),
+                    },
                     children: [
+                      const Divider(height: 1),
                       for (final item in group.value)
                         ListTile(
                           title: Text(item.$1),

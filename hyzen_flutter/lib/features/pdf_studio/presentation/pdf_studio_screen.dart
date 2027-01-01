@@ -1,10 +1,10 @@
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../../core/widgets/panda_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
@@ -209,7 +209,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
         available > 560 &&
         media.textScaler.scale(14) <= 19;
 
-    // Measure the actual Outfit headline, including Android's nonlinear text
+    // Measure the actual Unbounded headline, including Android's nonlinear text
     // scaling. Give it two lines when necessary, keeping Workspace intact.
     final titleStyle = Theme.of(context).textTheme.headlineMedium!.copyWith(
       fontWeight: FontWeight.w700,
@@ -243,7 +243,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
       '${compact ? 'Files' : 'Workspace files'} (${rest.length})',
       style: TextStyle(
         color: OfficeColors.ink(context),
-        fontSize: 18,
+        fontSize: HType.heading,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -385,7 +385,7 @@ class _PdfStudioScreenState extends ConsumerState<PdfStudioScreen> {
                 'Opened with NotePanda',
                 style: TextStyle(
                   color: OfficeColors.ink(context),
-                  fontSize: 16,
+                  fontSize: HType.body,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -496,7 +496,7 @@ class _FileRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
-                    fontSize: 14,
+                    fontSize: HType.body,
                     fontWeight: FontWeight.w600,
                   ),
                 );
@@ -510,7 +510,7 @@ class _FileRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: OfficeColors.muted(context),
-                    fontSize: 12,
+                    fontSize: HType.caption,
                   ),
                 );
                 if (stacked) {
@@ -635,21 +635,14 @@ class _EmptyWorkspace extends StatelessWidget {
     child: Column(
       children: [
         SizedBox(height: MediaQuery.sizeOf(context).height < 550 ? 0 : 40),
-        Image.asset(
-          'assets/mascot/mascot_studying.png',
-          height: 120,
-          width: 120,
-          fit: BoxFit.contain,
-          cacheWidth: 300,
-          excludeFromSemantics: true,
-        ),
+        const CoachPose(3, size: 124),
         const SizedBox(height: 16),
         Text(
           'Start your first file',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: OfficeColors.ink(context),
-            fontSize: 20,
+            fontSize: HType.heading,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -663,9 +656,17 @@ class _EmptyWorkspace extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        OutlinedButton.icon(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.primaryFixed,
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryFixed,
+            minimumSize: const Size(176, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(17),
+            ),
+          ),
           onPressed: onOpen,
-          icon: const PandaIcon(PandaMark.import, size: 20),
+          icon: const Icon(Icons.folder_open_rounded, size: 25),
           label: const Text('Open a file'),
         ),
       ],
@@ -689,7 +690,6 @@ class PdfStudioFileViewerScreen extends ConsumerStatefulWidget {
 
 class _PdfStudioFileViewerScreenState
     extends ConsumerState<PdfStudioFileViewerScreen> {
-  bool _recorded = false;
   final _tools = ReaderTools();
 
   void _tool(StudioTool tool, StudioFileItem file) =>
@@ -748,14 +748,7 @@ class _PdfStudioFileViewerScreenState
         project: active,
       );
     }
-    if (!_recorded) {
-      _recorded = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(pdfStudioHistoryProvider.notifier).recordOpen(active.id);
-        }
-      });
-    }
+    final repository = ref.read(pdfStudioHistoryProvider.notifier);
     void edit() => Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => StudioAnnotationScreen(file: active),
@@ -870,6 +863,10 @@ class _PdfStudioFileViewerScreenState
         path: active.internalFilePath,
         tools: _tools,
         initialPage: widget.initialPage,
+        onOpened: isStudioPdf(active)
+            ? null
+            : () => repository.recordOpen(active.id),
+        onPosition: (page, _) => repository.recordOpen(active.id, page: page),
       ),
     );
   }

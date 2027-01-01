@@ -61,7 +61,7 @@ class SoftPillBar extends StatelessWidget {
 
   static TextStyle _expandingLabelStyle(BuildContext context) =>
       Theme.of(context).textTheme.labelMedium!.copyWith(
-        fontSize: 13,
+        fontSize: HType.body,
         letterSpacing: 0,
         height: 1.2,
         fontWeight: FontWeight.w600,
@@ -140,7 +140,7 @@ class SoftPillBar extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 2),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: scheme.inverseSurface,
+                              color: scheme.primaryFixed,
                               borderRadius: const BorderRadius.all(
                                 Radius.circular(28),
                               ),
@@ -225,7 +225,7 @@ class _SoftSlotState extends State<_SoftSlot> {
               child: IconTheme.merge(
                 data: IconThemeData(
                   color: widget.selected
-                      ? Theme.of(context).colorScheme.onInverseSurface
+                      ? Theme.of(context).colorScheme.onPrimaryFixed
                       : Theme.of(context).colorScheme.onSurface,
                 ),
                 child: widget.item.icon,
@@ -252,10 +252,10 @@ class _SoftSlotState extends State<_SoftSlot> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: widget.showAllLabels ? 11 : 9,
+                        fontSize: HType.caption,
                         fontWeight: FontWeight.w600,
                         color: widget.selected
-                            ? Theme.of(context).colorScheme.onInverseSurface
+                            ? Theme.of(context).colorScheme.onPrimaryFixed
                             : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),

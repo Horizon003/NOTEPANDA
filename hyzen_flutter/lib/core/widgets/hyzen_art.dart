@@ -1,6 +1,8 @@
+import '../theme/tokens.dart';
+import 'package:hyzen_pharmd/core/widgets/coach_pose.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/material.dart';
-import '../theme/tokens.dart';
+import 'polish_ui.dart';
 
 class HyzenArt extends StatelessWidget {
   const HyzenArt(this.name, {super.key, this.size = 160});
@@ -9,14 +11,7 @@ class HyzenArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (name == 'study-kit' || name == 'office-kit') {
-      return Image.asset(
-        'assets/reference/$name.png',
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        cacheWidth: (size * 3).round(),
-        excludeFromSemantics: true,
-      );
+      return HAssetIcon(name, size: size);
     }
     if (name == 'library' || name == 'downloads' || name == 'downloads-card') {
       final studying = name == 'library';
@@ -26,19 +21,16 @@ class HyzenArt extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: Image.asset(
+              child: CoachPose(
                 studying
-                    ? 'assets/mascot/mascot_studying.png'
+                    ? 3
                     : name == 'downloads-card'
-                    ? 'assets/mascot/mascot_success_wave.png'
-                    : 'assets/mascot/mascot_downloading.png',
-                fit: BoxFit.contain,
-                cacheWidth: (size * 2).round(),
-                semanticLabel: studying
-                    ? 'NotePanda panda with a study book'
-                    : name == 'downloads-card'
-                    ? 'NotePanda panda waving from the offline library card'
-                    : 'NotePanda panda with an offline download tablet',
+                    ? 4
+                    : 1,
+                size: size,
+                label: studying
+                    ? 'NotePanda reading'
+                    : 'NotePanda offline library',
               ),
             ),
             Positioned(
@@ -106,13 +98,7 @@ class HyzenBanner extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient:
-            gradient ??
-            (art == 'downloads' || art == 'downloads-card'
-                ? const LinearGradient(
-                    colors: [Color(0xFFC7DDFD), Color(0xFFAFCDFB)],
-                  )
-                : hStudyGradient),
+        color: t.colorScheme.surface,
       ),
       child: LayoutBuilder(
         builder: (context, c) {
@@ -143,7 +129,7 @@ class HyzenBanner extends StatelessWidget {
                   title,
                   style: t.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: c.maxWidth < 350 ? 19 : 21,
+                    fontSize: HType.heading,
                     height: 1.15,
                   ),
                 ),
@@ -154,7 +140,7 @@ class HyzenBanner extends StatelessWidget {
                   overflow: art == "study-kit" ? TextOverflow.ellipsis : null,
                   style: t.textTheme.bodyMedium?.copyWith(
                     height: 1.4,
-                    fontSize: action != null ? 12 : 13,
+                    fontSize: HType.caption,
                   ),
                 ),
                 if (action != null) ...[
